@@ -1,5 +1,7 @@
-#include <tkt/TextUtil.h>
+#include <tkt/BoardText.h>
 #include <tkt/PresetText.h>
+#include <tkt/TextUtil.h>
+#include <cmath>
 #include <set>
 
 namespace tkt {
@@ -12,12 +14,19 @@ std::array<float, kNumParams> Preset::defaults() noexcept
     return v;
 }
 
+std::vector<float> Preset::pedalDefaults()
+{
+    std::vector<float> v;
+    for (const auto& p : pedalParams()) v.push_back (p.def);
+    return v;
+}
+
 std::optional<Preset> parsePreset (std::string_view text, std::vector<TextError>& errors)
 {
     const auto before = errors.size();
     Preset preset;
     std::set<std::string_view> seen;
-    int line = 0;
+    int line = 0, lastBoard = 0;
 
     for (const auto raw : text::lines (text))
     {
@@ -43,8 +52,28 @@ std::optional<Preset> parsePreset (std::string_view text, std::vector<TextError>
             else
                 preset.values[static_cast<std::size_t> (info->param)] = static_cast<float> (*n);
         }
+        else if (const int pedal = findPedalParam (key); pedal >= 0)
+        {
+            const auto& p = pedalParams()[static_cast<std::size_t> (pedal)];
+            const auto n = text::number (value);
+            if (! n || *n < 0 || *n > static_cast<double> (p.max()) || (p.steps > 0 && *n != std::floor (*n)))
+                error ("'" + k + "' must be " + (p.steps > 0 ? "a whole number, " : "") + "0 to " + std::to_string (static_cast<int> (p.max())) + ", not '" + v + "'");
+            else
+                preset.pedals[static_cast<std::size_t> (pedal)] = static_cast<float> (*n);
+        }
+        else if (key == "board" || key == "bass_board")
+        {
+            std::string why;
+            if (const auto b = parseBoard (value, why)) (key == "board" ? preset.board : preset.bassBoard) = *b;
+            else error (k + ": " + why);
+            lastBoard = line;
+        }
         else error ("there is no parameter called '" + k + "'");
     }
+
+    for (int i = 0; i < preset.board.count; ++i)
+        if (const auto p = preset.board.pedals[static_cast<std::size_t> (i)]; stands (preset.bassBoard, p))
+            errors.push_back ({ lastBoard, "'" + std::string (pedalInfo (p.type).id) + "." + std::to_string (p.copy) + "' stands on both boards" });
 
     for (const auto* key : { "format", "name" })
         if (seen.count (key) == 0)
