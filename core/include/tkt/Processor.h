@@ -28,6 +28,17 @@ public:
     virtual void process (float* l, float* r, int n, const Context&) noexcept = 0;
     /** Fixed after prepare(). */
     virtual int latencySamples() const noexcept = 0;
+
+    /** Becomes the exact twin of `other`: filters, envelopes, delay lines, smoothed parameters and all. After it
+        both give the same output for the same input. `other` is of the same class and had the same prepare().
+        Called on the audio thread, so it may not allocate. False if it cannot, and then nothing has changed.
+
+        This is how a pedal keeps its sound, and its echoes, when a board is put in another order. If every
+        member is a number, an array or a vector whose size is settled in prepare(), and none points into the
+        object itself, it is one line:
+
+            bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const Kaiku&> (other); return true; } */
+    virtual bool copyStateFrom (const Processor& /*other*/) noexcept { return false; }
 };
 
 } // namespace tkt
