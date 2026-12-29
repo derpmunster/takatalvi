@@ -183,6 +183,13 @@ std::vector<float> hit (Drum drum, double v, int rate, Rng& rng)
             out[i] = static_cast<float> (0.35 * v * fade (t) * second.high * std::exp (-t / (0.02 + 0.02 * v)) * std::min (1.0, t / 0.0005));
         }
     }
+    // Real drums, through a microphone, lose the top that raw noise has.
+    Filter top (drum == Drum::Hat ? 11000 : 8500, 0.6, rate);
+    for (auto& sample : out)
+    {
+        top.step (static_cast<double> (sample));
+        sample = static_cast<float> (top.low);
+    }
     return out;
 }
 
