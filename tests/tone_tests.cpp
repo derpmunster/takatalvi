@@ -25,7 +25,7 @@ std::size_t at (double seconds, double rate) { return static_cast<std::size_t> (
 
 /** Left channel of what comes out, with the latency taken off. `cut` gives the length of each block. */
 template <typename Cut>
-Buffer play (Chain& chain, const Buffer& in, double rate, Cut&& cut)
+Buffer play (Chain& chain, const Buffer& in, double rate, Cut&& cut, std::size_t turnKnobsAt = 0)
 {
     const DenormalGuard guard;
     int latency = 0;
@@ -40,6 +40,8 @@ Buffer play (Chain& chain, const Buffer& in, double rate, Cut&& cut)
         Context c;
         c.sampleRate = rate;
         c.clean = clean.data() + a;
+        if (turnKnobsAt > 0 && a == turnKnobsAt)
+            for (auto& p : chain) for (int k = 0; k < 6; ++k) p->setParam (k, 0.15f + 0.1f * static_cast<float> (k));
         for (auto& p : chain) p->process (l.data() + a, r.data() + a, n, c);
         a += static_cast<std::size_t> (n);
     }
@@ -247,6 +249,12 @@ TEST ("tone", "the output does not depend on the blocks")
         Rng rng (4);
         auto c = whole();
         CHECK (play (c, x, 48000, [&] { return 1 + static_cast<int> (rng.uniform() * 700); }) == reference);
+
+        // and with every knob turned in the middle, where all of these blocks meet
+        const auto turned = [&] (int block) { auto t = whole(); return play (t, x, 48000, [&] { return block; }, 20 * 2048); };
+        const auto one = turned (1);
+        CHECK (one != reference);
+        for (const int block : { 16, 128, 2048 }) CHECK (turned (block) == one);
     }
 }
 
