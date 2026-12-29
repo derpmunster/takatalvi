@@ -262,6 +262,7 @@ TEST ("strings", "nothing clicks beyond the pick itself")
         CHECK (c < limit);
     };
     std::cout << "    first stroke: " << first << " dBFS over 9 kHz\n";
+    CHECK (first < -55);
     const auto again = hit (0), palm = hit (0, 0, 1, 1), dead = hit (0, 0, 0.6f, 0, Articulation::Dead), far = hit (0, 12);
     then ("picked again", &again, true, first + 6);
     then ("palm lands on it", &palm, true, first + 6);
