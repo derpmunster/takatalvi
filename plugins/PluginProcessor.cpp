@@ -11,7 +11,9 @@ static juce::AudioProcessorValueTreeState::ParameterLayout createLayout (bool in
             // 1 is the version hint for AU. It is permanent for these; later parameters get a higher one.
             layout.add (std::make_unique<juce::AudioParameterFloat> (
                 juce::ParameterID { text (p.id), 1 }, text (p.name), juce::NormalisableRange<float> (p.min, p.max), p.def,
-                juce::AudioParameterFloatAttributes().withLabel (text (p.unit))));
+                juce::AudioParameterFloatAttributes()
+                    .withLabel (text (p.unit))
+                    .withStringFromValueFunction ([places = p.unit.empty() ? 2 : 1] (float v, int) { return juce::String (v, places); })));
     return layout;
 }
 

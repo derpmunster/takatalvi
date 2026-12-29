@@ -54,7 +54,11 @@ jobs:
         run: cmake --build build --config Release --parallel 3
 
       - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
+        run: ctest --test-dir build -C Release --output-on-failure -E '^fl_'
+
+      # With all its output, because the numbers in it are the proof.
+      - name: The native plugins in a stand-in FL Studio, and against the VST3
+        run: ctest --test-dir build -C Release -V -R '^fl_'
 
       - name: Check that the Mac plugins hold both processors and start at macOS 11
         if: runner.os == 'macOS'

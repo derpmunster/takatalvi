@@ -234,14 +234,9 @@ public:
             const auto level = voices_.level();
             float l = 1, r = 1;
             host_.ComputeLRVol (l, r, level.pan, level.volume);
-            const float stepL = (l - gainL_) / static_cast<float> (n), stepR = (r - gainR_) / static_cast<float> (n);
-            for (int i = 0; i < n; ++i)
-            {
-                left_[i] *= gainL_ + stepL * static_cast<float> (i + 1);
-                right_[i] *= gainR_ + stepR * static_cast<float> (i + 1);
-            }
-            gainL_ = l;
-            gainR_ = r;
+            gainL_.aim (l);
+            gainR_.aim (r);
+            for (int i = 0; i < n; ++i) { left_[i] *= gainL_.next(); right_[i] *= gainR_.next(); }
             // Other channels may be adding to the same buffer. This is FL's own lock, and its rule for
             // plugins that play on a core of their own. It is held only while these numbers are added.
             host_.LockMix_Shared_Old();
@@ -287,6 +282,19 @@ private:
     {
         juce::AudioParameterFloat* parameter = nullptr;
         std::atomic<bool> moved { false }, hint { false };
+    };
+
+    /** Reaches a new level in 96 samples, before a new note has come through the amp (116 at 48 kHz). */
+    struct Gain
+    {
+        void aim (float to) noexcept { if (! juce::exactlyEqual (to, target)) { target = to; left = 96; step = (to - value) / 96; } }
+        float next() noexcept
+        {
+            if (left > 0) value = --left == 0 ? target : value + step;
+            return value;
+        }
+        float value = 1, target = 1, step = 0;
+        int left = 0;
     };
 
     juce::AudioParameterFloat* parameterAt (intptr_t i) const noexcept { return i >= 0 && i < kParams ? knobs_[i].parameter : nullptr; }
@@ -417,6 +425,7 @@ private:
         juce::PopupMenu::dismissAllActiveMenus();
         editor_->removeComponentListener (this);
         editor_->removeFromDesktop();
+        processor_.editorBeingDeleted (editor_.get());
         editor_.reset();
     }
 
@@ -518,7 +527,7 @@ private:
     // Audio thread only.
     juce::MidiBuffer noMidi_;
     float left_[kBlock] {}, right_[kBlock] {};
-    float gainL_ = 1, gainR_ = 1;
+    Gain gainL_, gainR_;
     TFPTime time_ {};
     int offset_ = 0;
     bool blockPlaying_ = false;

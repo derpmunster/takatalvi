@@ -1,6 +1,7 @@
 #include "AllocationCounter.h"
 #include "Test.h"
 #include <PluginProcessor.h>
+#include <fl/ParameterOrder.h>
 
 // The shell around the engine: MIDI in, state, channel layouts. pluginval covers the formats.
 
@@ -126,4 +127,41 @@ TEST ("plugin", "saved state brings back the parameters and the same performance
 
     b.setStateInformation ("rubbish", 7); // must be ignored, not crash
     CHECK (first == play (b));
+}
+
+TEST ("plugin", "a parameter comes back from a project as exactly the same number")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    PluginProcessor a, b;
+    juce::Random dice (5);
+    int off = 0;
+    for (int i = 0; i < 100; ++i)
+    {
+        for (auto* p : a.getParameters()) p->setValueNotifyingHost (dice.nextFloat());
+        juce::MemoryBlock state;
+        a.getStateInformation (state);
+        b.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+        for (int k = 0; k < a.getParameters().size(); ++k)
+            off += ! juce::exactlyEqual (dynamic_cast<juce::AudioParameterFloat*> (a.getParameters()[k])->get(), dynamic_cast<juce::AudioParameterFloat*> (b.getParameters()[k])->get());
+    }
+    CHECK_NEAR ("numbers that changed in 100 projects", off, 0, 0);
+}
+
+TEST ("plugin", "every parameter has its permanent number in FL Studio")
+{
+    const auto count = [] (const auto& order, auto has)
+    {
+        int found = 0, wanted = 0;
+        for (const auto& p : tkt::paramTable())
+        {
+            wanted += has (p);
+            for (const auto id : order) found += id == p.id && has (p);
+        }
+        CHECK (found == wanted && wanted == static_cast<int> (std::size (order)));
+    };
+    count (tkt::fl::kInstrumentOrder, [] (const tkt::ParamInfo& p) { return p.instrument; });
+    count (tkt::fl::kEffectOrder, [] (const tkt::ParamInfo& p) { return p.effect; });
+    // The start of the lists as they were first written down. They may only grow.
+    CHECK (tkt::fl::kInstrumentOrder[0] == "output_gain" && tkt::fl::kInstrumentOrder[13] == "guitar_level" && tkt::fl::kInstrumentOrder[20] == "master_amount");
+    CHECK (tkt::fl::kEffectOrder[1] == "input_gain" && tkt::fl::kEffectOrder[11] == "cab_distance");
 }

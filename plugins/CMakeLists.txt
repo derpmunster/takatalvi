@@ -69,6 +69,11 @@ function(tkt_add_plugin target)
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0)
+    # As in the core: no fused multiply-add of the compiler's own choice. A parameter that is saved and
+    # opened again has to come back as the same number.
+    if(NOT MSVC)
+        target_compile_options(${target} PRIVATE -ffp-contract=off)
+    endif()
     target_link_libraries(${target}
         PRIVATE takatalvi_core juce::juce_audio_utils
         PUBLIC juce::juce_recommended_config_flags)
