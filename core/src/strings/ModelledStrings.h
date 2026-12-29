@@ -23,6 +23,7 @@ public:
     void setTuning (const Tuning& t) noexcept override { tuning_ = t; }
     void stroke (const Stroke&) noexcept override;
     void release (const Release&) noexcept override;
+    void bend (int string, float cents) noexcept override;
     void process (float* mono, int n) noexcept override;
 
 private:
@@ -57,7 +58,9 @@ private:
         float palm = 0, palmNext = 0, hand = 0;
         double ratio = 1;                   // pitch now against the fret's own
         double from = 0, glide = 0, glideStep = 0; // slides and hammer-ons: octaves away, share still to go
-        double bend = 0, bendAt = 0, sharp = 0;    // octaves; seconds since the stroke; octaves
+        double bend = 0, bendAt = 0, sharp = 0;    // octaves: now, where it is going, and the stroke's own
+        double bendStep = 0;                // octaves a tick
+        std::int64_t bentAt = 0;            // clock of the last bend()
         double hz = 0;                      // of the fret, without bends
         bool slides = false, wound = false;
         float struck = 0;                   // level of the last stroke

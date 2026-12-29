@@ -31,6 +31,9 @@ public:
 
     virtual void stroke (const Stroke&) noexcept = 0;
     virtual void release (const Release&) noexcept = 0;
+    /** Moves a held string to `cents` from its fret's pitch, smoothly. Called right after stroke(), the
+        note starts there. Ignored on a string that is silent or let go. The next stroke starts anew. */
+    virtual void bend (int string, float cents) noexcept { (void) string; (void) cents; }
 
     /** Overwrites mono[0..n). */
     virtual void process (float* mono, int n) noexcept = 0;

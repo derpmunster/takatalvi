@@ -223,8 +223,9 @@ void Engine::applyLevels() noexcept
 }
 
 //==============================================================================
-void Engine::noteOn (int offset, int note, float velocity) noexcept { hand_.noteOn (offset, note, velocity, guitars_); }
-void Engine::noteOff (int offset, int note) noexcept { hand_.noteOff (offset, note, guitars_); }
+void Engine::noteOn (int offset, int note, float velocity, const NoteTouch& touch) noexcept { hand_.noteOn (offset, note, velocity, guitars_, touch); }
+void Engine::noteOff (int offset, int id) noexcept { hand_.noteOff (offset, id, guitars_); }
+void Engine::bend (int offset, int id, float cents) noexcept { hand_.bend (offset, id, cents, guitars_); }
 void Engine::sustain (int offset, bool down) noexcept { hand_.sustain (offset, down, guitars_); }
 void Engine::perform (const Stroke& s) noexcept { hand_.perform (s, guitars_); }
 void Engine::perform (const Release& r) noexcept { hand_.perform (r, guitars_); }
@@ -271,6 +272,20 @@ void Engine::Fan::release (const Release& r) noexcept
     }
 }
 
+void Engine::Fan::bend (const Bend& b) noexcept
+{
+    for (int i = first; i < last && i < static_cast<int> (engine.parts_.size()); ++i)
+    {
+        auto& p = engine.parts_[static_cast<std::size_t> (i)];
+        EventQueue::Event e;
+        e.time = p.take.release (engine.clock_ + std::max (0, b.sampleOffset), b.string); // as late as its note
+        e.isBend = true;
+        e.bend = b;
+        if (! p.queue.push (e))
+            ++engine.dropped_;
+    }
+}
+
 //==============================================================================
 void Engine::renderStrings (std::size_t index, int n) noexcept
 {
@@ -289,6 +304,8 @@ void Engine::renderStrings (std::size_t index, int n) noexcept
                 p.strings->release (e.release);
                 if (observer_ != nullptr) observer_->released (static_cast<Part> (index), clock_ + done, e.release);
             }
+            else if (e.isBend)
+                p.strings->bend (e.bend.string, e.bend.cents);
             else
             {
                 p.strings->stroke (e.stroke);

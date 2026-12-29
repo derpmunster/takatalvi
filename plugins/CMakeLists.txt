@@ -10,6 +10,26 @@ endif()
 # The bundle IDs are permanent too: macOS uses them for installing and signing.
 set(TKT_MANUFACTURER_CODE Tkta)
 
+# The native FL Studio version, <target>_FL. FL finds a plugin by its folder: <Product>/<Product>_x64.dll,
+# or .dylib on a Mac, where the same name serves Apple Silicon too.
+function(tkt_add_fl_studio_plugin target product)
+    add_library(${target}_FL MODULE fl/FLStudioPlugin.cpp fl/ParameterOrder.h fl/Sdk.h fl/Voices.h)
+    # The JUCE modules are already compiled into the plugin's library. This only borrows the include paths
+    # and settings that they were compiled with.
+    target_link_libraries(${target}_FL PRIVATE ${target} tkt_flsdk tkt_flags)
+    target_include_directories(${target}_FL PRIVATE $<TARGET_PROPERTY:${target},INCLUDE_DIRECTORIES>)
+    target_compile_definitions(${target}_FL PRIVATE $<TARGET_PROPERTY:${target},COMPILE_DEFINITIONS>)
+    set_target_properties(${target}_FL PROPERTIES
+        PREFIX ""
+        OUTPUT_NAME "${product}_x64"
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/fl/$<CONFIG>/${product}")
+    if(APPLE)
+        set_target_properties(${target}_FL PROPERTIES SUFFIX ".dylib")
+    endif()
+endfunction()
+
 function(tkt_add_plugin target)
     cmake_parse_arguments(arg "IS_SYNTH" "PRODUCT;CODE;BUNDLE;MODE" "VST3_CATEGORIES" ${ARGN})
     if(arg_IS_SYNTH)
@@ -49,9 +69,18 @@ function(tkt_add_plugin target)
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0)
+    # As in the core: no fused multiply-add of the compiler's own choice. A parameter that is saved and
+    # opened again has to come back as the same number.
+    if(NOT MSVC)
+        target_compile_options(${target} PRIVATE -ffp-contract=off)
+    endif()
     target_link_libraries(${target}
         PRIVATE takatalvi_core juce::juce_audio_utils
         PUBLIC juce::juce_recommended_config_flags)
+
+    if(TKT_BUILD_FL)
+        tkt_add_fl_studio_plugin(${target} "${arg_PRODUCT}")
+    endif()
 endfunction()
 
 tkt_add_plugin(Takatalvi IS_SYNTH

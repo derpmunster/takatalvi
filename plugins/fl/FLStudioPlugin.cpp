@@ -1,0 +1,550 @@
+#include "ParameterOrder.h"
+#include "Voices.h"
+#include <cstring>
+
+// The native FL Studio shell: the same PluginProcessor as the VST3, driven through Image-Line's SDK.
+// Parameters, saved state, window and sound are the processor's. This file only translates.
+//
+// Threads: FL calls from its window thread and from its mixer. The audio thread never waits here. When
+// the window thread has to rebuild the engine (a new sample rate, an opened project), a block that comes
+// at that moment is silent.
+
+namespace {
+
+constexpr bool isInstrument = tkt::Engine::Mode::TKT_ENGINE_MODE == tkt::Engine::Mode::Instrument;
+constexpr int kKnob = FromMIDI_Max; // a parameter goes from 0 to this in FL
+constexpr int kBlock = 512;
+constexpr char kStateMark[4] = { 'T', 'K', 'T', '1' };
+
+TFruityPlugInfo* pluginInfo()
+{
+    static char name[] = JucePlugin_Name;
+    static TFruityPlugInfo info = [] // the SDK packs this to 4 bytes, which Apple's linker refuses as constant data
+    {
+        TFruityPlugInfo i {};
+        i.SDKVersion = CurrentSDKVersion;
+        i.LongName = i.ShortName = name;
+        // FL's smart disable stops asking a quiet generator for sound. A riff or the picture of the guitar
+        // starts without a note of FL's, so the generator has to stay awake.
+        i.Flags = isInstrument ? (FPF_Type_FullGen | FPF_CantSmartDisable) : FPF_Type_Effect;
+       #if JUCE_MAC
+        i.Flags |= 1 << 27; // FPF_MacNeedsNSView, newer than the public header
+       #endif
+        i.NumParams = static_cast<int> (isInstrument ? std::size (tkt::fl::kInstrumentOrder) : std::size (tkt::fl::kEffectOrder));
+        return i;
+    }();
+    return &info;
+}
+
+juce::String hostText (const char* text)
+{
+    // FL writes its menus in UTF-8, older ones in Windows' own letters.
+    if (juce::CharPointer_UTF8::isValidString (text, std::numeric_limits<int>::max()))
+        return juce::String::fromUTF8 (text);
+    juce::String s;
+    for (; *text != 0; ++text)
+        s += juce::String::charToString (static_cast<juce::juce_wchar> (static_cast<unsigned char> (*text)));
+    return s;
+}
+
+//==============================================================================
+class FLStudioPlugin final : public TFruityPlug,
+                             private juce::AudioPlayHead,
+                             private juce::AudioProcessorListener,
+                             private juce::ComponentListener,
+                             private juce::AudioProcessorEditorHostContext
+{
+public:
+    FLStudioPlugin (TFruityPlugHost* host, TPluginTag tag) : host_ (*host)
+    {
+        HostTag = tag;
+        Info = pluginInfo();
+
+        const auto find = [this] (std::string_view id) -> juce::AudioParameterFloat*
+        {
+            for (auto* p : processor_.getParameters())
+                if (auto* f = dynamic_cast<juce::AudioParameterFloat*> (p); f != nullptr && f->paramID == juce::String (id.data(), id.size()))
+                    return f;
+            return nullptr;
+        };
+        for (int i = 0; i < kParams; ++i)
+        {
+            knobs_[i].parameter = find (order()[i]);
+            jassert (knobs_[i].parameter != nullptr);
+        }
+
+        processor_.setPlayHead (this);
+        prepare (44100); // FL says its real rate before the first block
+        processor_.addListener (this);
+
+        if (isInstrument)
+        {
+            host_.Dispatcher (HostTag, FHD_WantMIDIInput, 0, 1);
+            host_.Dispatcher (HostTag, FHD_SetThreadSafe, 0, 1); // each channel may play on a core of its own
+            active = this;
+        }
+        host_.Dispatcher (HostTag, FHD_WantIdle, 0, 2); // also while the window is closed
+    }
+
+    ~FLStudioPlugin() override
+    {
+        closeEditor();
+        processor_.removeListener (this);
+        processor_.setPlayHead (nullptr);
+        auto* me = this;
+        active.compare_exchange_strong (me, nullptr);
+    }
+
+    //============================================================================== messages
+    intptr_t _stdcall Dispatcher (intptr_t id, intptr_t index, intptr_t value) override
+    {
+        switch (id)
+        {
+            case FPD_ShowEditor:
+                if (value != 0) { active = this; openEditor (reinterpret_cast<void*> (value)); }
+                else            closeEditor();
+                break;
+            case FPD_SetFocus:     if (value != 0) active = this; break;
+            case FPD_MIDIIn:       if ((value & 0xf0) == 0x90) active = this; break; // a key played live. FL goes on with it
+            case FPD_SetSampleRate:
+                if (value > 0 && static_cast<double> (value) != processor_.getSampleRate())
+                    prepare (static_cast<double> (value));
+                break;
+            case FPD_Flush:        voices_.flush(); break;
+            case FPD_SetPlaying:   playing_ = value != 0; break;
+            case FPD_UseVoiceLevels: return isInstrument && (index == 0 || index == 1) ? 2 : 0; // ours, under our own names
+            case FPD_GetParamInfo:
+                if (auto* p = parameterAt (index))
+                {
+                    const auto& range = p->getNormalisableRange();
+                    return juce::approximatelyEqual (range.start, -range.end) ? PI_Centered : 0;
+                }
+                break;
+            default: break;
+        }
+        return 0;
+    }
+
+    void _stdcall Idle_Public() override
+    {
+        publish();
+        for (int i = 0; i < kParams; ++i)
+            if (knobs_[i].hint.exchange (false)) hint (i);
+    }
+
+    void _stdcall GetName (int section, int index, int value, char* name) override
+    {
+        if (name == nullptr)
+            return;
+        const auto write = [name] (const juce::String& s) { s.copyToUTF8 (name, 255); };
+        name[0] = 0;
+        if (section == FPN_Param)           { if (auto* p = parameterAt (index)) write (p->getName (100)); }
+        else if (section == FPN_ParamValue) { if (auto* p = parameterAt (index)) write (valueText (*p, static_cast<float> (own (value)) / kKnob)); }
+        else if (section == FPN_VoiceLevel && isInstrument)
+        {
+            if (index == 0) write ("Mod X (palm mute)");
+            if (index == 1) write ("Mod Y (picking position)");
+        }
+        else if (section == FPN_VoiceLevelHint && isInstrument)
+        {
+            if (index == 0) write ("Palm mute: left opens the note, right mutes it");
+            if (index == 1) write ("Picking position: left is the bridge, right is the neck");
+        }
+    }
+
+    int _stdcall ProcessEvent (int id, int value, int) override
+    {
+        if (id == FPE_Tempo)
+        {
+            float bpm = 0;
+            std::memcpy (&bpm, &value, sizeof bpm);
+            if (bpm > 0) bpm_ = static_cast<double> (bpm);
+        }
+        return 0;
+    }
+
+    /** From any thread, so it only writes an atomic value. The window and the saved state hear of it in publish(). */
+    int _stdcall ProcessParam (int index, int value, int flags) override
+    {
+        auto* p = parameterAt (index);
+        if (p == nullptr)
+            return 0;
+        value = own (value);
+        if ((flags & REC_UpdateValue) != 0)
+        {
+            static_cast<juce::AudioProcessorParameter*> (p)->setValue (juce::jlimit (0.0f, 1.0f, static_cast<float> (value) / kKnob));
+            knobs_[index].moved = true;
+        }
+        else if ((flags & REC_GetValue) != 0)
+            value = numberOf (*p);
+        if ((flags & REC_ShowHint) != 0)
+            knobs_[index].hint = true;
+        return value;
+    }
+
+    //============================================================================== saving
+    void _stdcall SaveRestoreState (IStream* stream, BOOL save) override
+    {
+        if (save)
+        {
+            publish();
+            juce::MemoryBlock state;
+            processor_.getStateInformation (state);
+            const auto size = static_cast<juce::int32> (state.getSize());
+            write (stream, kStateMark, sizeof kStateMark);
+            write (stream, &size, sizeof size);
+            write (stream, state.getData(), state.getSize());
+            return;
+        }
+
+        char mark[4];
+        juce::int32 size = 0;
+        if (! read (stream, mark, sizeof mark) || std::memcmp (mark, kStateMark, sizeof mark) != 0
+            || ! read (stream, &size, sizeof size) || size <= 0 || size > (1 << 24))
+            return;
+        juce::MemoryBlock state (static_cast<std::size_t> (size));
+        if (! read (stream, state.getData(), state.getSize()))
+            return;
+        const juce::ScopedValueSetter<bool> quiet (hostKnows_, true);
+        for (auto& k : knobs_) k.moved = false;
+        processor_.setStateInformation (state.getData(), size);
+        prepare (processor_.getSampleRate()); // the project's own performance, from its start
+    }
+
+    //============================================================================== sound
+    void _stdcall Eff_Render (PWAV32FS source, PWAV32FS dest, int length) override
+    {
+        const auto* in = reinterpret_cast<const float (*)[2]> (source);
+        auto* out = reinterpret_cast<float (*)[2]> (dest);
+        render (length, [&] (int at, int n)
+        {
+            for (int i = 0; i < n; ++i) { left_[i] = in[at + i][0]; right_[i] = in[at + i][1]; }
+        },
+        [&] (int at, int n)
+        {
+            for (int i = 0; i < n; ++i) { out[at + i][0] = left_[i]; out[at + i][1] = right_[i]; }
+        });
+    }
+
+    void _stdcall Gen_Render (PWAV32FS dest, int& length) override
+    {
+        auto* out = reinterpret_cast<float (*)[2]> (dest);
+        render (length, [] (int, int) {}, [&] (int at, int n)
+        {
+            const auto level = voices_.level();
+            float l = 1, r = 1;
+            host_.ComputeLRVol (l, r, level.pan, level.volume);
+            gainL_.aim (l);
+            gainR_.aim (r);
+            for (int i = 0; i < n; ++i) { left_[i] *= gainL_.next(); right_[i] *= gainR_.next(); }
+            // Other channels may be adding to the same buffer. This is FL's own lock, and its rule for
+            // plugins that play on a core of their own. It is held only while these numbers are added.
+            host_.LockMix_Shared_Old();
+            for (int i = 0; i < n; ++i) { out[at + i][0] += left_[i]; out[at + i][1] += right_[i]; }
+            host_.UnlockMix_Shared_Old();
+        });
+        voices_.giveBack (host_);
+    }
+
+    //============================================================================== notes
+    TVoiceHandle _stdcall TriggerVoice (PVoiceParams p, intptr_t tag) override { return isInstrument ? voices_.trigger (p, tag) : FVH_Null; }
+    void _stdcall Voice_Release (TVoiceHandle h) override { voices_.release (h); }
+    void _stdcall Voice_Kill (TVoiceHandle h) override { voices_.kill (h); }
+    int _stdcall Voice_ProcessEvent (TVoiceHandle, int, int, int) override { return 0; }
+    int _stdcall Voice_Render (TVoiceHandle, PWAV32FS, int&) override { return FVR_NoMoreData; }
+    void _stdcall NewTick() override {}
+    void _stdcall MIDITick() override {}
+    void _stdcall MsgIn (intptr_t) override {}
+    int _stdcall OutputVoice_ProcessEvent (TOutVoiceHandle, int, int, int) override { return 0; }
+    void _stdcall OutputVoice_Kill (TVoiceHandle) override {}
+
+    /** Controllers. FL turns the pitch wheel into the notes' own pitch by itself. */
+    void _stdcall MIDIIn (int& message) override
+    {
+        if (! isInstrument || (message & 0xf0) != 0xb0)
+            return;
+        FLStudioPlugin* none = nullptr;
+        active.compare_exchange_strong (none, this);
+        if (active != this)
+            return; // FL gives a controller to every channel; only the one in use follows it
+        const int number = (message >> 8) & 127, value = (message >> 16) & 127;
+        if (number == 1) wheel_ = static_cast<float> (value) / 127.0f;
+        else if (number == 64) pedal_ = value >= 64 ? 1 : 0;
+        else if (number == 120 || number == 123) panic_ = true;
+        else if (number == 121) { wheel_ = 0.0f; pedal_ = 0; }
+    }
+
+private:
+    static constexpr int kParams = static_cast<int> (isInstrument ? std::size (tkt::fl::kInstrumentOrder) : std::size (tkt::fl::kEffectOrder));
+    static constexpr const std::string_view* order() { return isInstrument ? tkt::fl::kInstrumentOrder : tkt::fl::kEffectOrder; }
+
+    struct Knob
+    {
+        juce::AudioParameterFloat* parameter = nullptr;
+        std::atomic<bool> moved { false }, hint { false };
+    };
+
+    /** Reaches a new level in 96 samples, before a new note has come through the amp (116 at 48 kHz). */
+    struct Gain
+    {
+        void aim (float to) noexcept { if (! juce::exactlyEqual (to, target)) { target = to; left = 96; step = (to - value) / 96; } }
+        float next() noexcept
+        {
+            if (left > 0) value = --left == 0 ? target : value + step;
+            return value;
+        }
+        float value = 1, target = 1, step = 0;
+        int left = 0;
+    };
+
+    juce::AudioParameterFloat* parameterAt (intptr_t i) const noexcept { return i >= 0 && i < kParams ? knobs_[i].parameter : nullptr; }
+    static int numberOf (const juce::AudioParameterFloat& p) noexcept
+    {
+        return juce::roundToInt (static_cast<const juce::AudioProcessorParameter&> (p).getValue() * static_cast<float> (kKnob));
+    }
+    static juce::String valueText (const juce::AudioParameterFloat& p, float normalised)
+    {
+        return (static_cast<const juce::AudioProcessorParameter&> (p).getText (normalised, 64) + " " + p.getLabel()).trim();
+    }
+    /** FL can also send 0 to 2^30, to plugins that ask for it. We do not, so a number that large is one of those. */
+    static int own (int value) noexcept { return value > (1 << 20) ? static_cast<int> ((static_cast<juce::int64> (value) + 8192) >> 14) : value; }
+
+    void hint (int i)
+    {
+        auto& p = *knobs_[i].parameter;
+        auto text = (p.getName (100) + ": " + valueText (p, static_cast<juce::AudioProcessorParameter&> (p).getValue())).toStdString();
+        host_.OnHint (HostTag, text.data());
+    }
+
+    /** Window thread: tells the window and the saved state what FL has moved. */
+    void publish()
+    {
+        const juce::ScopedValueSetter<bool> quiet (hostKnows_, true);
+        for (auto& k : knobs_)
+            if (k.moved.exchange (false))
+                k.parameter->sendValueChangedMessageToListeners (static_cast<juce::AudioProcessorParameter*> (k.parameter)->getValue());
+    }
+
+    //==============================================================================
+    /** Window thread. Waits for the block that is being played. */
+    void prepare (double sampleRate)
+    {
+        while (busy_.exchange (true, std::memory_order_acquire))
+            juce::Thread::sleep (1);
+        processor_.setRateAndBufferSizeDetails (sampleRate, kBlock);
+        processor_.prepareToPlay (sampleRate, kBlock);
+        busy_.store (false, std::memory_order_release);
+        host_.Dispatcher (HostTag, FHD_SetLatency, 0, processor_.getLatencySamples());
+    }
+
+    /** `fill` puts the input of n samples into left_ and right_, and `take` fetches the output. The engine is
+        never held while FL is called: FL's window thread may be waiting in prepare() with a lock of FL's. */
+    template <typename Fill, typename Take>
+    void render (int length, Fill&& fill, Take&& take) noexcept
+    {
+        time_ = {};
+        blockPlaying_ = playing_;
+        if (blockPlaying_)
+            host_.Dispatcher (HostTag, FHD_GetMixingTime, 0, reinterpret_cast<intptr_t> (&time_));
+
+        for (int at = 0; at < length;)
+        {
+            const int n = juce::jmin (kBlock, length - at);
+            fill (at, n);
+            if (! busy_.exchange (true, std::memory_order_acquire))
+            {
+                if (at == 0) takeEvents();
+                offset_ = at;
+                float* channels[] = { left_, right_ };
+                juce::AudioBuffer<float> audio (channels, 2, n);
+                processor_.processBlock (audio, noMidi_);
+                busy_.store (false, std::memory_order_release);
+            }
+            else
+            {
+                juce::FloatVectorOperations::clear (left_, n);
+                juce::FloatVectorOperations::clear (right_, n);
+            }
+            take (at, n);
+            at += n;
+        }
+    }
+
+    /** Everything that has arrived since the last block. */
+    void takeEvents() noexcept
+    {
+        if (voices_.takeFlush())
+            processor_.reset();
+        if (! isInstrument)
+            return;
+        auto& engine = processor_.engine();
+        if (panic_.exchange (false)) engine.allNotesOff (0);
+        if (const int pedal = pedal_.exchange (-1); pedal >= 0) engine.sustain (0, pedal == 1);
+        engine.modWheel (wheel_);
+        voices_.play (engine);
+    }
+
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo info;
+        const double bpm = bpm_;
+        info.setBpm (bpm);
+        info.setPpqPosition (time_.t + (blockPlaying_ ? offset_ * bpm / (60.0 * processor_.getSampleRate()) : 0.0));
+        info.setIsPlaying (blockPlaying_);
+        return info;
+    }
+
+    //============================================================================== the window
+    void openEditor (void* parent)
+    {
+        closeEditor();
+        publish();
+        editor_.reset (processor_.createEditorAndMakeActive());
+        if (editor_ == nullptr)
+            return;
+        editor_->setHostContext (this);
+        editor_->setOpaque (true);
+        editor_->setTopLeftPosition (0, 0);
+        int flags = editor_->wantsLayerBackedView() ? 0 : juce::ComponentPeer::windowRequiresSynchronousCoreGraphicsRendering;
+       #if JUCE_MAC && ! JucePlugin_EditorRequiresKeyboardFocus
+        flags |= juce::ComponentPeer::windowIgnoresKeyPresses; // FL's space bar and its typing keyboard stay FL's
+       #endif
+        editor_->addToDesktop (flags, parent);
+        if (auto* peer = editor_->getPeer())
+            peer->setWindowsCanUseMultiTouch (editor_->usesWindowsMultiTouch());
+        editor_->setVisible (true);
+        editor_->addComponentListener (this);
+        EditorHandle = reinterpret_cast<decltype (EditorHandle)> (editor_->getWindowHandle());
+    }
+
+    void closeEditor()
+    {
+        if (editor_ == nullptr)
+            return;
+        EditorHandle = {};
+        juce::PopupMenu::dismissAllActiveMenus();
+        editor_->removeComponentListener (this);
+        editor_->removeFromDesktop();
+        processor_.editorBeingDeleted (editor_.get());
+        editor_.reset();
+    }
+
+    void componentMovedOrResized (juce::Component&, bool, bool resized) override
+    {
+        if (resized) host_.Dispatcher (HostTag, FHD_EditorResized, 0, 0); // FL fits its window to ours
+    }
+
+    // What our own window, or a preset, has moved.
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int index, float) override
+    {
+        if (hostKnows_)
+            return;
+        for (int i = 0; i < kParams; ++i)
+            if (knobs_[i].parameter->getParameterIndex() == index)
+            {
+                host_.OnParamChanged (HostTag, i, numberOf (*knobs_[i].parameter));
+                hint (i);
+            }
+    }
+    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
+
+    /** FL's own menu for a parameter: automation clip, link to controller and so on. The window asks for it
+        the way it asks a VST3 host, with getHostContext(). */
+    struct Menu final : juce::HostProvidedContextMenu
+    {
+        Menu (TFruityPlugHost& h, TPluginTag t, int i) : host (h), tag (t), index (i) {}
+
+        juce::PopupMenu getEquivalentPopupMenu() const override
+        {
+            juce::PopupMenu menu;
+            for (int item = 0; item < 100; ++item)
+            {
+                const auto* e = reinterpret_cast<const TParamMenuEntry*> (host.Dispatcher (tag, FHD_GetParamMenuEntry, index, item));
+                if (e == nullptr || e->Name == nullptr)
+                    break;
+                if (const auto name = hostText (e->Name); name == "-")
+                    menu.addSeparator();
+                else
+                    menu.addItem (name, (e->Flags & FHP_Disabled) == 0, (e->Flags & FHP_Checked) != 0,
+                                  [&h = host, t = tag, i = index, item] { h.Dispatcher (t, FHD_ParamMenu, i, item); });
+            }
+            return menu;
+        }
+        void showNativeMenu (juce::Point<int>) const override { getEquivalentPopupMenu().showMenuAsync ({}); }
+
+        TFruityPlugHost& host;
+        const TPluginTag tag;
+        const int index;
+    };
+
+    std::unique_ptr<juce::HostProvidedContextMenu> getContextMenuForParameter (const juce::AudioProcessorParameter* p) const override
+    {
+        for (int i = 0; i < kParams; ++i)
+            if (knobs_[i].parameter == p)
+                return std::make_unique<Menu> (host_, HostTag, i);
+        return nullptr;
+    }
+
+    //==============================================================================
+    static void write (IStream* s, const void* data, std::size_t size)
+    {
+        ULONG written = 0;
+        s->Write (data, static_cast<ULONG> (size), &written);
+    }
+
+    /** False if the stream ends first. On a Mac the SDK's ULONG has 64 bits, and a host may fill in 32 of them. */
+    static bool read (IStream* s, void* data, std::size_t size)
+    {
+        auto* to = static_cast<char*> (data);
+        while (size > 0)
+        {
+            ULONG got = 0;
+            s->Read (to, static_cast<ULONG> (size), &got);
+            const auto n = static_cast<std::size_t> (static_cast<juce::uint32> (got));
+            if (n == 0 || n > size)
+                return false;
+            to += n;
+            size -= n;
+        }
+        return true;
+    }
+
+    static inline std::atomic<FLStudioPlugin*> active { nullptr }; // the channel last opened, focused or played
+
+    const juce::ScopedJuceInitialiser_GUI juce_; // first in, last out
+    TFruityPlugHost& host_;
+    PluginProcessor processor_;
+    Knob knobs_[kParams];
+    std::unique_ptr<juce::AudioProcessorEditor> editor_;
+    bool hostKnows_ = false; // window thread
+
+    std::atomic<bool> busy_ { false }, playing_ { false }, panic_ { false };
+    std::atomic<double> bpm_ { 120.0 };
+    std::atomic<float> wheel_ { 0.0f };
+    std::atomic<int> pedal_ { -1 };
+    tkt::fl::Voices voices_;
+
+    // Audio thread only.
+    juce::MidiBuffer noMidi_;
+    float left_[kBlock] {}, right_[kBlock] {};
+    Gain gainL_, gainR_;
+    TFPTime time_ {};
+    int offset_ = 0;
+    bool blockPlaying_ = false;
+};
+
+} // namespace
+
+//==============================================================================
+#if JUCE_WINDOWS
+extern "C" __declspec (dllexport) TFruityPlug* _stdcall CreatePlugInstance (TFruityPlugHost* host, TPluginTag tag) { return new FLStudioPlugin (host, tag); }
+
+extern "C" BOOL WINAPI DllMain (HINSTANCE instance, DWORD reason, LPVOID)
+{
+    if (reason == DLL_PROCESS_ATTACH)
+        juce::Process::setCurrentModuleInstanceHandle (instance);
+    return TRUE;
+}
+#else
+extern "C" __attribute__ ((visibility ("default"))) TFruityPlug* CreatePlugInstance (TFruityPlugHost* host, TPluginTag tag) { return new FLStudioPlugin (host, tag); }
+#endif

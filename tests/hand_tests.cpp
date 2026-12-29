@@ -11,9 +11,11 @@ struct Recorder : PerformanceSink
 {
     void stroke (const Stroke& s) noexcept override { fret[s.string] = s.fret; strokes.push_back (s); }
     void release (const Release& r) noexcept override { fret[r.string] = -1; }
+    void bend (const Bend& b) noexcept override { bends.push_back (b); }
     int sounding() const { return static_cast<int> (std::count_if (fret.begin(), fret.end(), [] (int f) { return f >= 0; })); }
     std::array<int, kMaxStrings> fret = { -1, -1, -1, -1, -1, -1, -1, -1, -1 };
     std::vector<Stroke> strokes;
+    std::vector<Bend> bends;
 };
 }
 
@@ -141,4 +143,50 @@ TEST ("hand", "the pitch wheel bends new strokes, and key switches choose how th
     const auto before = r.strokes.size();
     h.noteOn (0, Hand::kStrumUp, 1.0f, r);
     CHECK (r.strokes.size() == before + static_cast<std::size_t> (r.sounding()) && r.strokes.back().up);
+}
+
+TEST ("hand", "two notes on one key are told apart by their ids, and a slide finds its own string")
+{
+    Hand h; Recorder r;
+    h.prepare (48000);
+    NoteTouch first, second;
+    first.id = 200;
+    second.id = 201;
+    second.cents = 30;
+    h.noteOn (0, 45, 1.0f, r, first);
+    const int a = r.strokes.back().string;
+    h.bend (0, 200, 250, r);
+    CHECK (r.bends.size() == 1 && r.bends[0].string == a && r.bends[0].cents == 250);
+    h.noteOn (0, 45, 1.0f, r, second);
+    const int b = r.strokes.back().string;
+    CHECK (a != b && r.sounding() == 2 && r.bends.back().string == b && r.bends.back().cents == 30);
+    h.noteOff (0, 200, r);
+    CHECK (r.fret[static_cast<std::size_t> (a)] < 0 && r.fret[static_cast<std::size_t> (b)] >= 0);
+    h.bend (0, 200, 100, r); // gone
+    CHECK (r.bends.size() == 2);
+    h.noteOff (0, 45, r);    // no key of that number is down
+    CHECK (r.sounding() == 1);
+    h.noteOff (0, 201, r);
+    CHECK (r.sounding() == 0);
+}
+
+TEST ("hand", "a note's own palm and picking place, and nothing when it says nothing")
+{
+    Hand h; Recorder r;
+    h.prepare (48000);
+    h.setPickPosition (0.2f);
+    const auto play = [&] (float palm, float position)
+    {
+        NoteTouch t;
+        t.palm = palm;
+        t.position = position;
+        h.noteOn (0, 25, 100.0f / 127.0f, r, t);
+        return r.strokes.back();
+    };
+    h.noteOn (0, 25, 100.0f / 127.0f, r);
+    const auto usual = r.strokes.back(), same = play (0, 0);
+    CHECK (usual.palm == same.palm && usual.position == same.position && r.bends.empty());
+    CHECK (play (1, 0).palm == 1.0f && play (-1, 0).palm == 0.0f && play (-1, 0).art == Articulation::Open);
+    CHECK (play (0.5f, 0).palm > usual.palm && play (-0.5f, 0).palm < usual.palm);
+    CHECK (play (0, 1).position == 1.0f && play (0, -1).position == 0.0f && play (0, 0.5f).position > 0.2f);
 }

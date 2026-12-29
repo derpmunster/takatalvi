@@ -35,6 +35,7 @@ using std::numbers::pi;
 static constexpr double kNeper = 8.685889638; // dB
 static constexpr double kTopHz = 6500;        // the last partial; recordings hold nothing of the string above
 static constexpr float kGone = 1.0e-7f;       // -140 dB
+static constexpr float kSteepest = 2.0f;      // radians a sample: 14 kHz at 44.1 kHz
 
 //============================================================================== setting up
 void ModelledStrings::prepare (double sampleRate, int)
@@ -174,6 +175,7 @@ void ModelledStrings::stroke (const Stroke& asked) noexcept
     v.wound = string.wound;
     v.bend = 0;
     v.bendAt = static_cast<double> (s.bendCents) / 1200; // moved into place by tick()
+    v.bendStep = std::abs (v.bendAt) * (grid_ / rate_) / 0.14; // a bend takes the string there in a seventh of a second
     v.palmNext = s.art == Articulation::Dead ? 1.0f : std::clamp (s.palm, 0.0f, 1.0f);
 
     if (legato && rings)
@@ -240,8 +242,8 @@ void ModelledStrings::commit (Voice& v) noexcept
     v.palm = v.palmNext;
     v.hand = 0;
     v.moved = true;
-    if (v.glide <= 0) v.ratio = std::exp2 (v.from + v.sharp);
-    else v.ratio = std::exp2 (v.from);
+    if (v.glide <= 0) v.ratio = std::exp2 (v.from + v.sharp + v.bend);
+    else v.ratio = std::exp2 (v.from + v.bend);
     tune (v);
 }
 
@@ -259,6 +261,22 @@ void ModelledStrings::release (const Release& r) noexcept
             loud += static_cast<double> (v.re[i] * v.re[i] + v.im[i] * v.im[i]);
         kick (v, v.clock, ring (v, 95 + 25 * static_cast<double> (v.strokeRng.uniform()), 0.009), 0.12f * static_cast<float> (std::sqrt (loud)));
     }
+}
+
+/** A host moves a slide in small steps, one a block or a tick. The string takes as long over each as the
+    host took since the last one, so the steps join up to a line. */
+void ModelledStrings::bend (int string, float cents) noexcept
+{
+    if (string < 0 || string >= kMaxStrings) return;
+    auto& v = voices_[string];
+    if (! v.active || v.lifted) return;
+    const double to = std::clamp (static_cast<double> (cents) / 1200, -3.0, 3.0);
+    v.bendAt = to;
+    const double since = static_cast<double> (v.clock - v.bentAt) / rate_;
+    v.bentAt = v.clock;
+    if (v.contact > 0) { v.bend = to; return; } // the pick still holds the string: it starts there
+    const double seconds = since > 0.04 ? 0.01 : std::max (since, 0.004);
+    v.bendStep = std::abs (to - v.bend) * (grid_ / rate_) / seconds;
 }
 
 //============================================================================== what touches the string
@@ -355,10 +373,9 @@ void ModelledStrings::tick (Voice& v) noexcept
             octaves = v.from;
             if (std::abs (v.sharp) > 1e-6) { v.sharp *= std::exp (-dt / 0.09); octaves += v.sharp; v.moved = true; }
         }
-        if (v.bend != v.bendAt) // a bend takes the string there in a seventh of a second
+        if (v.bend != v.bendAt)
         {
-            const double most = std::abs (v.bendAt) * dt / 0.14;
-            v.bend += std::clamp (v.bendAt - v.bend, -most, most);
+            v.bend += std::clamp (v.bendAt - v.bend, -v.bendStep, v.bendStep);
             if (std::abs (v.bendAt - v.bend) < 1e-9) v.bend = v.bendAt;
             v.moved = true;
         }
@@ -394,17 +411,32 @@ void ModelledStrings::tick (Voice& v) noexcept
         v.active = false;
 }
 
-/** Coefficients from pitch, palm and hand. Short series: exact to a float for w under 1.2. */
+/** Coefficients from pitch, palm and hand. Short series: exact to a float for w under 1.2, and close
+    enough to stay stable up to kSteepest. A slide far up stops the partials that would go beyond it. */
 void ModelledStrings::tune (Voice& v) noexcept
 {
     v.moved = false;
     const auto one = F4::all (1), ratio = F4::all (static_cast<float> (v.ratio)), palm = F4::all (v.palm), hand = F4::all (v.hand);
     const auto low = F4::all (v.contact > 0 ? v.contactLow : 0.0f), high = F4::all (v.contact > 0 ? v.contactHigh : 0.0f);
     const auto n = [] (double x) { return F4::all (static_cast<float> (x)); };
+    const bool steep = v.ratio > 1.5;
+    alignas (16) float turn[4], stop[4] = {};
     for (int i = 0; i < v.live; i += 4)
     {
-        const auto w = F4::load (v.now.turn + i) * ratio, q = w * w;
-        const auto e = F4::load (v.now.open + i) + palm * F4::load (v.now.palm + i) + hand * F4::load (v.now.hand + i) + low + high * w;
+        auto w = F4::load (v.now.turn + i) * ratio;
+        if (steep)
+        {
+            w.store (turn);
+            for (int j = 0; j < 4; ++j)
+            {
+                stop[j] = turn[j] > kSteepest ? 0.02f : 0.0f; // gone within a few milliseconds
+                turn[j] = std::min (turn[j], kSteepest);
+            }
+            w = F4::load (turn);
+        }
+        const auto q = w * w;
+        auto e = F4::load (v.now.open + i) + palm * F4::load (v.now.palm + i) + hand * F4::load (v.now.hand + i) + low + high * w;
+        if (steep) e = e + F4::load (stop);
         const auto r = one - e * (one - e * (n (0.5) - e * n (1.0 / 6)));
         const auto sine = w * (one + q * (n (-1.0 / 6) + q * (n (1.0 / 120) + q * (n (-1.0 / 5040) + q * (n (1.0 / 362880) + q * n (-1.0 / 39916800))))));
         const auto cosine = one + q * (n (-0.5) + q * (n (1.0 / 24) + q * (n (-1.0 / 720) + q * (n (1.0 / 40320) + q * (n (-1.0 / 3628800) + q * n (1.0 / 479001600))))));

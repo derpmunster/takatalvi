@@ -12,6 +12,13 @@ endif()
 project(takatalvi VERSION 0.1.0 LANGUAGES C CXX)
 
 option(TKT_BUILD_PLUGINS "Build the plugins (needs JUCE)" ON)
+# FL Studio runs on Windows and macOS. On Linux the native plugins are only good for the tests.
+if(WIN32 OR APPLE)
+    set(tkt_fl_default ON)
+else()
+    set(tkt_fl_default OFF)
+endif()
+option(TKT_BUILD_FL "Build the native FL Studio plugins too (fetches Image-Line's SDK)" ${tkt_fl_default})
 option(TKT_BUILD_TOOLS "Build the offline renderer" ON)
 option(TKT_BUILD_TESTS "Build the tests" ON)
 
@@ -62,6 +69,9 @@ if(TKT_BUILD_PLUGINS)
         endif()
     endif()
 
+    if(TKT_BUILD_FL)
+        include(cmake/FLStudioSDK.cmake)
+    endif()
     add_subdirectory(plugins)
 endif()
 

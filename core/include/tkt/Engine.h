@@ -69,8 +69,11 @@ public:
     void setParam (ParamId, float value) noexcept;
 
     // What the player does. All of it goes to the guitars, except performBass.
-    void noteOn (int offset, int note, float velocity) noexcept;
-    void noteOff (int offset, int note) noexcept;
+    void noteOn (int offset, int note, float velocity, const NoteTouch& = {}) noexcept;
+    /** `id` is the MIDI key, or the id that noteOn was given. */
+    void noteOff (int offset, int id) noexcept;
+    /** Slides a held note to `cents` from its key's own pitch. */
+    void bend (int offset, int id, float cents) noexcept;
     void allNotesOff (int offset) noexcept; ///< the bass as well
     void sustain (int offset, bool down) noexcept;
     void pitchWheel (float cents) noexcept { hand_.setBend (cents); }
@@ -137,6 +140,7 @@ private:
         Fan (Engine& e, int from, int to) noexcept : engine (e), first (from), last (to) {}
         void stroke (const Stroke&) noexcept override;
         void release (const Release&) noexcept override;
+        void bend (const Bend&) noexcept override;
         Engine& engine;
         const int first, last;
     };
