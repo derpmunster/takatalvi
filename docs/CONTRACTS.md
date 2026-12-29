@@ -57,3 +57,17 @@ Each sound model is created by a named function there. Strings live in `core/src
 
 ## Drum patterns (tools only)
 Header `format`, `name`, `type: drums`, `meter`, `bars`; then `bar.beat.tick kick|snare|hat|crash velocity`. The tempo comes from the riff. Bass and drums need the riff's metre, and their bar counts must divide the riff's.
+
+## Bending and note controls
+- `StringInstrument::bend(int string, float cents)` moves a ringing string to `cents` from its fretted pitch, smoothed, on the 32-sample grid, up to 36 semitones either way.
+- `NoteTouch`: ids from 128 up are notes that are not MIDI keys; palm -1 open to 1 tight; position -1 bridge to 1 neck.
+- FL Studio parameter numbers are their place in `plugins/fl/ParameterOrder.h`: append only. FL state is `TKT1`, an int32 size, then the same bytes as the VST3's.
+
+## Pedals and boards (`Pedals.h`)
+- 28 pedals: 14 types, two copies of each. A pedal stands on the guitar board, on the bass board, or on neither. A board holds up to 12.
+- Signal: pedals before the amp, then the built-in gate, amp and cabinet, then the pedals after it. On the bass board the bass rig stands in the amp's place. An empty board sounds exactly as it did before there were boards.
+- Pedals before the amp exist once per guitar take. Pedals after it exist once, in stereo, on the sum of both takes, so a delay or reverb can be wide. There `Context::clean` is the mean of the two takes' strings.
+- Every pedal has latency 0, so no order changes what the host is told.
+- Parameters: `ped_<type>_<copy>_<knob>`, `ped_<type>_<copy>_on`, and `ped_<type>_<copy>_mode` where there is a switch. All 28 exist from the start and are independent of the order. The order is not a parameter; it is saved with the project and the preset, and can be undone.
+- Preset text: `board: routa.1 pakkanen.1 | kaiku.1` and `bass_board: ...`. The bar is the amp. A line without a bar is an error unless it is empty.
+- A new order is built off the audio thread, swapped in and crossfaded. Echoes that are ringing do not break off.

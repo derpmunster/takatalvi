@@ -14,3 +14,8 @@ D1 to D11 are in the owner's brief (see `STATUS.md`). Later ones go here.
 | D19 | 2026-12-29 | Freeware, JUCE under its Starter licence (D5 settled); the FL Studio SDK is fetched at build time and never committed | Owner: "Freeware/free license." and "This will be a free plugin, so no worries on the license." |
 | D20 | 2026-12-29 | The repository is public; the brief stays out of it | The brief names artists and games, which only internal notes may do. |
 | D21 | 2026-12-29 | Key switches: notes 96 to 105 follow the `Articulation` order, 106 strums down, 107 up | Provisional until the first release. |
+| D22 | 2026-12-30 | One shelf of 28 pedals, two boards (guitar and bass); see CONTRACTS.md | "Each type can be used twice, so there are 28 pedals in all" and the bass needs pedals too. |
+| D23 | 2026-12-30 | Pedals after the amp work on the stereo sum of both guitar takes | Wide echoes, and half the CPU of one per take. |
+| D24 | 2026-12-30 | Pedals have no latency | Keeps the reported latency the same for every order, and the effect playable live. |
+| D25 | 2026-12-30 | A mode switch on eight pedals, beside the six knobs | Covers a treble-booster drive (Pakkanen) and an equalised saw distortion (Ahjo) from the tone study without adding pedals. |
+| D26 | 2026-12-30 | The FL shell drives the same `PluginProcessor` as the VST3; the window is resized only from its own corner | Sample-identical sound, one state format, and the JUCE window works inside a host's. |

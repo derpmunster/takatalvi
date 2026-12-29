@@ -19,3 +19,5 @@ Open:
 - The amp without its cabinet has its worst false tone at -59.5 dB (at 23 kHz), just over the -60 limit; with the cabinet it is -63.7.
 - The click detector marks 4 to 7 spots per riff after the amp, about 40 dB under the music and just over its threshold. Cause not known.
 - The tone study's reference amp and cabinet have more at 2.5 to 4 kHz than ours.
+
+**Listening point 1, the owner's words (2026-12-29):** "promising start we can fine tune the sound later"

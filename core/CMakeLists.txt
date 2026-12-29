@@ -1,4 +1,4 @@
-file(GLOB_RECURSE model_sources CONFIGURE_DEPENDS src/strings/*.cpp src/tone/*.cpp)
+file(GLOB_RECURSE model_sources CONFIGURE_DEPENDS src/strings/*.cpp src/tone/*.cpp src/pedals/*.cpp)
 add_library(takatalvi_core STATIC
     ${model_sources}
     src/Engine.cpp
