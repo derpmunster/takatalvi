@@ -13,9 +13,10 @@ public:
     struct Event
     {
         std::int64_t time = 0;
-        bool isRelease = false;
+        bool isRelease = false, isBend = false;
         Stroke stroke;
         Release release;
+        Bend bend;
     };
 
     static constexpr int kCapacity = 1024;
@@ -45,15 +46,15 @@ public:
     void cancelStrokesAfter (std::int64_t time, int string) noexcept
     {
         for (int i = count_ - 1; i >= 0 && at (i).time > time; --i)
-            if (! at (i).isRelease && at (i).stroke.string == string)
+            if (! at (i).isRelease && ! at (i).isBend && at (i).stroke.string == string)
                 erase (i);
     }
 
-    /** Forgets releases on this string that lie after `time`: a new stroke has taken the string over. */
+    /** Forgets releases and bends on this string that lie after `time`: a new stroke has taken it over. */
     void cancelReleasesAfter (std::int64_t time, int string) noexcept
     {
         for (int i = count_ - 1; i >= 0 && at (i).time > time; --i)
-            if (at (i).isRelease && at (i).release.string == string)
+            if ((at (i).isRelease && at (i).release.string == string) || (at (i).isBend && at (i).bend.string == string))
                 erase (i);
     }
 

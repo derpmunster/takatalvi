@@ -6,6 +6,15 @@
 
 namespace tkt {
 
+/** What a host can say about one note beyond its key and velocity. The defaults say nothing. */
+struct NoteTouch
+{
+    int id = -1;           ///< names the note for noteOff and bend, at least 128; -1 means its MIDI key
+    float palm = 0.0f;     ///< -1 lifts the palm, 0 leaves it to the velocity, 1 is tight
+    float position = 0.0f; ///< -1 picks at the bridge, 0 where the knob says, 1 at the neck
+    float cents = 0.0f;    ///< where the pitch starts, from the key's own
+};
+
 /** The player's hands: chooses strings, keeps to one note per string and one hand position, strums,
     and answers the controllers. Each take's own timing is TakeHumaniser's, not the hand's.
 
@@ -24,12 +33,15 @@ public:
     /** On: held keys only finger the chord, and strum() strikes it. */
     void setStrumMode (bool on) noexcept { strumMode_ = on; }
 
-    void noteOn (int offset, int note, float velocity, PerformanceSink&) noexcept;
-    void noteOff (int offset, int note, PerformanceSink&) noexcept;
+    void noteOn (int offset, int note, float velocity, PerformanceSink&, const NoteTouch& = {}) noexcept;
+    /** `id` is the MIDI key, or the id that noteOn was given. */
+    void noteOff (int offset, int id, PerformanceSink&) noexcept;
+    /** Slides a held note to `cents` from its key's own pitch. Nothing happens if it no longer has a string. */
+    void bend (int offset, int id, float cents, PerformanceSink&) noexcept;
     /** Pedal down: a string rings on after its key is let go. Pedal up: those strings are let go. */
     void sustain (int offset, bool down, PerformanceSink&) noexcept;
     /** Pitch wheel, in cents. Bends the notes that are struck from now on. A string that already rings
-        stays where it is, because StringInstrument has no way to bend one yet. */
+        stays where it is; bend() is what moves one. */
     void setBend (float cents) noexcept { bend_ = cents; }
     /** Mod wheel, 0 to 1. At 0 velocity alone sets the palm mute, and at 1 every note is tight. */
     void setPalmWheel (float amount) noexcept { palmWheel_ = amount; }
@@ -59,7 +71,7 @@ private:
     struct Fingered
     {
         int fret = -1;   ///< -1 when nothing is held
-        int note = -1;   ///< the MIDI key that holds it, or -1
+        int note = -1;   ///< the id of the note that holds it, or -1
         bool pedal = false; ///< only the sustain pedal keeps it ringing
     };
 
@@ -73,6 +85,7 @@ private:
     std::int64_t clock_ = 0, lastPick_ = 0;
     bool havePicked_ = false, lastUp_ = false, strumMode_ = false, pedal_ = false;
     int switch_ = -1;           ///< the articulation key held down, or -1
+    int switchId_ = -1;         ///< and the id it came with
     int anchor_ = 0;            ///< lowest fret of the last fretted position
     float palmDepth_ = 1.0f, position_ = 0.2f, bend_ = 0.0f, palmWheel_ = 0.0f;
 };

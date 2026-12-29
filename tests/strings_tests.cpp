@@ -290,6 +290,65 @@ TEST ("strings", "hammer-on, pull-off and slide arrive at their fret")
     }
 }
 
+TEST ("strings", "a ringing string slides to any pitch without a click, and starts where it is told")
+{
+    const double open = Tuning::guitarStandard().frequency (0, 0);
+    const auto heard = [&] (const Samples& x, double from, double hz) // the string's own pitch wanders by a cent or two as it settles
+    {
+        return measure::cents (measure::pitch (Signal (x).subspan (static_cast<std::size_t> (from * 48000)), 48000).value_or (1), hz);
+    };
+    // What a stiff string is heard at lies a little under its fret, so it is compared with itself, held still.
+    const double still = heard (note (false, hit (0, 7), 1.55), 0.7, open);
+    for (const double cents : { 100.0, 700.0, 1200.0, -500.0 })
+    {
+        // As a host does it: a small step every 5 ms for a quarter of a second.
+        const auto i = make (false);
+        Samples x;
+        i->stroke (hit (0, 7));
+        run (*i, x, 0.3);
+        for (int k = 1; k <= 50; ++k)
+        {
+            i->bend (0, static_cast<float> (cents * k / 50));
+            run (*i, x, 0.005);
+        }
+        run (*i, x, 1);
+        CHECK_NEAR ("cents off after sliding " + std::to_string (static_cast<int> (cents)), heard (x, 0.7, open) - still - cents, 0, 3);
+        const double c = click (x, 0.299, 0.9);
+        std::cout << "    " << c << " dBFS over 9 kHz\n";
+        CHECK (c < -90);
+    }
+    {
+        // One jump, the worst a host can do.
+        const auto i = make (false);
+        Samples x;
+        i->stroke (hit (0, 7));
+        run (*i, x, 0.3);
+        i->bend (0, 1200);
+        run (*i, x, 0.7);
+        const double c = click (x, 0.299, 0.6);
+        std::cout << "    an octave in one step: " << c << " dBFS over 9 kHz\n";
+        CHECK (c < -70);
+    }
+    {
+        // Told before the pick lets go, the note never sounds at its fret's own pitch.
+        const auto bent = make (false), plain = make (false);
+        Samples a, b;
+        bent->stroke (hit (0, 5));
+        bent->bend (0, 200);
+        run (*bent, a, 0.6);
+        plain->stroke (hit (0, 7));
+        run (*plain, b, 0.6);
+        CHECK_NEAR ("cents between a note started 200 up and one two frets up", heard (a, 0.02, open) - heard (b, 0.02, open), 0, 6);
+    }
+    {
+        const auto i = make (false);
+        Samples silent, x;
+        i->bend (3, 500); // nothing rings there
+        run (*i, silent, 0.1);
+        CHECK (std::all_of (silent.begin(), silent.end(), [] (float v) { return v == 0; }));
+    }
+}
+
 namespace {
 /** The same random playing, heard in blocks of the given size, cut at every event as the Engine does. */
 Samples perform (bool bass, int rate, int block, double seconds)
@@ -310,7 +369,7 @@ Samples perform (bool bass, int rate, int block, double seconds)
             k.position = rng.uniform();
             k.up = rng.uniform() < 0.5f;
             k.bendCents = rng.uniform() < 0.2f ? 200 * rng.bipolar() : 0;
-            if (what < 0.75f) i->stroke (k); else i->release ({ 0, k.string });
+            if (what < 0.65f) i->stroke (k); else if (what < 0.85f) i->bend (k.string, 5000 * rng.bipolar()); else i->release ({ 0, k.string });
             // Often within the few samples in which the pick still lies on the string.
             next = at + 1 + static_cast<int> ((rng.uniform() < 0.2f ? 0.001f : 0.12f) * rng.uniform() * static_cast<float> (rate));
         }
