@@ -1,6 +1,7 @@
 add_executable(tkt_tests
     AllocationCounter.cpp
     allocation_tests.cpp
+    board_tests.cpp
     engine_tests.cpp
     hand_tests.cpp
     main.cpp
@@ -10,9 +11,10 @@ add_executable(tkt_tests
     text_tests.cpp
     tone_tests.cpp)
 target_link_libraries(tkt_tests PRIVATE tkt_tools tkt_flags)
+target_include_directories(tkt_tests PRIVATE "${PROJECT_SOURCE_DIR}/core/src")
 target_compile_definitions(tkt_tests PRIVATE TKT_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 
-foreach(group allocation repeatability engine hand text measure render strings tone)
+foreach(group allocation board repeatability engine hand text measure render strings tone)
     add_test(NAME ${group} COMMAND tkt_tests ${group})
 endforeach()
 

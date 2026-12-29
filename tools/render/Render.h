@@ -26,12 +26,16 @@ Riff repeated (const Riff&, int times);
     musician can use, if tempo, metre or length do not fit. */
 Session makeSession (const Riff& riff, const std::optional<Riff>& bass, const std::optional<DrumPattern>& drums, int loops);
 
+/** A board put in another order while the riff plays. */
+struct Reorder { double seconds = 0; BoardKind board = BoardKind::Guitar; BoardOrder order; };
+
 struct RenderSettings
 {
     int rate = 48000, block = 128;
     std::uint64_t seed = 1;
     double tail = 2.0;
     double drumLevel = -3.0;     ///< loudness of the drums against everything else, in LU
+    std::vector<Reorder> reorders {}; ///< in the order of their times
 };
 
 struct PlayedEvent { std::int64_t time = 0; bool isRelease = false; Stroke stroke; };

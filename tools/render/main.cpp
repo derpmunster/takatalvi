@@ -1,5 +1,6 @@
 #include "Render.h"
 #include "measure/Json.h"
+#include <tkt/BoardText.h>
 #include <tkt/Models.h>
 #include <cmath>
 #include <cstdio>
@@ -14,6 +15,7 @@ static constexpr const char* usage = R"(Usage
   takatalvi-render --riff R [--bass B] [--drums D] [--preset P] --out X.wav --json X.json
                    [--solo guitar|bass|drums] [--stems] [--loops 1] [--drum-level -3]
                    [--rate 48000] [--block 128] [--seed 1] [--tail 2]
+                   [--reorder SECONDS BOARD] [--reorder-bass SECONDS BOARD]
       Plays a riff and measures it. The bass and the drums repeat until the riff is over.
       --drums takes a pattern file, or "simple" for a plain beat in the riff's metre. Drum sounds are
       for judging a riff only, and are not part of the plugin. --drum-level is their loudness against
@@ -21,6 +23,9 @@ static constexpr const char* usage = R"(Usage
       --solo plays one of them exactly as it plays in the whole.
       --stems also writes, beside X.wav: X.guitar-left.wav, X.guitar-right.wav, X.bass.wav and
       X.drums.wav, and the signal before the amp as X.string.wav, X.string-right.wav and X.string-bass.wav.
+      --reorder puts the guitar's pedals in another order while the riff plays, as a hand in the window
+      would, for example --reorder 4.5 "routa.1 | kaiku.1", where the bar is the amp. "" empties the board.
+      It may be given again and again, with later times.
       Without --preset, or with "--preset default", every parameter has its default.
 
   takatalvi-render --riff R --bass B [--drums simple] --package DIR [--lufs -16] [the options above]
@@ -97,6 +102,18 @@ static Options parse (int argc, char** argv)
         else if (a == "--rate") o.settings.rate = static_cast<int> (toNumber (a, next(), 8000, 384000, true));
         else if (a == "--block") o.settings.block = static_cast<int> (toNumber (a, next(), 1, 65536, true));
         else if (a == "--seed") o.settings.seed = static_cast<std::uint64_t> (toNumber (a, next(), 0, 4294967295.0, true));
+        else if (a == "--reorder" || a == "--reorder-bass")
+        {
+            Reorder r;
+            r.seconds = toNumber (a, next(), 0, 36000, false);
+            r.board = a == "--reorder" ? BoardKind::Guitar : BoardKind::Bass;
+            std::string why;
+            const auto order = parseBoard (next(), why);
+            if (! order) throw UsageError (a + ": " + why);
+            r.order = *order;
+            if (! o.settings.reorders.empty() && r.seconds < o.settings.reorders.back().seconds) throw UsageError (a + ": the times must go up");
+            o.settings.reorders.push_back (r);
+        }
         else if (a == "--tail") o.settings.tail = toNumber (a, next(), 0, 60, false);
         else if (a.empty() || a[0] == '-') throw UsageError ("unknown option " + a);
         else o.files.push_back (a);
