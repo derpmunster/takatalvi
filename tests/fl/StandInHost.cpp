@@ -708,9 +708,13 @@ void testWindow()
         const auto memory = window::memory();
         cycle (50);
         window::pump (0.3);
-        const double grown = (static_cast<double> (window::memory()) - static_cast<double> (memory)) / 1024;
+        const auto half = window::memory();
+        const double grown = (static_cast<double> (half) - static_cast<double> (memory)) / 1024;
         const int more = window::handles() - handles, children = window::childrenOf (w.frame), colours = coloursIn (w.child());
         say ("50 times open and closed: ", more, " handles (of ", handles, ") and ", grown, " KB (of ", memory / 1024, ") more, ", missing, " times no window, ", children, " window in FL's, ", colours, " colours");
+        cycle (50); // a leak goes on, what the system keeps does not
+        window::pump (0.3);
+        say ("and 50 times again: ", (static_cast<double> (window::memory()) - static_cast<double> (half)) / 1024, " KB more");
         check (more < 25 && grown < 4096 && missing == 0 && children == 1 && colours > 10, "the window opens and closes 50 times without a leak, and still draws");
     }
 
