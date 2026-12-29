@@ -50,14 +50,25 @@ TEST ("engine", "the lowest string at full force peaks near -12 dBFS and is in t
     {
         const auto e = createEngine (Engine::Mode::Instrument);
         e->prepare (rate, 128);
-        std::vector<float> l (static_cast<std::size_t> (rate)), r = l;
+        // The level and the tuning are promised for the strings, before the amp (CONTRACTS.md).
+        std::vector<float> l (128), r = l, string, out;
         e->noteOn (0, 25, 1.0f);
-        e->process (l.data(), r.data(), rate, {});
-        const auto hz = measure::pitch (measure::Signal (l).subspan (static_cast<std::size_t> (rate) / 20), rate);
+        while (string.size() < static_cast<std::size_t> (rate))
+        {
+            e->process (l.data(), r.data(), 128, {});
+            const float* x = e->partSignal (Part::GuitarLeft).strings;
+            string.insert (string.end(), x, x + 128);
+            out.insert (out.end(), l.begin(), l.end());
+        }
+        const auto settled = [rate] (const std::vector<float>& x) { return measure::Signal (x).subspan (static_cast<std::size_t> (rate) / 20); };
+        const double wanted = Tuning::guitarStandard().frequency (0, 0);
+        const auto hz = measure::pitch (settled (string), rate);
         CHECK (hz.has_value());
-        CHECK_NEAR (std::to_string (rate) + " Hz, peak dBFS", measure::samplePeakDb (l), -12, 3);
+        CHECK_NEAR (std::to_string (rate) + " Hz, peak dBFS", measure::samplePeakDb (string), -12, 3);
         // 3 cents is the brief's own target. A stiff string sounds a little above its lowest partial.
-        CHECK_NEAR ("cents", measure::cents (hz.value_or (1), Tuning::guitarStandard().frequency (0, 0)), 0, 3);
+        CHECK_NEAR ("cents", measure::cents (hz.value_or (1), wanted), 0, 3);
+        // Through the amp the stretched partials pull the reading up. Open question, see LEDGER.md.
+        std::cout << "    after the amp, cents: " << measure::cents (measure::pitch (settled (out), rate).value_or (1), wanted) << "\n";
     }
 }
 

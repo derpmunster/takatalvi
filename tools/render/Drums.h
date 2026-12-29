@@ -6,7 +6,7 @@
 
 namespace tkt {
 
-enum class Drum { Kick, Snare, Hat };
+enum class Drum { Kick, Snare, Hat, Crash };
 
 struct DrumHit
 {
@@ -24,7 +24,7 @@ struct DrumPattern
 };
 
 /** Reads a pattern file, in the spirit of the riff files. Header: format, name, type (drums), meter, bars.
-    Then, after a blank line, `bar.beat.tick drum velocity`, with drum kick, snare or hat, and velocity 0 to 1.
+    Then, after a blank line, `bar.beat.tick drum velocity`, with drum kick, snare, hat or crash, and velocity 0 to 1.
     The tempo comes from the riff. */
 std::optional<DrumPattern> parseDrums (std::string_view text, std::vector<TextError>& errors);
 

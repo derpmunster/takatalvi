@@ -76,7 +76,8 @@ std::optional<DrumPattern> parseDrums (std::string_view all, std::vector<TextErr
         if (w[1] == "kick") h.drum = Drum::Kick;
         else if (w[1] == "snare") h.drum = Drum::Snare;
         else if (w[1] == "hat") h.drum = Drum::Hat;
-        else error (at, "drum must be kick, snare or hat, not '" + std::string (w[1]) + "'");
+        else if (w[1] == "crash") h.drum = Drum::Crash;
+        else error (at, "drum must be kick, snare, hat or crash, not '" + std::string (w[1]) + "'");
 
         const auto velocity = text::number (w[2]);
         if (! velocity || *velocity < 0 || *velocity > 1) error (at, "velocity must be 0 to 1, not '" + std::string (w[2]) + "'");
@@ -130,7 +131,7 @@ struct Filter
 /** One hit as a mono sound. `t` is in seconds everywhere, so every sample rate sounds alike. */
 std::vector<float> hit (Drum drum, double v, int rate, Rng& rng)
 {
-    const double seconds = drum == Drum::Kick ? 0.5 : drum == Drum::Snare ? 0.4 : 0.15;
+    const double seconds = drum == Drum::Kick ? 0.5 : drum == Drum::Snare ? 0.4 : drum == Drum::Hat ? 0.15 : 1.8;
     std::vector<float> out (static_cast<std::size_t> (seconds * rate));
     const double tune = 1 + 0.006 * static_cast<double> (rng.gaussian());
     const auto fade = [&] (double t) { return std::min (1.0, (seconds - t) / 0.02); }; // ends at nothing
@@ -170,21 +171,25 @@ std::vector<float> hit (Drum drum, double v, int rate, Rng& rng)
     else
     {
         // Six tones that share no key, as a cymbal has, and noise, with everything low taken away.
+        // A crash is lower, blooms for a few milliseconds and rings.
+        const bool crash = drum == Drum::Crash;
+        const double size = crash ? 0.62 : 1.0, corner = crash ? 2600 : 7000;
+        const double ring = crash ? 0.45 : 0.02 + 0.02 * v, bloom = crash ? 0.003 : 0.0005;
         constexpr double tones[] = { 3170, 4430, 5390, 6740, 8210, 9870 };
-        Filter first (7000, 0.7, rate), second (7000, 0.7, rate);
+        Filter first (corner, 0.7, rate), second (corner, 0.7, rate);
         for (std::size_t i = 0; i < out.size(); ++i)
         {
             const double t = static_cast<double> (i) / rate;
             double metal = 0;
             for (const double hz : tones)
-                if (hz < 0.45 * rate) metal += std::sin (2 * pi * std::fmod (tune * hz * t, 1.0) + 2.3 * std::sin (2 * pi * std::fmod (tune * hz * 1.47 * t, 1.0)));
+                if (hz < 0.45 * rate) metal += std::sin (2 * pi * std::fmod (tune * size * hz * t, 1.0) + 2.3 * std::sin (2 * pi * std::fmod (tune * size * hz * 1.47 * t, 1.0)));
             first.step (0.12 * metal + 0.7 * static_cast<double> (rng.bipolar()));
             second.step (first.high);
-            out[i] = static_cast<float> (0.35 * v * fade (t) * second.high * std::exp (-t / (0.02 + 0.02 * v)) * std::min (1.0, t / 0.0005));
+            out[i] = static_cast<float> (0.35 * v * fade (t) * second.high * std::exp (-t / ring) * std::min (1.0, t / bloom));
         }
     }
     // Real drums, through a microphone, lose the top that raw noise has.
-    Filter top (drum == Drum::Hat ? 11000 : 8500, 0.6, rate);
+    Filter top (drum == Drum::Hat || drum == Drum::Crash ? 11000 : 8500, 0.6, rate);
     for (auto& sample : out)
     {
         top.step (static_cast<double> (sample));

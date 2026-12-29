@@ -212,8 +212,8 @@ TEST ("measure", "aliasing: a known fold, at full drive")
 
     const auto clean = createEngine (Engine::Mode::Effect);
     const auto c = aliasTest (*clean, {}, 48000, 128);
-    std::cout << "    placeholder amp: " << c.worstDb << " dB\n";
-    CHECK (c.worstDb < -120);
+    std::cout << "    guitar amp and cabinet: " << c.worstDb << " dB\n";
+    CHECK (c.worstDb < -60); // the brief's limit
 }
 
 namespace {
