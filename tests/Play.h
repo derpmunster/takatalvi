@@ -39,8 +39,8 @@ inline void playRandomly (tkt::Engine& e, tkt::Rng& rng, int blockSize)
             case 10: e.bend (offset(), note, rng.bipolar() * 3000); break;
             case 11:
             {
-                const auto i = static_cast<std::size_t> (rng.uniform() * static_cast<float> (tkt::pedalParams().size()));
-                e.setPedalParam (static_cast<int> (i), rng.uniform() * tkt::pedalParams()[i].max());
+                const auto k = static_cast<std::size_t> (rng.uniform() * static_cast<float> (tkt::pedalParams().size()));
+                e.setPedalParam (static_cast<int> (k), rng.uniform() * tkt::pedalParams()[k].max());
                 break;
             }
             default:
