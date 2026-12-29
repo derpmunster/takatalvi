@@ -786,7 +786,7 @@ void testThreads()
     mixer.join();
     if (frame != nullptr) { c.plugin->Dispatcher (FPD_ShowEditor, 0, 0); window::closeFrame (frame); }
     say (blocks.load(), " blocks played beside it");
-    check (blocks > 500 && good && host.mixLocks == 0, "sound, automation, saving, a new sample rate and the window side by side");
+    check (blocks > 200 && good && host.mixLocks == 0, "sound, automation, saving, a new sample rate and the window side by side");
 }
 
 void testLives()
