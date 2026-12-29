@@ -3,6 +3,24 @@
 
 static juce::String text (std::string_view s) { return juce::String::fromUTF8 (s.data(), static_cast<int> (s.size())); }
 
+/** The host shows and automates these like any other parameter, wherever the pedal stands. */
+static std::unique_ptr<juce::RangedAudioParameter> createParameter (const tkt::PedalParam& p)
+{
+    const juce::ParameterID id { text (p.id), 2 }; // 2 is the AU version hint of all that came with the pedals
+    const auto name = text (p.name);
+    if (p.kind == tkt::PedalParam::Kind::On)
+        return std::make_unique<juce::AudioParameterBool> (id, name, p.def != 0);
+    if (p.kind == tkt::PedalParam::Kind::Mode)
+    {
+        juce::StringArray modes;
+        const auto& info = tkt::pedalInfo (p.pedal.type);
+        for (int i = 0; i < info.numModes; ++i) modes.add (text (info.modes[static_cast<std::size_t> (i)]));
+        return std::make_unique<juce::AudioParameterChoice> (id, name, modes, static_cast<int> (p.def));
+    }
+    return std::make_unique<juce::AudioParameterFloat> (id, name, juce::NormalisableRange<float> (0.0f, 1.0f), p.def,
+        juce::AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return juce::String (v, 2); }));
+}
+
 static juce::AudioProcessorValueTreeState::ParameterLayout createLayout (bool instrument)
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
@@ -14,6 +32,8 @@ static juce::AudioProcessorValueTreeState::ParameterLayout createLayout (bool in
                 juce::AudioParameterFloatAttributes()
                     .withLabel (text (p.unit))
                     .withStringFromValueFunction ([places = p.unit.empty() ? 2 : 1] (float v, int) { return juce::String (v, places); })));
+    for (const auto& p : tkt::pedalParams())
+        layout.add (createParameter (p));
     return layout;
 }
 
@@ -29,20 +49,32 @@ PluginProcessor::PluginProcessor()
     : AudioProcessor (createBuses()),
       engine_ (tkt::createEngine (mode)),
       parameters_ (*this, nullptr, "takatalvi", createLayout (isInstrument)),
+      boards_ (*engine_, *this, parameters_, isInstrument),
       seed_ (static_cast<juce::uint32> (juce::Random::getSystemRandom().nextInt()))
 {
     for (const auto& p : tkt::paramTable())
         values_[static_cast<std::size_t> (p.param)] = dynamic_cast<juce::AudioParameterFloat*> (parameters_.getParameter (text (p.id)));
+    for (const auto& p : tkt::pedalParams())
+        pedals_.push_back (parameters_.getParameter (text (p.id)));
 }
 
-void PluginProcessor::prepareToPlay (double sampleRate, int maxBlock)
+/** To the engine, which passes over what has not changed. */
+void PluginProcessor::passParameters() noexcept
 {
     for (const auto& p : tkt::paramTable())
         if (const auto* v = values_[static_cast<std::size_t> (p.param)])
             engine_->setParam (p.param, v->get());
 
+    const auto& all = tkt::pedalParams();
+    for (std::size_t i = 0; i < pedals_.size(); ++i)
+        engine_->setPedalParam (static_cast<int> (i), pedals_[i]->getValue() * all[i].max());
+}
+
+void PluginProcessor::prepareToPlay (double sampleRate, int maxBlock)
+{
+    passParameters();
     spare_.assign (static_cast<std::size_t> (juce::jmax (1, maxBlock)), 0.0f);
-    engine_->prepare (sampleRate, maxBlock);
+    boards_.prepare (sampleRate, maxBlock);
     engine_->reset (seed_);
     setLatencySamples (engine_->latencySamples());
 }
@@ -99,10 +131,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::MidiB
     if (outputs < 1 || audio.getNumChannels() < outputs)
         return;
 
-    for (const auto& p : tkt::paramTable())
-        if (const auto* v = values_[static_cast<std::size_t> (p.param)])
-            engine_->setParam (p.param, v->get());
-
+    passParameters();
     if (isInstrument)
         handleMidi (midi, numSamples);
 
@@ -149,6 +178,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& block)
     auto state = parameters_.copyState();
     state.setProperty ("format", 1, nullptr);
     state.setProperty ("seed", static_cast<juce::int64> (seed_.load()), nullptr);
+    boards_.save (state);
     if (const auto xml = state.createXml())
         copyXmlToBinary (*xml, block);
 }
@@ -162,6 +192,7 @@ void PluginProcessor::setStateInformation (const void* data, int size)
     if (state.hasProperty ("seed"))
         seed_ = static_cast<juce::uint32> (static_cast<juce::int64> (state.getProperty ("seed")));
     parameters_.replaceState (state);
+    boards_.load (state);
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new PluginProcessor(); }

@@ -1,4 +1,5 @@
 #pragma once
+#include "Boards.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <tkt/Engine.h>
 
@@ -25,7 +26,7 @@ public:
     const juce::String getName() const override { return JucePlugin_Name; }
     bool acceptsMidi() const override { return isInstrument; }
     bool producesMidi() const override { return false; }
-    double getTailLengthSeconds() const override { return isInstrument ? 2.0 : 0.0; }
+    double getTailLengthSeconds() const override { return (isInstrument ? 2.0 : 0.0) + boards_.tailSeconds(); }
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -38,17 +39,22 @@ public:
 
     /** For a shell with more to say than MIDI can. Audio thread, right before processBlock. */
     tkt::Engine& engine() noexcept { return *engine_; }
+    /** For the window. */
+    BoardModel& boards() noexcept { return boards_; }
 
 private:
     static constexpr auto mode = tkt::Engine::Mode::TKT_ENGINE_MODE;
     static constexpr bool isInstrument = mode == tkt::Engine::Mode::Instrument;
 
     static BusesProperties createBuses();
+    void passParameters() noexcept;
     void handleMidi (const juce::MidiBuffer&, int numSamples) noexcept;
 
     std::unique_ptr<tkt::Engine> engine_;
     juce::AudioProcessorValueTreeState parameters_;
     std::array<juce::AudioParameterFloat*, tkt::kNumParams> values_ {}; // null where this plugin has none
+    std::vector<juce::AudioProcessorParameter*> pedals_;                // as in tkt::pedalParams()
+    Boards boards_;
     std::vector<float> spare_; // right channel when the host gives only one
 
     /** Saved with the project, so that it plays back the same. New copies differ, so that two of
