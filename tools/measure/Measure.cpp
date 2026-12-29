@@ -151,10 +151,13 @@ double truePeakDb (Signal x)
 }
 
 //==============================================================================
-std::vector<Band> thirdOctaves (Signal x, double rate)
+struct Spectrum { std::vector<double> power; double binHz = 1; };
+
+/** Mean power per bin, so that the sum over all bins is the mean square of the signal. */
+static Spectrum powerSpectrum (Signal x, double rate)
 {
-    // Averaged power spectrum with a Hann window and half overlap, bins about 0.7 Hz wide so that
-    // the lowest bands still hold several.
+    // Averaged with a Hann window and half overlap, bins about 0.7 Hz wide so that the lowest bands
+    // still hold several.
     const auto n = nextPowerOfTwo (static_cast<std::size_t> (rate * 1.3));
     const auto hop = n / 2;
     std::vector<double> power (n / 2 + 1, 0.0);
@@ -176,7 +179,26 @@ std::vector<Band> thirdOctaves (Signal x, double rate)
     }
 
     const double scale = 1.0 / (static_cast<double> (n) * std::max<double> (1.0, static_cast<double> (x.size())));
-    const double binHz = rate / static_cast<double> (n);
+    for (auto& p : power) p *= scale;
+    return { std::move (power), rate / static_cast<double> (n) };
+}
+
+static double powerBetween (const Spectrum& s, double low, double high)
+{
+    double sum = 0;
+    for (auto k = static_cast<std::size_t> (low / s.binHz); k < s.power.size() && (static_cast<double> (k) - 0.5) * s.binHz < high; ++k)
+    {
+        const double from = std::max (low, (static_cast<double> (k) - 0.5) * s.binHz), to = std::min (high, (static_cast<double> (k) + 0.5) * s.binHz);
+        if (to > from) sum += s.power[k] * (to - from) / s.binHz; // a bin on the edge is shared
+    }
+    return sum;
+}
+
+double levelBelow (Signal x, double rate, double hz) { return powerToDb (powerBetween (powerSpectrum (x, rate), 0, hz)); }
+
+std::vector<Band> thirdOctaves (Signal x, double rate)
+{
+    const auto spectrum = powerSpectrum (x, rate);
     constexpr double nominal[] = { 16, 20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250,
                                    1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000 };
     std::vector<Band> out;
@@ -186,15 +208,37 @@ std::vector<Band> thirdOctaves (Signal x, double rate)
         const double centre = 1000.0 * std::pow (10.0, index++ / 10.0);
         const double low = centre * std::pow (10.0, -0.05), high = centre * std::pow (10.0, 0.05);
         if (high > rate / 2) break;
-        double sum = 0;
-        for (auto k = static_cast<std::size_t> (low / binHz); k <= n / 2 && (static_cast<double> (k) - 0.5) * binHz < high; ++k)
-        {
-            const double from = std::max (low, (static_cast<double> (k) - 0.5) * binHz), to = std::min (high, (static_cast<double> (k) + 0.5) * binHz);
-            if (to > from) sum += power[k] * (to - from) / binHz; // a bin on the edge is shared
-        }
-        out.push_back ({ name, powerToDb (sum * scale) });
+        out.push_back ({ name, powerToDb (powerBetween (spectrum, low, high)) });
     }
     return out;
+}
+
+double correlation (Signal a, Signal b) { return bestCorrelation (a, b, 0); }
+
+double bestCorrelation (Signal a, Signal b, int reach)
+{
+    // Both at once through one transform: a is the real part and b the imaginary part.
+    const auto n = nextPowerOfTwo (std::max (a.size(), b.size()) + static_cast<std::size_t> (reach) + 1);
+    std::vector<std::complex<double>> f (n);
+    double aa = 0, bb = 0;
+    for (std::size_t i = 0; i < a.size(); ++i) { f[i] += static_cast<double> (a[i]); aa += static_cast<double> (a[i]) * static_cast<double> (a[i]); }
+    for (std::size_t i = 0; i < b.size(); ++i) { f[i] += std::complex<double> (0, static_cast<double> (b[i])); bb += static_cast<double> (b[i]) * static_cast<double> (b[i]); }
+    if (aa <= 0 || bb <= 0) return 0;
+
+    fft (f);
+    std::vector<std::complex<double>> cross (n);
+    for (std::size_t k = 0; k < n; ++k)
+    {
+        const auto u = f[k], v = std::conj (f[(n - k) % n]);
+        const auto left = 0.5 * (u + v), right = std::complex<double> (0, -0.5) * (u - v);
+        cross[k] = std::conj (left) * right;
+    }
+    fft (cross, true);
+
+    double best = -1e300;
+    for (int lag = -reach; lag <= reach; ++lag)
+        best = std::max (best, cross[(n + static_cast<std::size_t> (lag + reach) - static_cast<std::size_t> (reach)) % n].real());
+    return best / static_cast<double> (n) / std::sqrt (aa * bb);
 }
 
 //==============================================================================

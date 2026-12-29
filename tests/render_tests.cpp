@@ -5,19 +5,39 @@
 
 using namespace tkt;
 
-static Riff neutral()
+static Riff readRiff (const std::string& name)
 {
     std::vector<TextError> errors;
-    const auto riff = parseRiff (readFile (TKT_TEST_DATA "/neutral.riff"), errors);
-    for (const auto& e : errors) std::cout << describe (e, "neutral.riff") << "\n";
+    const auto riff = parseRiff (readFile (TKT_TEST_DATA "/" + name), errors);
+    for (const auto& e : errors) std::cout << describe (e, name) << "\n";
     return riff.value();
+}
+
+static Session guitarOnly() { return makeSession (readRiff ("neutral.riff"), {}, {}, 1); }
+
+static Session wholeBand()
+{
+    std::vector<TextError> errors;
+    const auto drums = parseDrums (readFile (TKT_TEST_DATA "/neutral.drums"), errors);
+    for (const auto& e : errors) std::cout << describe (e, "neutral.drums") << "\n";
+    return makeSession (readRiff ("neutral.riff"), readRiff ("neutral-bass.riff"), drums.value(), 1);
+}
+
+/** The strokes of one take. */
+static std::vector<PlayedEvent> strokesOf (const Rendered& a, Part p)
+{
+    std::vector<PlayedEvent> out;
+    for (const auto& e : a.played[static_cast<std::size_t> (p)]) if (! e.isRelease) out.push_back (e);
+    return out;
 }
 
 static std::string bytes (int rate, int block, std::uint64_t seed)
 {
     const auto e = createEngine (Engine::Mode::Instrument);
-    const auto a = render (*e, neutral(), {}, { rate, block, seed, 1.0 });
-    return wavBytes (a.output) + wavBytes ({ rate, { a.strings } });
+    const auto a = render (*e, wholeBand(), {}, { rate, block, seed, 1.0 });
+    std::string all = wavBytes (a.output);
+    for (const auto& s : a.strings) all += wavBytes ({ rate, { s } });
+    return all;
 }
 
 TEST ("repeatability", "the same seed gives the same bytes, at any block size")
@@ -66,14 +86,15 @@ TEST ("repeatability", "live notes and strums do not depend on the block size")
 
 TEST ("render", "the neutral riff measures as it was written")
 {
-    const auto riff = neutral();
+    const auto session = guitarOnly();
     double firstLoudness = 0;
     for (const int rate : { 44100, 48000, 96000, 192000 })
     {
-        const RenderSettings s { rate, 128, 1, 2.0 };
+        RenderSettings s;
+        s.rate = rate;
         const auto e = createEngine (Engine::Mode::Instrument);
-        const auto a = render (*e, riff, {}, s);
-        const auto r = analyse (a, riff, s);
+        const auto a = render (*e, session, {}, s);
+        const auto r = analyse (a, session, s);
         CHECK (a.droppedEvents == 0);
         CHECK (r.notes.size() == 11 && r.gaps.size() == 6);
         int pitched = 0;
@@ -89,4 +110,92 @@ TEST ("render", "the neutral riff measures as it was written")
         if (rate == 44100) firstLoudness = r.loudness.value_or (0);
         CHECK_NEAR ("loudness, LUFS, against 44100 Hz", r.loudness.value_or (0), firstLoudness, 0.1);
     }
+}
+
+TEST ("render", "two takes of a riff are two performances")
+{
+    auto riff = readRiff ("neutral.riff");
+    for (const std::uint64_t seed : { 1, 2, 3 })
+    {
+        RenderSettings s;
+        s.seed = seed;
+        const auto session = makeSession (riff, {}, {}, 4);
+        const auto e = createEngine (Engine::Mode::Instrument);
+        const auto a = render (*e, session, {}, s);
+        const auto r = analyse (a, session, s);
+        const auto l = strokesOf (a, Part::GuitarLeft), q = strokesOf (a, Part::GuitarRight);
+        CHECK (l.size() == q.size() && l.size() == session.guitar->events.size());
+        CHECK (r.takes.has_value());
+        if (! r.takes) return;
+
+        int same = 0;
+        for (std::size_t i = 0; i < l.size(); ++i) same += l[i].time == q[i].time && l[i].stroke.velocity == q[i].stroke.velocity;
+        CHECK (same == 0);
+        CHECK (a.strings[0] != a.strings[1]);
+        const auto name = "seed " + std::to_string (seed);
+        std::cout << "    " << name << ": correlation " << r.takes->correlation << ", best within 15 ms " << r.takes->bestCorrelation << ", widest " << r.takes->widestMs << " ms\n";
+        CHECK (r.takes->bestCorrelation < 0.98);
+        CHECK_NEAR (name + ", spread of left against right, ms", r.takes->spreadMs, 3, 1.5); // so it is not a fixed offset
+        CHECK (r.takes->latestMs <= 12.1 && r.takes->widestMs <= 12.1);
+    }
+}
+
+TEST ("render", "each time round the riff is played afresh")
+{
+    const auto session = makeSession (readRiff ("neutral.riff"), {}, {}, 2);
+    const auto e = createEngine (Engine::Mode::Instrument);
+    const auto l = strokesOf (render (*e, session, {}, {}), Part::GuitarLeft);
+    int same = 0;
+    for (std::size_t i = 0; i < l.size() / 2; ++i) same += l[i].time + 8 * 48000 == l[i + l.size() / 2].time;
+    CHECK (l.size() == 22 && same <= 1);
+}
+
+TEST ("render", "the takes play alike at every sample rate")
+{
+    std::vector<double> first;
+    for (const int rate : { 48000, 44100, 192000 })
+    {
+        RenderSettings s;
+        s.rate = rate;
+        const auto e = createEngine (Engine::Mode::Instrument);
+        std::vector<double> seconds;
+        for (const auto& k : strokesOf (render (*e, guitarOnly(), {}, s), Part::GuitarRight)) seconds.push_back (static_cast<double> (k.time) / rate);
+        if (first.empty()) first = seconds;
+        CHECK (seconds.size() == first.size());
+        for (std::size_t i = 0; i < first.size(); ++i) CHECK (std::abs (seconds[i] - first[i]) < 5e-5);
+    }
+}
+
+TEST ("render", "a part played alone is the part as it plays in the band")
+{
+    auto band = wholeBand();
+    auto alone = band;
+    alone.guitar.reset();
+    alone.drums.reset();
+    const auto e = createEngine (Engine::Mode::Instrument);
+    const auto a = render (*e, band, {}, {});
+    const auto b = render (*e, alone, {}, {});
+    CHECK (a.strings[2] == b.strings[2] && measure::rmsDb (b.strings[2]) > -60);
+    CHECK (a.parts[2].channels == b.parts[2].channels);
+    CHECK (measure::rmsDb (b.strings[0]) <= measure::kFloorDb);
+}
+
+TEST ("render", "parts that do not fit together are refused with a reason")
+{
+    const auto riff = readRiff ("neutral.riff"), bass = readRiff ("neutral-bass.riff");
+    const auto refused = [&] (const Riff& g, const Riff& b)
+    {
+        try { makeSession (g, b, {}, 1); return std::string(); }
+        catch (const std::exception& e) { std::cout << "    " << e.what() << "\n"; return std::string (e.what()); }
+    };
+    auto fast = bass; fast.bpm = 140;
+    auto odd = bass; odd.bars = 3;
+    CHECK (refused (riff, bass).empty());
+    CHECK (! refused (riff, fast).empty());
+    CHECK (! refused (riff, odd).empty());
+    CHECK (! refused (riff, riff).empty());
+
+    std::vector<TextError> errors;
+    CHECK (! parseDrums ("format: 1\nname: D\ntype: drums\nmeter: 4/4\nbars: 1\n\n1.5.0 kick 1\n1.1.0 cowbell 1\n1.1.0 hat 2\n1.1 hat 1\n", errors));
+    CHECK (errors.size() == 4 && errors[0].line == 7 && errors[1].line == 8 && errors[2].line == 9 && errors[3].line == 10);
 }

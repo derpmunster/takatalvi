@@ -71,7 +71,9 @@ TEST ("plugin", "saved state brings back the parameters and the same performance
     };
 
     PluginProcessor a, b, fresh;
-    CHECK (a.getParameters().size() == (isInstrument ? 4 : 3));
+    int expected = 0;
+    for (const auto& info : tkt::paramTable()) expected += (isInstrument ? info.instrument : info.effect) ? 1 : 0;
+    CHECK (a.getParameters().size() == expected);
     for (auto* parameter : a.getParameters()) parameter->setValueNotifyingHost (0.7f);
     juce::MemoryBlock state;
     a.getStateInformation (state);

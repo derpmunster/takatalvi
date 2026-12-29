@@ -5,7 +5,13 @@
 namespace tkt {
 
 /** Index into the table below. Internal: may be reordered, because only the text IDs are saved. */
-enum class ParamId { OutputGain, InputGain, AmpDrive, PalmDepth, PickPosition, Count };
+enum class ParamId
+{
+    OutputGain, InputGain, AmpDrive, PalmDepth, PickPosition,
+    GateThreshold, GateRelease, AmpLow, AmpMid, AmpHigh, AmpTight, AmpLevel, CabPosition, CabDistance,
+    GuitarLevel, GuitarWidth, BassLevel, BassDrive, BassLow, BassHigh, BassTone, MasterAmount,
+    Count
+};
 
 inline constexpr int kNumParams = static_cast<int> (ParamId::Count);
 

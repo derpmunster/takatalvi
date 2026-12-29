@@ -3,7 +3,7 @@ file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
 
 function(render name)
-    execute_process(COMMAND "${RENDER}" --preset "${DATA}/neutral.preset" --riff "${DATA}/neutral.riff"
+    execute_process(COMMAND "${RENDER}" --preset "${DATA}/neutral.preset" --riff "${DATA}/neutral.riff" --bass "${DATA}/neutral-bass.riff" --drums "${DATA}/neutral.drums"
         --out "${WORK}/${name}.wav" --json "${WORK}/${name}.json" --stems ${ARGN} RESULT_VARIABLE result)
     if(NOT result EQUAL 0)
         message(SEND_ERROR "render ${name} failed: ${result}")
@@ -31,9 +31,12 @@ render(block2048 --seed 1 --block 2048)
 render(other --seed 2)
 foreach(name second block16 block2048)
     compare(first.wav ${name}.wav same)
-    compare(first.string.wav ${name}.string.wav same)
+    foreach(stem string string-right string-bass guitar-left guitar-right bass drums)
+        compare(first.${stem}.wav ${name}.${stem}.wav same)
+    endforeach()
 endforeach()
 compare(first.wav other.wav different)
+compare(first.string.wav first.string-right.wav different)
 
 # The measurements repeat as well, all but the processor time.
 foreach(name first second)
@@ -53,3 +56,12 @@ execute_process(COMMAND "${RENDER}" --riff a --out b --blok 3 RESULT_VARIABLE re
 if(NOT result EQUAL 2 OR NOT message MATCHES "unknown option --blok")
     message(SEND_ERROR "bad option: exit ${result}, ${message}")
 endif()
+
+# A whole listening package.
+execute_process(COMMAND "${RENDER}" --riff "${DATA}/neutral.riff" --bass "${DATA}/neutral-bass.riff" --package "${WORK}/package"
+    RESULT_VARIABLE result OUTPUT_QUIET)
+foreach(name 1-riff 2-riff-bass 3-riff-bass-drums)
+    if(NOT result EQUAL 0 OR NOT EXISTS "${WORK}/package/${name}.wav")
+        message(SEND_ERROR "package: exit ${result}, looking for ${name}.wav")
+    endif()
+endforeach()

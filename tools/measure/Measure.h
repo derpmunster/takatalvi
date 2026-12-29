@@ -26,6 +26,24 @@ struct Band { double hz, db; };
 /** RMS level of each third octave from 16 Hz up, in dBFS where a full-scale sine is -3.01. */
 std::vector<Band> thirdOctaves (Signal, double sampleRate);
 
+/** RMS level of everything under `hz`, in dBFS. */
+double levelBelow (Signal, double sampleRate, double hz);
+
+struct Click
+{
+    double seconds = 0;
+    double sharpness = 0;   ///< how far it stands out of its surroundings, in dB
+    double stepDb = 0;      ///< about how large the jump is, dBFS
+};
+/** Breaks in the wave: jumps, dropped stretches and stray samples. See Clicks.cpp for what it can and
+    cannot hear. */
+std::vector<Click> clicks (Signal, double sampleRate);
+
+/** Likeness of two signals, -1 to 1. */
+double correlation (Signal a, Signal b);
+/** The highest likeness with one of them moved by up to `reach` samples either way. */
+double bestCorrelation (Signal a, Signal b, int reach);
+
 /** Frequency of a single note, 20 to 1500 Hz. Looks at the whole signal it is given, so leave the
     attack out. Nothing if it holds fewer than 2.5 periods or has no clear pitch. */
 std::optional<double> pitch (Signal, double sampleRate);

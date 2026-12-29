@@ -28,7 +28,10 @@ inline void playRandomly (tkt::Engine& e, tkt::Rng& rng, int blockSize)
                 s.up = rng.uniform() < 0.5f;
                 s.position = rng.uniform();
                 s.bendCents = rng.bipolar() * 400;
-                e.perform (s);
+                if (rng.uniform() < 0.7f) { e.perform (s); break; }
+                s.string = static_cast<std::uint8_t> (s.string % 6); // the bass has five, so one of six is refused
+                e.performBass (s);
+                if (rng.uniform() < 0.3f) e.performBass (tkt::Release { offset(), s.string });
                 break;
             }
             default:

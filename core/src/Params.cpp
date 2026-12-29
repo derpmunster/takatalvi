@@ -14,6 +14,23 @@ static constexpr std::array<ParamInfo, kNumParams> table { {
     { ParamId::AmpDrive,     "amp_drive",     "Drive",         "",     0.0f,  1.0f, 0.5f, true,  true },
     { ParamId::PalmDepth,    "palm_depth",    "Palm mute",     "",     0.0f,  1.0f, 1.0f, true,  false },
     { ParamId::PickPosition, "pick_position", "Pick position", "",     0.0f,  1.0f, 0.2f, true,  false },
+    { ParamId::GateThreshold, "gate_threshold", "Gate",          "",   0.0f, 1.0f, 0.5f, true, true },
+    { ParamId::GateRelease,  "gate_release",  "Gate release",  "",     0.0f,  1.0f, 0.5f, true,  true },
+    { ParamId::AmpLow,       "amp_low",       "Low",           "",     0.0f,  1.0f, 0.5f, true,  true },
+    { ParamId::AmpMid,       "amp_mid",       "Mid",           "",     0.0f,  1.0f, 0.5f, true,  true },
+    { ParamId::AmpHigh,      "amp_high",      "High",          "",     0.0f,  1.0f, 0.5f, true,  true },
+    { ParamId::AmpTight,     "amp_tight",     "Tight",         "",     0.0f,  1.0f, 0.5f, true,  true },
+    { ParamId::AmpLevel,     "amp_level",     "Amp level",     "",     0.0f,  1.0f, 0.5f, true,  true },
+    { ParamId::CabPosition,  "cab_position",  "Mic position",  "",     0.0f,  1.0f, 0.5f, true,  true },
+    { ParamId::CabDistance,  "cab_distance",  "Mic distance",  "",     0.0f,  1.0f, 0.5f, true,  true },
+    { ParamId::GuitarLevel,  "guitar_level",  "Guitars",       "dB", -60.0f, 12.0f, 0.0f, true,  false },
+    { ParamId::GuitarWidth,  "guitar_width",  "Width",         "",     0.0f,  1.0f, 1.0f, true,  false },
+    { ParamId::BassLevel,    "bass_level",    "Bass",          "dB", -60.0f, 12.0f, 0.0f, true,  false },
+    { ParamId::BassDrive,    "bass_drive",    "Bass drive",    "",     0.0f,  1.0f, 0.5f, true,  false },
+    { ParamId::BassLow,      "bass_low",      "Bass low part", "",     0.0f,  1.0f, 0.5f, true,  false },
+    { ParamId::BassHigh,     "bass_high",     "Bass high part", "",    0.0f,  1.0f, 0.5f, true,  false },
+    { ParamId::BassTone,     "bass_tone",     "Bass tone",     "",     0.0f,  1.0f, 0.5f, true,  false },
+    { ParamId::MasterAmount, "master_amount", "Master",        "",     0.0f,  1.0f, 0.5f, true,  false },
 } };
 
 const std::array<ParamInfo, kNumParams>& paramTable() noexcept { return table; }

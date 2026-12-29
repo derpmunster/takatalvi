@@ -157,15 +157,25 @@ TEST ("measure", "gap noise: a known hum after a hard stop")
     // Notes of half a second at -10 dBFS; between them a tail for 40 ms, then hum at -62 dBFS.
     const auto loud = sine (1000, -10, 2, 48000), hum = sine (1000, -62, 2, 48000);
     Rendered a;
-    a.output.sampleRate = 48000;
-    a.strings.resize (loud.size());
+    auto& strings = a.strings[0];
+    strings.resize (loud.size());
     for (std::size_t i = 0; i < loud.size(); ++i)
     {
         const auto inHalf = i % 48000;
-        a.strings[i] = inHalf < 24000 + 1920 ? loud[i] : hum[i];
+        strings[i] = inHalf < 24000 + 1920 ? loud[i] : hum[i];
     }
-    a.output.channels = { a.strings, a.strings };
-    const auto r = analyse (a, *riff, {});
+    a.output = a.band = a.parts[0] = { 48000, { strings, strings } };
+    a.strings[1] = strings;
+    a.parts[1] = a.parts[0];
+    for (const std::int64_t at : { 0, 48000 })
+        for (auto* played : { &a.played[0], &a.played[1] })
+        {
+            Stroke s;
+            s.string = 8;
+            played->push_back ({ at, false, s });
+            played->push_back ({ at + 24000, true, s });
+        }
+    const auto r = analyse (a, makeSession (*riff, {}, {}, 1), {});
     CHECK (r.gaps.size() == 2);
     for (const auto& g : r.gaps) CHECK_NEAR ("gap, dB under the riff", g.db, -52, 0.1);
 }
@@ -176,7 +186,7 @@ struct NinthHarmonic : Processor
 {
     void prepare (double, int) override {}
     void reset() noexcept override {}
-    void setParam (int, float v) noexcept override { drive = v; }
+    void setParam (int index, float v) noexcept override { if (index == 0) drive = v; }
     void process (float* l, float* r, int n, const Context&) noexcept override
     {
         for (int i = 0; i < n; ++i)
@@ -192,9 +202,7 @@ struct NinthHarmonic : Processor
 
 TEST ("measure", "aliasing: a known fold, at full drive")
 {
-    std::vector<std::unique_ptr<Processor>> chain;
-    chain.push_back (std::make_unique<NinthHarmonic>());
-    Engine e (nullptr, std::move (chain));
+    Engine e (Engine::GuitarChain { nullptr, std::make_unique<NinthHarmonic>(), nullptr });
     const auto a = aliasTest (e, {}, 48000, 128);
     CHECK_NEAR ("tone, dBFS", a.toneDb, -12.04, 0.05);
     CHECK_NEAR ("alias, dB under the tone", a.worstDb, -40, 0.05);
@@ -205,6 +213,56 @@ TEST ("measure", "aliasing: a known fold, at full drive")
     const auto c = aliasTest (*clean, {}, 48000, 128);
     std::cout << "    placeholder amp: " << c.worstDb << " dB\n";
     CHECK (c.worstDb < -120);
+}
+
+TEST ("measure", "correlation: a delayed copy is found, and noise is like nothing")
+{
+    Rng rng (3);
+    std::vector<float> a (48000), b (48000), other (48000);
+    for (auto& v : a) v = rng.bipolar();
+    for (auto& v : other) v = rng.bipolar();
+    for (std::size_t i = 200; i < b.size(); ++i) b[i] = -0.5f * a[i - 200];
+    CHECK_NEAR ("the same", correlation (a, a), 1, 1e-6);
+    CHECK_NEAR ("a delayed copy, unmoved", correlation (a, b), 0, 0.03);
+    for (auto& v : b) v = -v;
+    CHECK_NEAR ("a copy 200 samples late, moved", bestCorrelation (a, b, 720), 1, 0.01);
+    CHECK_NEAR ("the copy 200 samples early, moved", bestCorrelation (b, a, 720), 1, 0.01);
+    CHECK_NEAR ("other noise, moved", bestCorrelation (a, other, 720), 0, 0.03);
+}
+
+TEST ("measure", "level under 100 Hz: only what lies there counts")
+{
+    auto x = sine (50, -20, 10, 48000);
+    const auto high = sine (400, -6, 10, 48000);
+    for (std::size_t i = 0; i < x.size(); ++i) x[i] += high[i];
+    CHECK_NEAR ("a 50 Hz sine at -20 dBFS under a loud 400 Hz one, dBFS RMS", levelBelow (x, 48000, 100), -23.01, 0.05);
+}
+
+TEST ("measure", "loudness matching: equal, and under the ceiling")
+{
+    std::vector<Audio> pieces;
+    for (const double db : { -30.0, -12.0, -20.0 })
+    {
+        const auto x = sine (1000, db, 3, 48000);
+        pieces.push_back ({ 48000, { x, x } });
+    }
+    pieces[2].channels[0][70000] = 0.9f; // one peak that limits the whole set
+    for (const double target : { -23.0, -8.0 })
+    {
+        const auto m = matchLoudness (pieces, target, -1);
+        std::cout << "    target " << target << " LUFS, reached " << m.lufs << "\n";
+        CHECK (target == -23.0 ? m.lufs == target : m.lufs < target);
+        double highest = -99;
+        for (std::size_t i = 0; i < pieces.size(); ++i)
+        {
+            auto a = pieces[i];
+            applyGain (a, m.gainsDb[i]);
+            const Signal both[] = { a.channels[0], a.channels[1] };
+            CHECK_NEAR ("piece, LUFS", loudness (both, 48000).value_or (0), m.lufs, 0.01);
+            highest = std::max ({ highest, truePeakDb (a.channels[0]), truePeakDb (a.channels[1]) });
+        }
+        CHECK (highest <= -0.999);
+    }
 }
 
 TEST ("measure", "a WAV file comes back as it was written")

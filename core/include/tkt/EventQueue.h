@@ -49,6 +49,14 @@ public:
                 erase (i);
     }
 
+    /** Forgets releases on this string that lie after `time`: a new stroke has taken the string over. */
+    void cancelReleasesAfter (std::int64_t time, int string) noexcept
+    {
+        for (int i = count_ - 1; i >= 0 && at (i).time > time; --i)
+            if (at (i).isRelease && at (i).release.string == string)
+                erase (i);
+    }
+
 private:
     Event& at (int i) noexcept { return events_[static_cast<std::size_t> (i)]; }
 
