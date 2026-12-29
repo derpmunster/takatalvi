@@ -2,6 +2,7 @@
 #import <AppKit/AppKit.h>
 #include <mach/mach.h>
 #include <malloc/malloc.h>
+#include <cstdio>
 
 // Built without ARC.
 namespace window {
@@ -35,6 +36,11 @@ void* openFrame (int width, int height)
 {
     NSWindow* w = [[NSWindow alloc] initWithContentRect: NSMakeRect (20, 20, width + 20, height + 40) styleMask: NSWindowStyleMaskBorderless backing: NSBackingStoreBuffered defer: NO];
     [w setReleasedWhenClosed: YES];
+    // JUCE asks the system which window lies under the mouse, so nothing may cover this one: not at the
+    // bottom of the screen, where the Dock is, and above everything else.
+    const NSRect screen = [[NSScreen mainScreen] visibleFrame];
+    [w setFrameTopLeftPoint: NSMakePoint (NSMinX (screen) + 60, NSMaxY (screen) - 60)];
+    [w setLevel: NSStatusWindowLevel];
     NSView* frame = [[NSView alloc] initWithFrame: NSMakeRect (10, 10, width, height)];
     [[w contentView] addSubview: frame];
     [frame release];
@@ -44,7 +50,10 @@ void* openFrame (int width, int height)
 
 void fitFrame (void* frame, Size s)
 {
-    [[view (frame) window] setContentSize: NSMakeSize (s.width + 20, s.height + 40)];
+    NSWindow* w = [view (frame) window];
+    const NSPoint topLeft = NSMakePoint (NSMinX ([w frame]), NSMaxY ([w frame])); // a window grows down and to the right
+    [w setContentSize: NSMakeSize (s.width + 20, s.height + 40)];
+    [w setFrameTopLeftPoint: topLeft];
     [view (frame) setFrame: NSMakeRect (10, 10, s.width, s.height)];
 }
 
@@ -74,6 +83,9 @@ void mouse (void* child, Mouse kind, int x, int y)
         const NSPoint at = [v convertPoint: NSMakePoint (x, [v isFlipped] ? y : [v bounds].size.height - y) toView: nil];
         NSEvent* e = [NSEvent mouseEventWithType: types[static_cast<int> (kind)] location: at modifierFlags: 0 timestamp: [[NSProcessInfo processInfo] systemUptime]
                                     windowNumber: [[v window] windowNumber] context: nil eventNumber: 0 clickCount: 1 pressure: 1];
+        const NSInteger under = [NSWindow windowNumberAtPoint: [[v window] convertPointToScreen: at] belowWindowWithWindowNumber: 0];
+        if (kind != Mouse::Drag && under != [[v window] windowNumber])
+            std::printf ("      the mouse at %d, %d: window %ld lies over FL's\n", x, y, static_cast<long> (under));
         switch (kind)
         {
             case Mouse::Down:      [v mouseDown: e]; break;
@@ -83,6 +95,7 @@ void mouse (void* child, Mouse kind, int x, int y)
             case Mouse::RightUp:   [v rightMouseUp: e]; break;
         }
     }
+    pump (0.02); // in a host, JUCE takes a press and a release at the next turn of the loop, but a drag at once
 }
 
 std::vector<std::uint32_t> picture (void* child, int& width)
