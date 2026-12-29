@@ -1,0 +1,64 @@
+# Riff notes
+
+Three riffs for listening point 1, each with a bass line and a beat. All are original. Nobody has listened to
+them yet: they were written on paper and checked by script.
+
+| Riff | Feel | Idea |
+| --- | --- | --- |
+| **Murtuma** ("fracture"), the pick | 108 bpm, 4/4, half time | A figure that stops dead for the snare, and an answer that falls: tritone, fourth, flat second |
+| Kiskot ("rails"), spare | 172 bpm, 4/4, snare on 2 and 4 | A stream of downstrokes with a stab every five eighths, so it never lands where the bar does |
+| Routanousu ("frost heave"), spare | 78 dotted quarters a minute, 12/8 | One long note a bar, pushed higher each time: flat second, minor third, major third, tritone |
+
+## Why Murtuma
+
+- At 108 bpm the lowest string has time to speak. C#1 swings 35 times a second, so a sixteenth holds about five
+  swings here and only three in Kiskot. The first listen should judge the sound, not a blur.
+- It shows what listening point 1 asks about: tight mutes, half-open notes, one fully open chord, and hard stops.
+  The snare on beat 3 is alone in bars 1 to 5 and bar 7, so the silence can be heard too.
+- Its two-bar idea can be tapped (the figure) and hummed (the answer).
+
+## Murtuma, fret by fret
+
+Ninth string, sixteenths. `-` rings on, `.` is silence, `( )` is open, and bar 7 adds fret 3 on the eighth string.
+
+    1  0 - - 0 | 0 - 0 - | . . 6 - | 5 - 1 -      the figure, the snare alone, the answer
+    2  0 - - 0 | 0 - 0 0 | . . . 1 |(0)- - .      a shorter answer into the open root
+    3  0 - - 0 | 0 - 0 - | . . 6 - | 8 - 7 -      the answer turns upward and hangs
+    4  0 0 - 0 | - 0 0 - | . . 1 . | 0 - . .      the figure trips early, then nothing
+    5  0 - - 0 | 6 - 0 0 | . . 5 - | 0 - 1 -      the answer pushes into the figure
+    6  0 0 - 0 | 6 - 0 - | 5 - 0 0 | 4 - 3 -      no stop: a fret down between the chugs, the palm lifting
+    7 (1)- - - | - - . . | . . . . | 0 0 - 0      one open chord, cut off; the snare alone
+    8  0 - - 0 | 6 - 5 - | 4 - 3 - | 2 1 . .      down to the flat second, silence, and bar 1
+
+## Rules used in all three
+
+- **Palm:** 0.8 to 0.95 for chugs, 0.6 for the first note of a figure, 0.3 where a pitch must be heard, 0 only two or
+  three times in a riff. Chugs loosen as a phrase builds (0.7 in Murtuma bar 6), so the open chord is the end of a slope.
+- **Accents:** 0.45 to 0.79. The middle 80% lies within 1 dB of velocity, because uneven accents were an earlier complaint.
+- **Strokes:** down on eighths, up on the sixteenths between.
+- **Lengths:** a mute before a rest is written an eighth long where it should die under the palm by itself, and short where the hand stops it.
+- **No slides, bends or harmonics.** Routanousu has one vibrato, in bar 8.
+- **Bass:** the same pitches as the ninth string, from the two lowest strings. It leaves out one of most quick pairs and never rings into a rest.
+- **Rests:** each riff's last bar has a real silence before bar 1 comes back.
+
+## Drum files
+
+`content/drums/NAME.drums` follows the renderer's pattern format (`bar.beat.tick drum velocity`), plus `crash`,
+which the renderer on branch `foundation` does not know yet. Replace `crash` with `hat` to use them today.
+
+## Likeness to known music
+
+No tab, MIDI or recording was looked up, and no phrase was recognised as a particular song. The building blocks are
+common property: the figure in Murtuma (strokes on sixteenths 1, 4, 5 and 7) and its chromatic fall from the tritone are
+stock metal vocabulary, and so are five-eighth groups over 4/4 in Kiskot. The owner's ear decides.
+Two phrases were changed while writing, because riffs came out too much alike, not because they resembled something else:
+Routanousu first had Murtuma's falling answer, and Kiskot bar 7 first had Routanousu's climb.
+
+## Checking
+
+    python3 tools/riffs/check_riffs.py --render build/tools/takatalvi-render
+    python3 tools/riffs/check_riffs.py --self-test
+    python3 tools/riffs/check_riffs.py tools/riffs/testdata/unplayable.riff     # must fail
+
+The limits for hands are judgements, written at the top of the script. The renderer accepts riffs that are too fast or
+jump too far, so the script is the only guard against those.
