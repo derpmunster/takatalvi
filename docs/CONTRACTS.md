@@ -3,7 +3,7 @@
 Change this file before changing an interface. Only the orchestrator edits it.
 
 ## Rules for `core/`
-- C++20, namespace `tkt`, no JUCE, no platform headers. Library target `takatalvi_core`.
+- C++20, namespace `tkt`, headers in `core/include/tkt/`, no JUCE, no platform headers. Library target `takatalvi_core`.
 - `prepare(sampleRate, maxBlock)` may allocate. `process`, `reset` and note calls may not allocate, lock, throw or touch files.
 - Every random value comes from a seeded `tkt::Rng` (`Rng.h`). Same seed and input, same output, bit for bit, at any block size.
 - Denormals are handled by a scoped guard in `Engine::process`.
@@ -32,3 +32,24 @@ One riff per file in `content/`. Header lines `key: value` (format, name, type, 
 ## Renderer
 `takatalvi-render --preset P --riff R --out X.wav --json X.json [--rate 48000 --block 128 --seed 1 --stems --tail 2]`
 JSON holds: integrated loudness, true peak, sample peak, third-octave spectrum, decay per note, gap noise, pitch, CPU time as percent of real time. Aliasing is its own mode, `--alias-test`.
+
+Settled in phase 0:
+- `--riff` metre: a beat is the metre's lower number, and bpm counts quarter notes. Ticks run 0 to 959.
+- `#` starts a comment only at a line start or after a space, because of names like C#1.
+- `type` is riff, bass or solo. `tuning` is standard, drop (guitar) or a list of notes.
+- Articulations: open, mute, dead, hammer, pull, slide, vibrato, harmonic, pinch, scrape, `bend=<cents>`.
+- Velocity = 0.5 + 0.5 x accent. Notes past the end and stretches over 5 frets are errors.
+- Preset text: `format: 1`, `name:`, then `<parameter id>: value`.
+- Each plugin copy gets a random performance seed, saved in the project.
+- Drive choices per stroke and audio-rate noise from separate generators, or the performance changes with the sample rate.
+
+## Models (`Models.h`)
+Each sound model is created by a named function there. Strings live in `core/src/strings/`, amps, cabinets and pedals in `core/src/tone/`; both folders are picked up by the build.
+
+## Parts (Engine, instrument mode)
+- Three parts: guitar left, guitar right, bass. Each has its own strings, seed, chain, level and pan.
+- Guitar chain: gate, industrial amp, cabinet. Bass chain: driven bass rig. Then one master.
+- Both guitar takes get the same strokes, but a `TakeHumaniser` gives each its own timing (0 to about 12 ms late, bass included), velocity and pick place. The spread is seeded and is not a fixed offset.
+- `Context::clean` is the part's own string signal.
+- `perform`, notes and strums go to the guitars; `performBass` goes to the bass.
+- Phase 1 plays the bass from its own riff file. Lock to guitar is phase 3.

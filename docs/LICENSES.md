@@ -7,3 +7,6 @@ Every dependency and every reference recording. If a licence is unclear, it is n
 | JUCE | 9.0.7 | https://github.com/juce-framework/JUCE | AGPLv3 or the JUCE 9 commercial licence; owner picks before release (D5) | Plugin shells and window |
 | VST 3 SDK | the copy inside JUCE 9.0.7 | https://github.com/steinbergmedia/vst3sdk | MIT (LICENSE.txt read 2026-12-29) | VST3 format |
 | pluginval | 1.0.4 | https://github.com/Tracktion/pluginval | GPLv3 | Test tool only, never shipped or linked |
+| Black And Blue Basses | 1.002 | https://github.com/sfzinstruments/karoryfer.black-and-blue-basses | CC0 1.0 (licence file read 2026-12-29) | Measuring only, never shipped |
+| Guitar-TECHS | Zenodo 14963133, v1 | https://zenodo.org/records/14963133 | CC BY 4.0; Pedroza et al., ICASSP 2025 | Measuring only, never shipped |
+| TapparSAW | commit 238310f | https://github.com/derpmunster/TapparSAW | MIT | Reference. Record each reused part here |
