@@ -17,6 +17,10 @@ Then:
     cmake --build build -j3 && ctest --test-dir build --output-on-failure
     build/tools/takatalvi-render --riff tests/data/neutral.riff --out out.wav --json out.json
 
+A listening package (the riff alone, with bass, and with drums, equally loud):
+
+    build/tools/takatalvi-render --riff R.riff --bass B.riff --drums simple --package out/
+
 | Option | Use |
 | --- | --- |
 | `-DFETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE` | A JUCE clone you already have, at the pinned commit |
@@ -32,8 +36,8 @@ The plugins are in `build/plugins/*_artefacts/Release/`. Validate them with
 | Path | Holds |
 | --- | --- |
 | `core/include/tkt/` | The interfaces of `docs/CONTRACTS.md` |
-| `core/src/Factory.cpp` | The only place that names the string model and the amp. Both are placeholders now |
+| `core/include/tkt/Models.h` | Every sound model by name. `core/src/Factory.cpp` wires them into the engine |
 | `core/src/Params.cpp` | Parameter IDs, which are permanent |
 | `plugins/` | The JUCE shells, and the permanent plugin codes in `CMakeLists.txt` |
-| `tools/measure/`, `tools/render/` | The measurements and the renderer. `takatalvi-render --help` lists the options |
+| `tools/measure/`, `tools/render/` | The measurements and the renderer. `takatalvi-render --help` lists the options. The drum sounds are here and never ship |
 | `tests/` | What CI runs |

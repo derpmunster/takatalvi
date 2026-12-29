@@ -1,35 +1,58 @@
 #include "Render.h"
 #include "measure/Json.h"
+#include <tkt/Models.h>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <stdexcept>
 
 using namespace tkt;
 
 static constexpr const char* usage = R"(Usage
-  takatalvi-render --riff R [--preset P] --out X.wav --json X.json
-                   [--rate 48000] [--block 128] [--seed 1] [--tail 2] [--stems]
-      Plays a riff and measures it. --stems also writes X.string.wav, the signal before the amp.
+  takatalvi-render --riff R [--bass B] [--drums D] [--preset P] --out X.wav --json X.json
+                   [--solo guitar|bass|drums] [--stems] [--loops 1] [--drum-level -3]
+                   [--rate 48000] [--block 128] [--seed 1] [--tail 2]
+      Plays a riff and measures it. The bass and the drums repeat until the riff is over.
+      --drums takes a pattern file, or "simple" for a plain beat in the riff's metre. Drum sounds are
+      for judging a riff only, and are not part of the plugin. --drum-level is their loudness against
+      everything else, in LU.
+      --solo plays one of them exactly as it plays in the whole.
+      --stems also writes, beside X.wav: X.guitar-left.wav, X.guitar-right.wav, X.bass.wav and
+      X.drums.wav, and the signal before the amp as X.string.wav, X.string-right.wav and X.string-bass.wav.
       Without --preset, or with "--preset default", every parameter has its default.
 
+  takatalvi-render --riff R --bass B [--drums simple] --package DIR [--lufs -16] [the options above]
+      Writes a listening package: 1-riff.wav, 2-riff-bass.wav and 3-riff-bass-drums.wav, equally loud and
+      under -1 dBTP, each with its measurements, and package.json.
+
+  takatalvi-render --match LUFS --out-dir DIR A.wav B.wav ...
+      Copies the files to DIR, equally loud and under -1 dBTP. If the target is too loud for that, all of
+      them end up equally loud a little lower.
+
   takatalvi-render --alias-test [--preset P] [--rate 48000] [--block 128] [--json X.json]
-      A 5 kHz tone through the amp at full drive. Reports what folds back under it.
+      A 5 kHz tone through the amp at full drive, without the cabinet. Reports what folds back under it.
 
   takatalvi-render --measure X.wav [--json X.json]
-      Loudness, peaks, spectrum and pitch of a recording.
+      Loudness, peaks, spectrum, pitch and clicks of a recording.
 
 Exit code: 0 done, 1 a file is wrong or cannot be used, 2 the command line is wrong.
 )";
+
+static constexpr double ceiling = -1.0; // dBTP, the limit every factory preset has to keep
 
 struct UsageError : std::runtime_error { using std::runtime_error::runtime_error; };
 struct TextFailure : std::runtime_error { using std::runtime_error::runtime_error; };
 
 struct Options
 {
-    std::string preset, riff, out, json, measure;
+    std::string preset, riff, bass, drums, solo, out, json, measure, package, outDir;
+    std::vector<std::string> files;
     bool stems = false, alias = false;
+    int loops = 1;
+    double lufs = -16;
+    std::optional<double> match;
     RenderSettings settings;
 };
 
@@ -59,6 +82,15 @@ static Options parse (int argc, char** argv)
         };
         if (a == "--preset") o.preset = next();
         else if (a == "--riff") o.riff = next();
+        else if (a == "--bass") o.bass = next();
+        else if (a == "--drums") o.drums = next();
+        else if (a == "--solo") o.solo = next();
+        else if (a == "--package") o.package = next();
+        else if (a == "--out-dir") o.outDir = next();
+        else if (a == "--loops") o.loops = static_cast<int> (toNumber (a, next(), 1, 64, true));
+        else if (a == "--lufs") o.lufs = toNumber (a, next(), -60, 0, false);
+        else if (a == "--match") o.match = toNumber (a, next(), -60, 0, false);
+        else if (a == "--drum-level") o.settings.drumLevel = toNumber (a, next(), -40, 20, false);
         else if (a == "--out") o.out = next();
         else if (a == "--json") o.json = next();
         else if (a == "--measure") o.measure = next();
@@ -66,11 +98,26 @@ static Options parse (int argc, char** argv)
         else if (a == "--block") o.settings.block = static_cast<int> (toNumber (a, next(), 1, 65536, true));
         else if (a == "--seed") o.settings.seed = static_cast<std::uint64_t> (toNumber (a, next(), 0, 4294967295.0, true));
         else if (a == "--tail") o.settings.tail = toNumber (a, next(), 0, 60, false);
-        else throw UsageError ("unknown option " + a);
+        else if (a.empty() || a[0] == '-') throw UsageError ("unknown option " + a);
+        else o.files.push_back (a);
     }
+    if (o.match)
+    {
+        if (o.files.empty() || o.outDir.empty()) throw UsageError ("--match needs --out-dir and at least one WAV file");
+        return o;
+    }
+    if (! o.files.empty()) throw UsageError ("'" + o.files[0] + "' is not an option; files need one in front, such as --riff");
     if (! o.alias && o.measure.empty())
     {
         if (o.riff.empty()) throw UsageError ("--riff is missing");
+        if (! o.package.empty())
+        {
+            if (o.bass.empty()) throw UsageError ("--package needs --bass");
+            if (! o.solo.empty() || ! o.out.empty() || ! o.json.empty() || o.stems) throw UsageError ("--package chooses its own files; leave out --out, --json, --stems and --solo");
+            return o;
+        }
+        if (! o.solo.empty() && o.solo != "guitar" && o.solo != "bass" && o.solo != "drums") throw UsageError ("--solo must be guitar, bass or drums, not '" + o.solo + "'");
+        if (o.solo == "drums" && o.drums.empty()) throw UsageError ("--solo drums needs --drums");
         if (o.out.empty() && o.json.empty()) throw UsageError ("give --out, --json or both");
         if (o.stems && o.out.empty()) throw UsageError ("--stems needs --out");
     }
@@ -92,10 +139,131 @@ static auto load (const std::string& path, Parser parser)
     return *result;
 }
 
+static std::optional<DrumPattern> loadDrums (const std::string& path, const Riff& riff)
+{
+    if (path.empty()) return {};
+    if (path == "simple") return simpleBeat (riff.beatsPerBar, riff.beatUnit);
+    return load (path, parseDrums);
+}
+
+static void warnIfDropped (const Rendered& a)
+{
+    if (a.droppedEvents > 0)
+        std::cerr << "warning: " << a.droppedEvents << " events were dropped, so the sound is incomplete\n";
+}
+
+static void writeStems (const Rendered& a, const Session& session, const std::string& out)
+{
+    const auto base = out.ends_with (".wav") ? out.substr (0, out.size() - 4) : out;
+    const auto one = [&] (Part p, const char* name, const char* string)
+    {
+        const auto i = static_cast<std::size_t> (p);
+        writeFile (base + name, wavBytes (a.parts[i]));
+        writeFile (base + string, wavBytes ({ a.output.sampleRate, { a.strings[i] } }));
+    };
+    if (session.guitar)
+    {
+        one (Part::GuitarLeft, ".guitar-left.wav", ".string.wav");
+        one (Part::GuitarRight, ".guitar-right.wav", ".string-right.wav");
+    }
+    if (session.bass) one (Part::Bass, ".bass.wav", session.guitar ? ".string-bass.wav" : ".string.wav");
+    if (session.drums) writeFile (base + ".drums.wav", wavBytes (a.drums));
+}
+
+static int runRender (const Options& o, const Preset& preset)
+{
+    const auto riff = load (o.riff, parseRiff);
+    const auto bass = o.bass.empty() ? std::optional<Riff>() : std::optional (load (o.bass, parseRiff));
+    auto session = makeSession (riff, bass, loadDrums (o.drums, riff), o.loops);
+
+    if (! o.package.empty())
+    {
+        std::filesystem::create_directories (o.package);
+        struct Piece { std::string name; Session session; Rendered audio; };
+        std::vector<Piece> pieces;
+        const auto add = [&] (const char* name, bool withBass, bool withDrums)
+        {
+            auto s = session;
+            if (! withBass) s.bass.reset();
+            if (! withDrums) s.drums.reset();
+            const auto engine = createEngine (Engine::Mode::Instrument);
+            pieces.push_back ({ name, s, render (*engine, s, preset, o.settings) });
+            warnIfDropped (pieces.back().audio);
+        };
+        if (! session.drums) session.drums = makeSession (riff, bass, simpleBeat (riff.beatsPerBar, riff.beatUnit), o.loops).drums;
+        add ("1-riff", false, false);
+        add ("2-riff-bass", true, false);
+        add ("3-riff-bass-drums", true, true);
+
+        std::vector<Audio> audio;
+        for (const auto& p : pieces) audio.push_back (p.audio.output);
+        const auto matching = matchLoudness (audio, o.lufs, ceiling);
+
+        Json j;
+        j.object().integer ("format", 1).value ("target_lufs", o.lufs, 2).value ("reached_lufs", matching.lufs, 2).value ("ceiling_dbtp", ceiling, 2).array ("files");
+        for (std::size_t i = 0; i < pieces.size(); ++i)
+        {
+            auto& p = pieces[i];
+            applyGain (p.audio.output, matching.gainsDb[i]);
+            applyGain (p.audio.band, matching.gainsDb[i]);
+            const auto report = analyse (p.audio, p.session, o.settings);
+            writeFile (o.package + "/" + p.name + ".wav", wavBytes (p.audio.output));
+            writeFile (o.package + "/" + p.name + ".json", reportJson (report, p.audio, p.session, preset, o.settings));
+            j.object().value ("file", p.name + ".wav").value ("seconds", static_cast<double> (p.audio.output.channels[0].size()) / o.settings.rate, 1)
+                .value ("gain_db", matching.gainsDb[i], 2).value ("integrated_lufs", report.loudness, 2).value ("true_peak_dbtp", report.truePeak, 2).end();
+        }
+        writeFile (o.package + "/package.json", j.end().end().text());
+        std::cout << j.text();
+        return 0;
+    }
+
+    // The seeds of the parts do not depend on each other, so leaving the others out changes nothing here.
+    if (o.solo == "guitar") { session.bass.reset(); session.drums.reset(); }
+    if (o.solo == "bass") { session.guitar.reset(); session.drums.reset(); }
+    if ((o.solo == "guitar" && ! session.guitar) || (o.solo == "bass" && ! session.bass)) throw UsageError ("--solo " + o.solo + ": there is no " + o.solo + " to play");
+
+    const auto engine = createEngine (Engine::Mode::Instrument);
+    auto audio = render (*engine, session, preset, o.settings);
+    if (o.solo == "drums") audio.output = audio.drums;
+    warnIfDropped (audio);
+    if (measure::Signal left = audio.output.channels[0]; std::max (measure::samplePeakDb (left), measure::samplePeakDb (audio.output.channels[1])) > 0)
+        std::cerr << "warning: the output goes over full scale; --package or --match brings it down\n";
+    if (! o.out.empty())
+    {
+        writeFile (o.out, wavBytes (audio.output));
+        if (o.stems) writeStems (audio, session, o.out);
+    }
+    if (! o.json.empty()) writeFile (o.json, reportJson (analyse (audio, session, o.settings), audio, session, preset, o.settings));
+    return 0;
+}
+
+static int runMatch (const Options& o)
+{
+    std::vector<Audio> pieces;
+    for (const auto& f : o.files) pieces.push_back (readWav (f));
+    const auto m = matchLoudness (pieces, *o.match, ceiling);
+    std::filesystem::create_directories (o.outDir);
+    for (std::size_t i = 0; i < pieces.size(); ++i)
+    {
+        const auto target = std::filesystem::path (o.outDir) / std::filesystem::path (o.files[i]).filename();
+        for (const auto& f : o.files)
+            if (std::filesystem::exists (target) && std::filesystem::equivalent (target, f))
+                throw std::runtime_error (target.string() + " would overwrite a file that is being read; choose another --out-dir");
+        applyGain (pieces[i], m.gainsDb[i]);
+        writeFile (target.string(), wavBytes (pieces[i]));
+        std::printf ("%s  %+.2f dB  %.2f LUFS\n", target.string().c_str(), m.gainsDb[i], m.lufs);
+    }
+    if (m.lufs < *o.match - 0.005) std::printf ("the target was too loud for a ceiling of %.0f dBTP, so all files are at %.2f LUFS\n", ceiling, m.lufs);
+    return 0;
+}
+
 static int run (const Options& o)
 {
     Preset preset;
     if (! o.preset.empty() && o.preset != "default") preset = load (o.preset, parsePreset);
+
+    if (o.match) return runMatch (o);
+    if (! o.alias && o.measure.empty()) return runRender (o, preset);
 
     std::string json;
     if (! o.measure.empty())
@@ -116,41 +284,25 @@ static int run (const Options& o)
             .value ("integrated_lufs", measure::loudness (channels, audio.sampleRate), 2)
             .value ("true_peak_dbtp", truePeak, 2).value ("sample_peak_dbfs", samplePeak, 2)
             .value ("pitch_hz", measure::pitch (measure::Signal (mono).first (std::min (mono.size(), static_cast<std::size_t> (audio.sampleRate) * 2)), audio.sampleRate))
-            .array ("third_octaves");
+            .array ("clicks");
+        for (const auto& c : measure::clicks (mono, audio.sampleRate)) j.object().value ("time_s", c.seconds, 4).value ("step_dbfs", c.stepDb, 1).value ("sharpness_db", c.sharpness, 1).end();
+        j.end().array ("third_octaves");
         for (const auto& b : measure::thirdOctaves (mono, audio.sampleRate)) j.object().value ("hz", b.hz, 1).value ("db", b.db, 2).end();
         json = j.end().end().text();
     }
-    else if (o.alias)
+    else
     {
-        const auto engine = createEngine (Engine::Mode::Effect);
-        const auto a = aliasTest (*engine, preset, o.settings.rate, o.settings.block);
+        Engine engine (Engine::GuitarChain { nullptr, makeIndustrialAmp(), nullptr });
+        const auto a = aliasTest (engine, preset, o.settings.rate, o.settings.block);
         Json j;
         json = j.object().integer ("format", 1).value ("test", "alias").value ("preset", preset.name).integer ("rate", o.settings.rate)
                    .value ("tone_hz", a.toneHz).value ("tone_dbfs", a.toneDb, 2)
                    .value ("worst_alias_db", a.worstDb, 2).value ("worst_alias_hz", a.worstHz, 1)
                    .value ("total_alias_db", a.totalDb, 2).end().text();
     }
-    else
-    {
-        const auto riff = load (o.riff, parseRiff);
-        const auto engine = createEngine (Engine::Mode::Instrument);
-        const auto audio = render (*engine, riff, preset, o.settings);
-        if (! o.out.empty())
-        {
-            writeFile (o.out, wavBytes (audio.output));
-            if (o.stems)
-            {
-                const auto dot = o.out.size() > 4 && o.out.ends_with (".wav") ? o.out.size() - 4 : o.out.size();
-                writeFile (o.out.substr (0, dot) + ".string.wav", wavBytes ({ o.settings.rate, { audio.strings } }));
-            }
-        }
-        if (! o.json.empty()) json = reportJson (analyse (audio, riff, o.settings), audio, riff, preset, o.settings);
-        if (audio.droppedEvents > 0)
-            std::cerr << "warning: " << audio.droppedEvents << " events were dropped, so the sound is incomplete\n";
-    }
 
     if (! o.json.empty()) writeFile (o.json, json);
-    else if (! json.empty()) std::cout << json;
+    else std::cout << json;
     return 0;
 }
 

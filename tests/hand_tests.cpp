@@ -48,7 +48,8 @@ TEST ("hand", "random playing stays playable, and nothing is left ringing")
     int widest = 0;
     for (int i = 0; i < 100000; ++i)
     {
-        const int note = 20 + static_cast<int> (rng.uniform() * 75);
+        const int note = 20 + static_cast<int> (rng.uniform() * 100); // key switches too
+        if (rng.uniform() < 0.1f) h.sustain (0, rng.uniform() < 0.5f, r);
         if (rng.uniform() < 0.6f) h.noteOn (0, note, rng.uniform(), r); else h.noteOff (0, note, r);
         h.advance (static_cast<int> (rng.uniform() * 9000));
 
@@ -62,6 +63,7 @@ TEST ("hand", "random playing stays playable, and nothing is left ringing")
     }
     CHECK (widest <= kMaxStretch);
     for (int note = 0; note < 128; ++note) h.noteOff (0, note, r);
+    h.sustain (0, false, r);
     CHECK (r.sounding() == 0);
 }
 
@@ -78,4 +80,65 @@ TEST ("hand", "a strum strikes the held chord in order, both ways")
     CHECK (r.strokes[0].string < r.strokes[1].string && r.strokes[1].string < r.strokes[2].string);
     CHECK (r.strokes[3].string == r.strokes[2].string && r.strokes[5].string == r.strokes[0].string);
     CHECK (r.strokes[0].sampleOffset == 10 && r.strokes[1].sampleOffset > 10);
+}
+
+TEST ("hand", "the sustain pedal holds let-go notes until it comes up")
+{
+    Hand h; Recorder r;
+    h.prepare (48000);
+    h.noteOn (0, 25, 1.0f, r);
+    h.noteOn (0, 40, 1.0f, r);
+    h.sustain (0, true, r);
+    h.noteOff (0, 25, r);
+    CHECK (r.sounding() == 2);
+    h.noteOn (0, 25, 1.0f, r); // again while it rings: the same string, not another
+    CHECK (r.sounding() == 2 && r.strokes.back().string == r.strokes.front().string);
+    h.noteOff (0, 25, r);
+    h.sustain (0, false, r);
+    CHECK (r.sounding() == 1); // the key that is still down
+    h.noteOff (0, 40, r);
+    CHECK (r.sounding() == 0);
+}
+
+TEST ("hand", "velocity goes from tight mute to open accent, and the mod wheel tightens")
+{
+    Hand h; Recorder r;
+    h.prepare (48000);
+    float lastPalm = 1.1f, lastVelocity = 0;
+    for (const float v : { 0.1f, 0.4f, 0.55f, 0.7f, 0.85f, 1.0f })
+    {
+        h.noteOn (0, 25, v, r);
+        const auto& s = r.strokes.back();
+        CHECK (s.palm <= lastPalm && s.velocity > lastVelocity);
+        lastPalm = s.palm;
+        lastVelocity = s.velocity;
+    }
+    CHECK (r.strokes[1].palm == 1.0f && lastPalm == 0.0f && lastVelocity == 1.0f && r.strokes[0].velocity >= 0.5f);
+
+    h.setPalmWheel (0.5f);
+    h.noteOn (0, 25, 1.0f, r);
+    CHECK (r.strokes.back().palm == 0.5f && r.strokes.back().art == Articulation::PalmMute);
+    h.setPalmWheel (1.0f);
+    h.noteOn (0, 25, 0.7f, r);
+    CHECK (r.strokes.back().palm == 1.0f);
+}
+
+TEST ("hand", "the pitch wheel bends new strokes, and key switches choose how they are played")
+{
+    Hand h; Recorder r;
+    h.prepare (48000);
+    h.setBend (-150);
+    h.noteOn (0, 25, 1.0f, r);
+    CHECK (r.strokes.back().bendCents == -150);
+    h.setBend (0);
+    h.noteOn (0, Hand::kFirstSwitch + static_cast<int> (Articulation::PinchHarmonic), 1.0f, r);
+    h.noteOn (0, 30, 0.3f, r);
+    CHECK (r.strokes.back().art == Articulation::PinchHarmonic && r.strokes.back().palm == 0.0f && r.strokes.back().bendCents == 0);
+    h.noteOff (0, Hand::kFirstSwitch + static_cast<int> (Articulation::PinchHarmonic), r);
+    h.noteOn (0, 30, 0.3f, r);
+    CHECK (r.strokes.back().art == Articulation::PalmMute);
+
+    const auto before = r.strokes.size();
+    h.noteOn (0, Hand::kStrumUp, 1.0f, r);
+    CHECK (r.strokes.size() == before + static_cast<std::size_t> (r.sounding()) && r.strokes.back().up);
 }

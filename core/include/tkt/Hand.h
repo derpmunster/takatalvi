@@ -6,8 +6,8 @@
 
 namespace tkt {
 
-/** The player's hands. SKELETON: it chooses strings, keeps to one note per string and one hand
-    position, and strums. Human timing, legato, key switches, pitch wheel and sustain come later.
+/** The player's hands: chooses strings, keeps to one note per string and one hand position, strums,
+    and answers the controllers. Each take's own timing is TakeHumaniser's, not the hand's.
 
     Everything the user plays goes through here, whatever it was played with. Rules it guarantees:
       - never more than one sounding note on a string;
@@ -26,7 +26,22 @@ public:
 
     void noteOn (int offset, int note, float velocity, PerformanceSink&) noexcept;
     void noteOff (int offset, int note, PerformanceSink&) noexcept;
+    /** Pedal down: a string rings on after its key is let go. Pedal up: those strings are let go. */
+    void sustain (int offset, bool down, PerformanceSink&) noexcept;
+    /** Pitch wheel, in cents. Bends the notes that are struck from now on. A string that already rings
+        stays where it is, because StringInstrument has no way to bend one yet. */
+    void setBend (float cents) noexcept { bend_ = cents; }
+    /** Mod wheel, 0 to 1. At 0 velocity alone sets the palm mute, and at 1 every note is tight. */
+    void setPalmWheel (float amount) noexcept { palmWheel_ = amount; }
+
     void allNotesOff (int offset, PerformanceSink&) noexcept;
+
+    /** Keys above the guitar's range, passed to noteOn and noteOff like any other. While an articulation
+        key is held, every note is played that way. The two strum keys strike the held chord.
+        PERMANENT from the first public release: saved MIDI refers to them. */
+    static constexpr int kFirstSwitch = 96;   ///< then Articulation's own order: open, mute, dead, ... scrape
+    static constexpr int kStrumDown = 106, kStrumUp = 107;
+    static constexpr int kLastSwitch = 119;
 
     /** Strikes every string that has a held note. `speed` 0 is slow and 1 is fast. */
     void strum (int offset, bool up, float speed, float velocity, float position, PerformanceSink&) noexcept;
@@ -45,6 +60,7 @@ private:
     {
         int fret = -1;   ///< -1 when nothing is held
         int note = -1;   ///< the MIDI key that holds it, or -1
+        bool pedal = false; ///< only the sustain pedal keeps it ringing
     };
 
     int chooseString (int note) const noexcept;
@@ -55,9 +71,10 @@ private:
     std::array<Fingered, kMaxStrings> strings_ {};
     double sampleRate_ = 48000.0;
     std::int64_t clock_ = 0, lastPick_ = 0;
-    bool havePicked_ = false, lastUp_ = false, strumMode_ = false;
+    bool havePicked_ = false, lastUp_ = false, strumMode_ = false, pedal_ = false;
+    int switch_ = -1;           ///< the articulation key held down, or -1
     int anchor_ = 0;            ///< lowest fret of the last fretted position
-    float palmDepth_ = 1.0f, position_ = 0.2f;
+    float palmDepth_ = 1.0f, position_ = 0.2f, bend_ = 0.0f, palmWheel_ = 0.0f;
 };
 
 } // namespace tkt

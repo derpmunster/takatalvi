@@ -1,4 +1,4 @@
-#include "TextUtil.h"
+#include <tkt/TextUtil.h>
 #include <tkt/RiffText.h>
 #include <algorithm>
 #include <cmath>

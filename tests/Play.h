@@ -10,7 +10,7 @@ inline void playRandomly (tkt::Engine& e, tkt::Rng& rng, int blockSize)
     for (int i = 0; i < actions; ++i)
     {
         const int note = static_cast<int> (rng.uniform() * 128);
-        switch (static_cast<int> (rng.uniform() * 9))
+        switch (static_cast<int> (rng.uniform() * 11))
         {
             case 0: case 1: case 2: e.noteOn (offset(), note, rng.uniform()); break;
             case 3: case 4:         e.noteOff (offset(), note); break;
@@ -28,9 +28,14 @@ inline void playRandomly (tkt::Engine& e, tkt::Rng& rng, int blockSize)
                 s.up = rng.uniform() < 0.5f;
                 s.position = rng.uniform();
                 s.bendCents = rng.bipolar() * 400;
-                e.perform (s);
+                if (rng.uniform() < 0.7f) { e.perform (s); break; }
+                s.string = static_cast<std::uint8_t> (s.string % 6); // the bass has five, so one of six is refused
+                e.performBass (s);
+                if (rng.uniform() < 0.3f) e.performBass (tkt::Release { offset(), s.string });
                 break;
             }
+            case 8:  e.sustain (offset(), rng.uniform() < 0.5f); break;
+            case 9:  e.modWheel (rng.uniform()); e.pitchWheel (rng.bipolar() * 200); break;
             default:
             {
                 const auto& p = tkt::paramTable()[static_cast<std::size_t> (rng.uniform() * tkt::kNumParams)];

@@ -8,6 +8,7 @@ add_library(takatalvi_core STATIC
     src/PlaceholderString.cpp
     src/PresetText.cpp
     src/RiffText.cpp
+    src/TakeHumaniser.cpp
     src/TextUtil.cpp)
 target_include_directories(takatalvi_core PUBLIC include)
 target_compile_features(takatalvi_core PUBLIC cxx_std_20)
