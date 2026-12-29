@@ -30,14 +30,14 @@ PluginProcessor::PluginProcessor()
       seed_ (static_cast<juce::uint32> (juce::Random::getSystemRandom().nextInt()))
 {
     for (const auto& p : tkt::paramTable())
-        values_[static_cast<std::size_t> (p.param)] = parameters_.getRawParameterValue (text (p.id));
+        values_[static_cast<std::size_t> (p.param)] = dynamic_cast<juce::AudioParameterFloat*> (parameters_.getParameter (text (p.id)));
 }
 
 void PluginProcessor::prepareToPlay (double sampleRate, int maxBlock)
 {
     for (const auto& p : tkt::paramTable())
         if (const auto* v = values_[static_cast<std::size_t> (p.param)])
-            engine_->setParam (p.param, v->load());
+            engine_->setParam (p.param, v->get());
 
     spare_.assign (static_cast<std::size_t> (juce::jmax (1, maxBlock)), 0.0f);
     engine_->prepare (sampleRate, maxBlock);
@@ -99,7 +99,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::MidiB
 
     for (const auto& p : tkt::paramTable())
         if (const auto* v = values_[static_cast<std::size_t> (p.param)])
-            engine_->setParam (p.param, v->load (std::memory_order_relaxed));
+            engine_->setParam (p.param, v->get());
 
     if (isInstrument)
         handleMidi (midi, numSamples);

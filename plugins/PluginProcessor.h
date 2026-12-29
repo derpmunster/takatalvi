@@ -3,7 +3,10 @@
 #include <tkt/Engine.h>
 
 /** The shell between a host and tkt::Engine. Both plugins are this class; TKT_ENGINE_MODE, set in
-    CMake, says which one. It holds no sound code. */
+    CMake, says which one. It holds no sound code.
+
+    Every format goes through it, also the native FL Studio one (plugins/fl), so parameters, saved state,
+    window and sound are the same in all of them. */
 class PluginProcessor final : public juce::AudioProcessor
 {
 public:
@@ -33,6 +36,9 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
 
+    /** For a shell with more to say than MIDI can. Audio thread, right before processBlock. */
+    tkt::Engine& engine() noexcept { return *engine_; }
+
 private:
     static constexpr auto mode = tkt::Engine::Mode::TKT_ENGINE_MODE;
     static constexpr bool isInstrument = mode == tkt::Engine::Mode::Instrument;
@@ -42,7 +48,7 @@ private:
 
     std::unique_ptr<tkt::Engine> engine_;
     juce::AudioProcessorValueTreeState parameters_;
-    std::array<std::atomic<float>*, tkt::kNumParams> values_ {};
+    std::array<juce::AudioParameterFloat*, tkt::kNumParams> values_ {}; // null where this plugin has none
     std::vector<float> spare_; // right channel when the host gives only one
 
     /** Saved with the project, so that it plays back the same. New copies differ, so that two of
