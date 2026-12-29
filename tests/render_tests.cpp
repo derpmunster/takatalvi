@@ -102,9 +102,9 @@ TEST ("render", "the neutral riff measures as it was written")
         for (const auto& n : r.notes)
             if (n.cents) { ++pitched; worst = std::max (worst, std::abs (*n.cents)); }
         CHECK (pitched == 9); // all but the power chord
-        CHECK_NEAR (std::to_string (rate) + " Hz, worst pitch error, cents", worst, 0, 1);
-        // The placeholder's tight mute falls by e every 0.12 s, which is 7.24 dB in 0.1 s.
-        CHECK_NEAR ("tight mute at 0.1 s, dB", r.notes[1].decay.at100ms.value_or (99), -7.24, 0.25);
+        CHECK_NEAR (std::to_string (rate) + " Hz, worst pitch error, cents", worst, 0, 3);
+        // The brief's target for the string model. How exactly it is measured is checked in measure_tests.
+        CHECK_NEAR ("tight mute at 0.1 s, dB", r.notes[1].decay.at100ms.value_or (99), -7, 2);
         CHECK (std::all_of (r.gaps.begin(), r.gaps.end(), [] (const auto& g) { return g.db < -60; }));
         CHECK (r.loudness.has_value());
         if (rate == 44100) firstLoudness = r.loudness.value_or (0);

@@ -2,6 +2,7 @@
 #include "measure/Measure.h"
 #include "measure/Wav.h"
 #include "render/Render.h"
+#include <tkt/Models.h>
 #include <tkt/Rng.h>
 #include <algorithm>
 #include <cstdio>
@@ -255,6 +256,15 @@ TEST ("measure", "clicks: quiet on hard clean strokes, and finds planted breaks"
         const auto clean = chugs (rate);
         CHECK_NEAR (std::to_string (rate) + " Hz, clicks in eight clean driven chugs", static_cast<double> (clicks (clean, rate).size()), 0, 0);
 
+        // Without any noise of the pick, straight out of silence: a corner, not a jump.
+        std::vector<float> bare (static_cast<std::size_t> (rate));
+        for (std::size_t i = bare.size() / 4; i < bare.size(); ++i)
+        {
+            const double t = static_cast<double> (i - bare.size() / 4) / rate;
+            for (int k = 1; k <= 140; ++k) bare[i] += static_cast<float> (0.05 * std::sin (2 * pi * 34.65 * k * t) * std::exp (-t * (5 + 0.3 * k)));
+        }
+        CHECK_NEAR (std::to_string (rate) + " Hz, clicks in a bare pluck out of silence", static_cast<double> (clicks (bare, rate).size()), 0, 0);
+
         const double peak = samplePeakDb (clean);
         struct Place { const char* name; double seconds; bool rings, masked; };
         for (const auto& place : { Place { "ringing", 1.13, true, false }, Place { "in a gap", 0.245, false, false },
@@ -282,6 +292,27 @@ TEST ("measure", "clicks: quiet on hard clean strokes, and finds planted breaks"
         stray[at] += static_cast<float> (std::pow (10.0, (peak - 30) / 20));
         CHECK (clicks (stray, rate).size() == 1);
     }
+}
+
+TEST ("measure", "clicks: quiet on hard strokes of our own strings")
+{
+    for (const bool bass : { false, true })
+        for (int string = 0; string < (bass ? 5 : 9); ++string)
+        {
+            const auto strings = bass ? makeBass (BassHand::Pick) : makeGuitar (PickupKind::TightHumbucker);
+            strings->setTuning (bass ? Tuning::bassStandard() : Tuning::guitarStandard());
+            strings->prepare (48000, 48000);
+            strings->reset (static_cast<std::uint64_t> (string) + 1);
+            std::vector<float> x (44800);
+            strings->process (x.data() + 0, 4800);
+            Stroke s;
+            s.string = static_cast<std::uint8_t> (string);
+            strings->stroke (s);
+            strings->process (x.data() + 4800, 40000);
+            const auto found = clicks (x, 48000);
+            for (const auto& c : found) std::cout << "    " << (bass ? "bass" : "guitar") << " string " << string << ": " << c.seconds << " s, " << c.stepDb << " dBFS\n";
+            CHECK (found.empty());
+        }
 }
 
 TEST ("measure", "correlation: a delayed copy is found, and noise is like nothing")

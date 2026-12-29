@@ -4,14 +4,17 @@
 
 namespace tkt::measure {
 
-// A break in a wave has energy up to the highest frequency and lasts one sample. The fourth difference
-// makes such a break 1000 times louder against a 1 kHz wave, and then the question is whether a sample
-// stands alone. The noise of a hard pick is just as sharp, but goes on for milliseconds, so the sound
-// just after it (or before it) is as sharp as its first sample.
+// A jump in a wave has energy up to the highest frequency and lasts one sample. The fourth difference
+// makes it 1000 times louder against a 1 kHz wave, and then two questions decide:
+//   1. Does it stand alone? The noise of a hard pick is as sharp, but goes on for milliseconds.
+//   2. Is it a jump, or only a corner? When a pick lets go, the string sets off at full speed from one
+//      sample to the next. The value goes on smoothly and only the slope breaks. That is how a pluck
+//      sounds. The second difference tells them apart: a corner gives one spike in it, and a jump gives
+//      two of opposite sign.
 //
-// What it cannot hear: a jump much smaller than the hiss or distortion around it, and one within
-// 4 ms of a hard pick attack, before or after. An ear hardly hears those either. What it could take for a click: a note
-// that starts at full speed from silence without any noise of the pick.
+// What it cannot hear: a jump much smaller than the hiss or distortion around it, or than a corner at
+// the same place, and one within 4 ms of a hard pick attack, before or after. An ear hardly hears
+// those either.
 std::vector<Click> clicks (Signal x, double rate)
 {
     constexpr double threshold = 9.0;     // times the RMS of the sharper side, 19 dB
@@ -50,7 +53,19 @@ std::vector<Click> clicks (Signal x, double rate)
         const double around = std::max ({ rms (i - own - near, i - own), rms (i + own, i + own + near), rms (i - own - far, i - own), rms (i + own, i + own + far) });
         if (size < threshold * around) continue;
 
-        const Click click { static_cast<double> (i) / rate, toDb (size / std::max (around, 1e-9)), toDb (size / 3) };
+        // The second difference around i, without the slow part that the wave itself has there.
+        const auto second = [&] (std::ptrdiff_t k) { return at (k - 1) - 2 * at (k) + at (k + 1); };
+        const double slowBefore = second (i - 4), slowAfter = second (i + 4);
+        double jump = 0, last = 0;
+        for (std::ptrdiff_t k = -3; k <= 3; ++k)
+        {
+            const double v = second (i + k) - (slowBefore + (slowAfter - slowBefore) * static_cast<double> (k + 4) / 8);
+            if (v * last < 0) jump = std::max (jump, std::min (std::abs (v), std::abs (last)));
+            last = v;
+        }
+        if (jump < smallest || jump < size / 5) continue; // a jump reaches size / 3, a stray sample size / 4, corners stay under size / 7
+
+        const Click click { static_cast<double> (i) / rate, toDb (size / std::max (around, 1e-9)), toDb (jump) };
         if (! out.empty() && click.seconds - out.back().seconds < 0.002)
         {
             if (click.stepDb > out.back().stepDb) out.back() = click; // two sides of the same break
