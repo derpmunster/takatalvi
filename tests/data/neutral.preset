@@ -1,0 +1,7 @@
+# Every parameter at its default, spelled out.
+format: 1
+name: Neutral
+output_gain: 0
+amp_drive: 0.5
+palm_depth: 1
+pick_position: 0.2

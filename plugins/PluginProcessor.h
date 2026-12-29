@@ -1,0 +1,53 @@
+#pragma once
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <tkt/Engine.h>
+
+/** The shell between a host and tkt::Engine. Both plugins are this class; TKT_ENGINE_MODE, set in
+    CMake, says which one. It holds no sound code. */
+class PluginProcessor final : public juce::AudioProcessor
+{
+public:
+    PluginProcessor();
+
+    void prepareToPlay (double sampleRate, int maxBlock) override;
+    void releaseResources() override {}
+    void reset() override;
+    bool isBusesLayoutSupported (const BusesLayout&) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using juce::AudioProcessor::processBlock;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return JucePlugin_Name; }
+    bool acceptsMidi() const override { return isInstrument; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return isInstrument ? 2.0 : 0.0; }
+
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return "Default"; }
+    void changeProgramName (int, const juce::String&) override {}
+
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+
+private:
+    static constexpr auto mode = tkt::Engine::Mode::TKT_ENGINE_MODE;
+    static constexpr bool isInstrument = mode == tkt::Engine::Mode::Instrument;
+
+    static BusesProperties createBuses();
+    void handleMidi (const juce::MidiBuffer&, int numSamples) noexcept;
+
+    std::unique_ptr<tkt::Engine> engine_;
+    juce::AudioProcessorValueTreeState parameters_;
+    std::array<std::atomic<float>*, tkt::kNumParams> values_ {};
+    std::vector<float> spare_; // right channel when the host gives only one
+
+    /** Saved with the project, so that it plays back the same. New copies differ, so that two of
+        them on two tracks are two performances. */
+    std::atomic<juce::uint32> seed_;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
+};

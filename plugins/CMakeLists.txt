@@ -1,0 +1,63 @@
+# Two thin shells around one engine. FORMATS: AU exists only on macOS (D2, D3).
+set(tkt_formats VST3 Standalone)
+if(APPLE)
+    list(APPEND tkt_formats AU)
+endif()
+
+# PERMANENT from the first public release: the manufacturer code and both plugin codes. Hosts find
+# the plugin of a saved project by them. The first letter of the manufacturer code is a capital and
+# the rest are small, and each plugin code has exactly one capital, because some AU hosts insist.
+# The bundle IDs are permanent too: macOS uses them for installing and signing.
+set(TKT_MANUFACTURER_CODE Tkta)
+
+function(tkt_add_plugin target)
+    cmake_parse_arguments(arg "IS_SYNTH" "PRODUCT;CODE;BUNDLE;MODE" "VST3_CATEGORIES" ${ARGN})
+    if(arg_IS_SYNTH)
+        set(synth TRUE)
+        set(au_type kAudioUnitType_MusicDevice)
+    else()
+        set(synth FALSE)
+        set(au_type kAudioUnitType_Effect)
+    endif()
+
+    juce_add_plugin(${target}
+        PRODUCT_NAME "${arg_PRODUCT}"
+        PLUGIN_NAME "${arg_PRODUCT}"
+        DESCRIPTION "${arg_PRODUCT}"
+        COMPANY_NAME "${TKT_COMPANY_NAME}"
+        BUNDLE_ID "${arg_BUNDLE}"
+        PLUGIN_MANUFACTURER_CODE ${TKT_MANUFACTURER_CODE}
+        PLUGIN_CODE ${arg_CODE}
+        FORMATS ${tkt_formats}
+        IS_SYNTH ${synth}
+        NEEDS_MIDI_INPUT ${synth}
+        NEEDS_MIDI_OUTPUT FALSE
+        IS_MIDI_EFFECT FALSE
+        AU_MAIN_TYPE ${au_type}
+        VST3_CATEGORIES ${arg_VST3_CATEGORIES}
+        MICROPHONE_PERMISSION_ENABLED TRUE
+        MICROPHONE_PERMISSION_TEXT "The standalone app listens to your guitar or bass."
+        COPY_PLUGIN_AFTER_BUILD FALSE)
+
+    target_sources(${target} PRIVATE
+        PluginProcessor.cpp
+        PluginProcessor.h
+        "${PROJECT_SOURCE_DIR}/ui/PlaceholderEditor.h")
+    target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/ui")
+    target_compile_definitions(${target} PUBLIC
+        TKT_ENGINE_MODE=${arg_MODE}
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_VST3_CAN_REPLACE_VST2=0)
+    target_link_libraries(${target}
+        PRIVATE takatalvi_core juce::juce_audio_utils
+        PUBLIC juce::juce_recommended_config_flags)
+endfunction()
+
+tkt_add_plugin(Takatalvi IS_SYNTH
+    PRODUCT "${TKT_PRODUCT_NAME}" CODE Tkgt BUNDLE audio.takatalvi.instrument
+    MODE Instrument VST3_CATEGORIES Instrument Synth)
+
+tkt_add_plugin(TakatalviFX
+    PRODUCT "${TKT_PRODUCT_NAME} FX" CODE Tkfx BUNDLE audio.takatalvi.fx
+    MODE Effect VST3_CATEGORIES Fx Distortion)

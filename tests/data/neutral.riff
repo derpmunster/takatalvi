@@ -1,0 +1,25 @@
+# Test signal, not music: single notes with rests, for checking the renderer.
+format: 1
+name: Neutral test
+type: riff
+bpm: 120
+meter: 4/4
+bars: 4
+tuning: standard
+root: C#1
+
+# Bar 1: open lowest string, long, then a hard stop
+1.1.0    9 0  d 0   2    1
+# Bar 2: four tight mutes on the lowest string
+2.1.0    9 0  d 1   0.9  0.5
+2.2.0    9 0  d 1   0.9  0.5
+2.3.0    9 0  d 1   0.9  0.5
+2.4.0    9 0  d 1   0.9  0.5
+# Bar 3: one note each on other strings
+3.1.0    8 0  d 0   0.5  0.5
+3.2.0    6 0  u 0   0.5  0.5
+3.3.0    3 2  d 0   0.5  0.5
+3.4.0    1 12 u 0   0.5  0.5
+# Bar 4: a power chord and a rest
+4.1.0    9 2  d 0   1    0.5
+4.1.0    8 4  d 0   1    0.5
