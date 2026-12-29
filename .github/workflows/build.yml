@@ -59,7 +59,7 @@ jobs:
       - name: Check that the Mac plugins hold both processors and start at macOS 11
         if: runner.os == 'macOS'
         run: |
-          find build/plugins -path '*_artefacts/*/Contents/MacOS/*' -type f | while read -r file; do
+          find build/plugins \( -path '*_artefacts/*/Contents/MacOS/*' -o -name '*_x64.dylib' \) -type f | while read -r file; do
             echo "$file"
             lipo "$file" -verify_arch arm64 x86_64
             test "$(vtool -show-build "$file" | grep -cE 'minos 11\.0')" = 2
@@ -75,7 +75,8 @@ jobs:
           curl -sSfL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_$SYSTEM.zip"
           if command -v sha256sum > /dev/null; then sum=sha256sum; else sum='shasum -a 256'; fi
           test "$($sum pluginval.zip | cut -d' ' -f1)" = "$SHA256"
-          unzip -q pluginval.zip
+          # The Windows runner has no unzip, and CMake's would lose the Mac app's permissions.
+          if [ "$RUNNER_OS" = Windows ]; then cmake -E tar xf pluginval.zip; else unzip -q pluginval.zip; fi
 
       # macOS finds an AU only where users install it.
       - name: Install the AUs
@@ -119,6 +120,12 @@ jobs:
           mkdir -p upload
           find build/plugins \( -name '*.vst3' -o -name '*.component' -o -name '*.app' \) -type d -prune -exec cp -R {} upload/ \;
           find build/plugins -path '*/Standalone/*.exe' -exec cp {} upload/ \;
+          # The native FL Studio versions, in the folders that they go to inside FL Studio.
+          mkdir -p "upload/FL Studio/Generators" "upload/FL Studio/Effects"
+          cp -R "build/plugins/fl/Release/Takatalvi" "upload/FL Studio/Generators/"
+          cp -R "build/plugins/fl/Release/Takatalvi FX" "upload/FL Studio/Effects/"
+          cp LICENSE.txt upload/
+          find upload -type f \( -name '*.pdb' -o -name '*.lib' -o -name '*.exp' \) -delete
           # A plain upload loses the file permissions that Mac bundles need.
           if [ "$RUNNER_OS" = macOS ]; then
             ditto -c -k upload takatalvi-macos.zip
