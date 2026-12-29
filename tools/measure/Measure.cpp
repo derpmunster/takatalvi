@@ -135,9 +135,31 @@ double truePeakDb (Signal x)
 
     const auto n = static_cast<std::ptrdiff_t> (x.size());
     double peak = 0;
+    for (const double v : x) peak = std::max (peak, std::abs (v));
+
+    // Between samples the wave is at most `most` times the largest of the samples around it, so most
+    // of a recording cannot hold the peak and is skipped. This changes the time, not the result.
+    double most = 0;
+    for (const auto& row : taps)
+    {
+        double sum = 0;
+        for (const double v : row) sum += std::abs (v);
+        most = std::max (most, sum);
+    }
+    constexpr std::ptrdiff_t stretch = 64;
     for (std::ptrdiff_t i = -half; i < n + half; ++i)
     {
-        if (i >= 0 && i < n) peak = std::max (peak, std::abs (static_cast<double> (x[static_cast<std::size_t> (i)])));
+        if ((i + half) % stretch == 0)
+        {
+            double around = 0;
+            for (auto k = std::max<std::ptrdiff_t> (0, i - half); k < std::min (n, i + stretch + half); ++k)
+                around = std::max (around, std::abs (static_cast<double> (x[static_cast<std::size_t> (k)])));
+            if (around * most <= peak)
+            {
+                i += stretch - 1;
+                continue;
+            }
+        }
         const auto from = std::max<std::ptrdiff_t> (0, half - 1 - i), to = std::min<std::ptrdiff_t> (2 * half, n + half - 1 - i);
         for (const auto& row : taps)
         {

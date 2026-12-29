@@ -9,8 +9,8 @@ namespace tkt::measure {
 // stands alone. The noise of a hard pick is just as sharp, but goes on for milliseconds, so the sound
 // just after it (or before it) is as sharp as its first sample.
 //
-// What it cannot hear: a jump much smaller than the hiss or distortion around it, and one in the first
-// millisecond of a pick attack. An ear hardly hears those either. What it could take for a click: a note
+// What it cannot hear: a jump much smaller than the hiss or distortion around it, and one within
+// 4 ms of a hard pick attack, before or after. An ear hardly hears those either. What it could take for a click: a note
 // that starts at full speed from silence without any noise of the pick.
 std::vector<Click> clicks (Signal x, double rate)
 {

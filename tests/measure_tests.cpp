@@ -215,6 +215,75 @@ TEST ("measure", "aliasing: a known fold, at full drive")
     CHECK (c.worstDb < -120);
 }
 
+namespace {
+/** A driven riff of eight tight chugs on C#1, each a hard and clean stroke: 140 partials that start
+    within 0.3 ms, the noise of the pick, a high-gain stage and a speaker's roll-off. */
+std::vector<float> chugs (int rate)
+{
+    std::vector<double> dry (static_cast<std::size_t> (2 * rate));
+    Rng rng (6);
+    for (int stroke = 0; stroke < 8; ++stroke)
+    {
+        const auto start = static_cast<std::size_t> (stroke * rate / 4) + 100;
+        for (std::size_t i = 0; i < static_cast<std::size_t> (rate / 4) - 200; ++i)
+        {
+            const double t = static_cast<double> (i) / rate;
+            double v = 0;
+            for (int k = 1; k <= 140; k += k < 20 ? 1 : 3)
+                v += std::sin (2 * pi * 34.65 * k * t + k * k * 0.7) / std::sqrt (k) * std::exp (-t * (8 + 0.6 * k));
+            const double rise = std::min (1.0, t / 0.0003), end = std::min (1.0, (0.24 - t) / 0.01);
+            dry[start + i] = rise * std::max (0.0, end) * (0.2 * v + 0.3 * static_cast<double> (rng.bipolar()) * std::exp (-t / 0.003));
+        }
+    }
+    std::vector<float> out (dry.size());
+    double a = 0, b = 0;
+    const double c = 1 - std::exp (-2 * pi * 5000 / rate);
+    for (std::size_t i = 0; i < dry.size(); ++i)
+    {
+        a += c * (std::tanh (12 * dry[i]) - a);
+        b += c * (a - b);
+        out[i] = static_cast<float> (0.4 * b);
+    }
+    return out;
+}
+}
+
+TEST ("measure", "clicks: quiet on hard clean strokes, and finds planted breaks")
+{
+    for (const int rate : { 44100, 48000, 96000 })
+    {
+        const auto clean = chugs (rate);
+        CHECK_NEAR (std::to_string (rate) + " Hz, clicks in eight clean driven chugs", static_cast<double> (clicks (clean, rate).size()), 0, 0);
+
+        const double peak = samplePeakDb (clean);
+        struct Place { const char* name; double seconds; bool rings, masked; };
+        for (const auto& place : { Place { "ringing", 1.13, true, false }, Place { "in a gap", 0.245, false, false },
+                                    Place { "2.6 ms before a stroke, a known blind spot", 0.2495, false, true } })
+            for (const double under : { 20.0, 30.0, 40.0, 50.0 })
+            {
+                // A jump: from here on the wave is shifted, and slides back within 5 ms as it would in a filter.
+                auto x = clean;
+                const auto at = static_cast<std::size_t> (place.seconds * rate);
+                const double h = std::pow (10.0, (peak - under) / 20);
+                for (std::size_t i = at; i < x.size(); ++i) x[i] += static_cast<float> (h * std::exp (-static_cast<double> (i - at) / (0.005 * rate)));
+                const auto found = clicks (x, rate);
+                const bool hit = found.size() == 1 && std::abs (found[0].seconds - place.seconds) < 0.001;
+                std::cout << "    " << rate << " Hz, jump " << under << " dB under the peak, " << place.name << ": "
+                          << (hit ? "found, read as " + std::to_string (found[0].stepDb - peak) + " dB" : found.empty() ? "missed" : "wrong place") << "\n";
+                if (! place.masked && (under <= 30 || ! place.rings)) CHECK (hit);
+            }
+
+        auto dropped = clean;
+        const auto at = static_cast<std::size_t> (1.13 * rate);
+        for (std::size_t i = at; i < at + 64; ++i) dropped[i] = 0;
+        CHECK (! clicks (dropped, rate).empty());
+
+        auto stray = clean;
+        stray[at] += static_cast<float> (std::pow (10.0, (peak - 30) / 20));
+        CHECK (clicks (stray, rate).size() == 1);
+    }
+}
+
 TEST ("measure", "correlation: a delayed copy is found, and noise is like nothing")
 {
     Rng rng (3);
