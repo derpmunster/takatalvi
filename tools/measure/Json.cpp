@@ -23,13 +23,12 @@ static std::string quote (std::string_view s)
 
 void Json::item (std::string_view key)
 {
-    if (! levels_.empty())
+    if (! closers_.empty())
     {
-        if (! levels_.back().empty) out_ += ',';
-        levels_.back().empty = false;
-        out_ += '\n';
-        out_.append (levels_.size() * 2, ' ');
+        out_ += fresh_ ? "\n" : ",\n";
+        out_.append (closers_.size() * 2, ' ');
     }
+    fresh_ = false;
     if (! key.empty()) out_ += quote (key) + ": ";
 }
 
@@ -37,21 +36,23 @@ Json& Json::open (std::string_view key, char bracket)
 {
     item (key);
     out_ += bracket;
-    levels_.push_back ({ bracket == '{' ? '}' : ']', true });
+    closers_ += bracket == '{' ? '}' : ']';
+    fresh_ = true;
     return *this;
 }
 
 Json& Json::end()
 {
-    const auto level = levels_.back();
-    levels_.pop_back();
-    if (! level.empty)
+    const char close = closers_.back();
+    closers_.pop_back();
+    if (! fresh_)
     {
         out_ += '\n';
-        out_.append (levels_.size() * 2, ' ');
+        out_.append (closers_.size() * 2, ' ');
     }
-    out_ += level.close;
-    if (levels_.empty()) out_ += '\n';
+    out_ += close;
+    fresh_ = false;
+    if (closers_.empty()) out_ += '\n';
     return *this;
 }
 

@@ -24,7 +24,7 @@ private:
     struct Voice
     {
         std::array<Partial, kPartials> partials;
-        Rng rng;
+        Rng noiseRng, strokeRng;
         double decay = 0;              // per sample
         double noise = 0, noiseDecay = 0;
         std::int64_t left = 0;         // samples until it is inaudible

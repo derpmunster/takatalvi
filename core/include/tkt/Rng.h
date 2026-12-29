@@ -8,7 +8,10 @@ namespace tkt {
 
     Block sizes must not change the sound, so the ORDER of draws may not depend on the block size.
     In practice: give every voice that draws once per sample its own Rng, on its own stream. If two
-    strings share one generator and are rendered one after the other, the block size leaks in. */
+    strings share one generator and are rendered one after the other, the block size leaks in.
+
+    Sample rates must not change the performance either, so decisions made once per stroke need a
+    generator that no per-sample noise draws from. */
 class Rng
 {
 public:

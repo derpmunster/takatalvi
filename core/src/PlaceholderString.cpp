@@ -14,7 +14,8 @@ void PlaceholderString::reset (std::uint64_t seed) noexcept
     for (std::size_t s = 0; s < voices_.size(); ++s)
     {
         voices_[s] = {};
-        voices_[s].rng.reset (seed, s);
+        voices_[s].noiseRng.reset (seed, 2 * s);
+        voices_[s].strokeRng.reset (seed, 2 * s + 1);
     }
 }
 
@@ -22,7 +23,7 @@ void PlaceholderString::stroke (const Stroke& s) noexcept
 {
     auto& v = voices_[s.string];
     const double frequency = tuning_.frequency (s.string, s.fret) * std::exp2 (s.bendCents / 1200.0);
-    const double variation = std::pow (10.0, 0.5 * v.rng.bipolar() / 20.0);
+    const double variation = std::pow (10.0, 0.5 * v.strokeRng.bipolar() / 20.0);
     const double level = 0.17 * s.velocity * variation;
     const double seconds = s.art == Articulation::Dead ? 0.02 : 1.5 + (0.12 - 1.5) * std::clamp (s.palm, 0.0f, 1.0f);
 
@@ -68,7 +69,7 @@ void PlaceholderString::process (float* mono, int n) noexcept
         const int run = static_cast<int> (std::min<std::int64_t> (n, v.left));
         for (int i = 0; i < run; ++i)
         {
-            double sum = v.noise * v.rng.bipolar();
+            double sum = v.noise * v.noiseRng.bipolar();
             v.noise *= v.noiseDecay;
             for (auto& p : v.partials)
             {

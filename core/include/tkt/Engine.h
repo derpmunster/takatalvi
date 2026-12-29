@@ -28,8 +28,8 @@ public:
         bool playing = false;
     };
 
-    /** `strings` is ignored for an effect. */
-    Engine (Mode, std::unique_ptr<StringInstrument> strings, std::vector<std::unique_ptr<Processor>> chain);
+    /** No strings makes it an effect. */
+    Engine (std::unique_ptr<StringInstrument> strings, std::vector<std::unique_ptr<Processor>> chain);
     ~Engine() override;
 
     void prepare (double sampleRate, int maxBlock);
@@ -81,8 +81,7 @@ private:
         int left = 0;
     };
 
-    const Mode mode_;
-    std::unique_ptr<StringInstrument> strings_;
+    std::unique_ptr<StringInstrument> strings_; ///< null in an effect
     std::vector<std::unique_ptr<Processor>> chain_;
     Hand hand_;
     EventQueue queue_;

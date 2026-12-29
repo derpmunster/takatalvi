@@ -1,0 +1,41 @@
+#pragma once
+#include <tkt/Engine.h>
+#include <tkt/Rng.h>
+
+/** Throws everything a player and a host can do at an engine, chosen by the generator. */
+inline void playRandomly (tkt::Engine& e, tkt::Rng& rng, int blockSize)
+{
+    const auto offset = [&] { return static_cast<int> (rng.uniform() * static_cast<float> (blockSize)); };
+    const int actions = static_cast<int> (rng.uniform() * 4);
+    for (int i = 0; i < actions; ++i)
+    {
+        const int note = static_cast<int> (rng.uniform() * 128);
+        switch (static_cast<int> (rng.uniform() * 9))
+        {
+            case 0: case 1: case 2: e.noteOn (offset(), note, rng.uniform()); break;
+            case 3: case 4:         e.noteOff (offset(), note); break;
+            case 5:                 e.strum (offset(), rng.uniform() < 0.5f, rng.uniform(), rng.uniform()); break;
+            case 6:                 if (rng.uniform() < 0.1f) e.allNotesOff (offset()); break;
+            case 7:
+            {
+                tkt::Stroke s;
+                s.sampleOffset = offset();
+                s.string = static_cast<std::uint8_t> (rng.uniform() * 9);
+                s.fret = static_cast<std::uint8_t> (rng.uniform() * 25);
+                s.velocity = rng.uniform();
+                s.palm = rng.uniform();
+                s.art = static_cast<tkt::Articulation> (static_cast<int> (rng.uniform() * 10));
+                s.up = rng.uniform() < 0.5f;
+                s.position = rng.uniform();
+                s.bendCents = rng.bipolar() * 400;
+                e.perform (s);
+                break;
+            }
+            default:
+            {
+                const auto& p = tkt::paramTable()[static_cast<std::size_t> (rng.uniform() * tkt::kNumParams)];
+                e.setParam (p.param, p.min + (p.max - p.min) * rng.uniform());
+            }
+        }
+    }
+}

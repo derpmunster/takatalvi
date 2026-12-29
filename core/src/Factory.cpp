@@ -15,7 +15,7 @@ std::unique_ptr<Engine> createEngine (Engine::Mode mode)
     std::vector<std::unique_ptr<Processor>> chain;
     chain.push_back (std::make_unique<PassThroughAmp>());
 
-    return std::make_unique<Engine> (mode, std::move (strings), std::move (chain));
+    return std::make_unique<Engine> (std::move (strings), std::move (chain));
 }
 
 } // namespace tkt

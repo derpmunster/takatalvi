@@ -2,7 +2,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 
 namespace tkt {
 
@@ -24,8 +23,8 @@ private:
     Json& open (std::string_view key, char bracket);
     void item (std::string_view key);
     std::string out_;
-    struct Level { char close; bool empty; };
-    std::vector<Level> levels_;
+    std::string closers_;   ///< one bracket per open level
+    bool fresh_ = true;     ///< nothing written since the last opening bracket
 };
 
 } // namespace tkt

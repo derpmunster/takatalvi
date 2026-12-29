@@ -1,0 +1,89 @@
+#include "Test.h"
+#include "measure/Wav.h"
+#include <tkt/PresetText.h>
+#include <tkt/RiffText.h>
+
+using namespace tkt;
+
+static const std::string header = "format: 1\nname: T\ntype: riff\nbpm: 120\nmeter: 4/4\nbars: 2\ntuning: standard\nroot: C#1\n\n";
+
+/** The first error for a riff that has this event on line 10. */
+static std::string eventError (const std::string& event)
+{
+    std::vector<TextError> errors;
+    const auto riff = parseRiff (header + event + "\n", errors);
+    return riff ? "no error" : describe (errors.at (0), "x.riff");
+}
+
+static void expect (const std::string& got, const std::string& start)
+{
+    std::cout << "    " << got << "\n";
+    CHECK (got.compare (0, start.size(), start) == 0);
+}
+
+TEST ("text", "a good riff is read as written")
+{
+    std::vector<TextError> errors;
+    const auto riff = parseRiff (header + "1.1.0 9 0 d 1 0.5 1 # comment\r\n\n1.2.480 1 24 u 0 1 0 pinch\n2.4.0 3 2 d 0 1 0.5 bend=200\n", errors);
+    CHECK (riff.has_value() && errors.empty());
+    if (! riff) return;
+    CHECK (riff->events.size() == 3 && riff->root == 25 && riff->tuning.midi[0] == 25);
+    CHECK (riff->events[0].string == 0 && riff->events[0].art == Articulation::PalmMute && riff->events[0].line == 10);
+    CHECK (riff->events[1].string == 8 && riff->events[1].start == 1.5 && riff->events[1].art == Articulation::PinchHarmonic && riff->events[1].up);
+    CHECK (riff->events[2].bendCents == 200 && riff->events[2].start == 7);
+    CHECK_NEAR ("seconds", riff->seconds(), 4, 1e-12);
+
+    const auto timed = scheduleRiff (*riff, 48000, 0.2f);
+    CHECK (timed.size() == 6);
+    CHECK (timed[1].isRelease && timed[1].time == 12000);
+}
+
+TEST ("text", "mistakes name the file, the line and the cure")
+{
+    expect (eventError ("1.1.0 9 0 d 1 0.5"), "x.riff:10: expected 7 or 8 columns");
+    expect (eventError ("3.1.0 9 0 d 1 0.5 1"), "x.riff:10: bar 3 is outside the riff");
+    expect (eventError ("1.5.0 9 0 d 1 0.5 1"), "x.riff:10: beat 5 is outside the bar");
+    expect (eventError ("1.1.960 9 0 d 1 0.5 1"), "x.riff:10: tick 960 is outside the beat");
+    expect (eventError ("1.1 9 0 d 1 0.5 1"), "x.riff:10: position must be bar.beat.tick");
+    expect (eventError ("1.1.0 10 0 d 1 0.5 1"), "x.riff:10: string must be 1 (highest) to 9 (lowest)");
+    expect (eventError ("1.1.0 9 25 d 1 0.5 1"), "x.riff:10: fret must be 0 to 24");
+    expect (eventError ("1.1.0 9 0 x 1 0.5 1"), "x.riff:10: stroke must be d (down) or u (up)");
+    expect (eventError ("1.1.0 9 0 d 1,0 0.5 1"), "x.riff:10: palm must be 0 to 1");
+    expect (eventError ("1.1.0 9 0 d 1 0 1"), "x.riff:10: length must be");
+    expect (eventError ("1.1.0 9 0 d 1 0.5 1 wobble"), "x.riff:10: unknown articulation 'wobble'");
+    expect (eventError ("2.4.0 9 0 d 1 2 1"), "x.riff:10: the note runs past the end");
+    expect (eventError ("1.1.0 9 0 d 1 1 1\n1.1.0 9 3 d 1 1 1"), "x.riff:11: string 9 is already struck");
+    expect (eventError ("1.1.0 9 1 d 0 2 1\n1.2.0 8 9 d 0 1 1"), "x.riff:11: one hand cannot hold fret 1 (line 10) and fret 9 (line 11)");
+
+    std::vector<TextError> errors;
+    CHECK (! parseRiff ("format: 2\nname: T\ntype: riff\nbpm: fast\nmeter: 4/4\nbars: 2\ntuning: H1\nspeed: 3\n\n", errors));
+    CHECK (errors.size() == 5); // unknown key, no root, format, bpm, tuning
+    for (const auto& e : errors) std::cout << "    " << describe (e, "y.riff") << "\n";
+}
+
+TEST ("text", "an odd metre counts its own beats, and a new stroke takes a string over")
+{
+    std::vector<TextError> errors;
+    const auto riff = parseRiff ("format: 1\nname: T\ntype: bass\nbpm: 120\nmeter: 7/8\nbars: 1\ntuning: B0 E1 A1 D2 G2\nroot: B0\n\n1.1.0 5 0 d 0 3 1\n1.3.0 5 0 d 0 1 1\n", errors);
+    CHECK (riff.has_value());
+    if (! riff) return;
+    CHECK_NEAR ("seconds", riff->seconds(), 7 * 0.25, 1e-12);
+    const auto timed = scheduleRiff (*riff, 48000, 0.2f);
+    CHECK (timed.size() == 3 && ! timed[1].isRelease && timed[1].time == 24000 && timed[2].isRelease);
+}
+
+TEST ("text", "presets read parameters and refuse unknown or wild ones")
+{
+    std::vector<TextError> errors;
+    const auto p = parsePreset ("format: 1\nname: A\noutput_gain: -6.5\n", errors);
+    CHECK (p.has_value() && p->values[static_cast<std::size_t> (ParamId::OutputGain)] == -6.5f);
+    CHECK (! parsePreset ("format: 1\nname: A\noutput_gain: 60\nloudness: 1\n", errors));
+    CHECK (errors.size() == 2 && errors[0].line == 3 && errors[1].line == 4);
+}
+
+TEST ("text", "parameter IDs are unique and still the published ones")
+{
+    std::string all;
+    for (const auto& p : paramTable()) all += std::string (p.id) + " ";
+    CHECK (all == "output_gain input_gain amp_drive palm_depth pick_position "); // add at the end, never change
+}

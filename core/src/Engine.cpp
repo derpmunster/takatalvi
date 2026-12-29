@@ -7,8 +7,8 @@ namespace tkt {
 
 static float fromDb (float db) noexcept { return std::pow (10.0f, db / 20.0f); }
 
-Engine::Engine (Mode mode, std::unique_ptr<StringInstrument> strings, std::vector<std::unique_ptr<Processor>> chain)
-    : mode_ (mode), strings_ (std::move (strings)), chain_ (std::move (chain))
+Engine::Engine (std::unique_ptr<StringInstrument> strings, std::vector<std::unique_ptr<Processor>> chain)
+    : strings_ (std::move (strings)), chain_ (std::move (chain))
 {
     for (const auto& info : paramTable())
         params_[static_cast<std::size_t> (info.param)] = info.def;
@@ -90,6 +90,8 @@ void Engine::strum (int offset, bool up, float speed, float velocity) noexcept
 
 void Engine::stroke (const Stroke& s) noexcept
 {
+    if (strings_ == nullptr)
+        return;
     EventQueue::Event e;
     e.time = clock_ + std::max (0, s.sampleOffset);
     e.stroke = s;
@@ -99,6 +101,8 @@ void Engine::stroke (const Stroke& s) noexcept
 
 void Engine::release (const Release& r) noexcept
 {
+    if (strings_ == nullptr)
+        return;
     EventQueue::Event e;
     e.time = clock_ + std::max (0, r.sampleOffset);
     e.isRelease = true;
@@ -152,7 +156,7 @@ void Engine::process (float* l, float* r, int n, const Transport& transport) noe
 
 void Engine::processChunk (float* l, float* r, int n, const Transport& t) noexcept
 {
-    if (mode_ == Mode::Instrument && strings_ != nullptr)
+    if (strings_ != nullptr)
     {
         renderStrings (n);
         std::copy_n (clean_.data(), n, l);

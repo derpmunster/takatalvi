@@ -213,13 +213,22 @@ Decay decay (Signal x, double rate, double hz)
     for (std::size_t i = 0; i + window <= x.size(); ++i)
         if (sum[i + window] - sum[i] > sum[best + window] - sum[best])
             best = i;
-
     d.peakDb = level (best);
+
+    // On a fast decay the level ripples with the phase of the wave, by up to 0.3 dB. So it is only
+    // compared at whole periods after the peak, where the phase is the same, and read off between
+    // two of those (or just past the last one, if the note ends there).
+    const double period = rate / hz;
     const auto after = [&] (double seconds) -> std::optional<double>
     {
-        const auto start = best + static_cast<std::size_t> (std::lround (seconds * rate));
-        if (start + window > x.size() || d.peakDb <= kFloorDb) return {};
-        return level (start) - d.peakDb;
+        const double wanted = seconds * rate;
+        if (d.peakDb <= kFloorDb || static_cast<double> (best) + wanted + 0.5 * static_cast<double> (window) > static_cast<double> (x.size())) return {};
+        const auto startAt = [&] (double periods) { return best + static_cast<std::size_t> (std::lround (periods * period)); };
+        double k = std::floor (wanted / period);
+        if (startAt (k + 1) + window > x.size()) k -= 1;
+        if (k < 0 || startAt (k + 1) + window > x.size()) return {};
+        const double here = level (startAt (k)), next = level (startAt (k + 1));
+        return here + (next - here) * (wanted / period - k) - d.peakDb;
     };
     d.at100ms = after (0.1);
     d.at300ms = after (0.3);

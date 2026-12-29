@@ -210,13 +210,15 @@ std::string reportJson (const Report& r, const Rendered& a, const Riff& riff, co
     for (const auto& b : r.spectrum) j.object().value ("hz", b.hz, 1).value ("db", b.db, 2).end();
     j.end();
 
+    // A note too short to measure, or one of a chord, has no level of its own.
+    const auto known = [] (double db) { return db > measure::kFloorDb ? std::optional (db) : std::nullopt; };
     j.array ("notes");
     for (const auto& n : r.notes)
         j.object().integer ("line", n.event->line).value ("time_s", n.seconds, 4)
             .integer ("string", riff.tuning.strings - n.event->string).integer ("fret", n.event->fret)
-            .value ("string_peak_db", n.decay.peakDb > measure::kFloorDb ? std::optional (n.decay.peakDb) : std::nullopt, 2)
+            .value ("string_peak_db", known (n.decay.peakDb), 2)
             .value ("db_at_100ms", n.decay.at100ms, 2).value ("db_at_300ms", n.decay.at300ms, 2)
-            .value ("output_peak_db", n.outputDb, 2)
+            .value ("output_peak_db", known (n.outputDb), 2)
             .value ("expected_hz", n.expectedHz).value ("pitch_hz", n.pitchHz).value ("cents", n.cents, 2).end();
     j.end();
 
