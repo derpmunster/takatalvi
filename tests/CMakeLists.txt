@@ -38,7 +38,6 @@ endif()
 # The native FL Studio plugins in a stand-in FL Studio, and the same notes through the VST3.
 if(TKT_BUILD_FL)
     if(APPLE)
-        enable_language(OBJCXX)
         set(window fl/HostWindowMac.mm)
     elseif(WIN32)
         set(window fl/HostWindowWin.cpp)

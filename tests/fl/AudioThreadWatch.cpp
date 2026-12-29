@@ -5,7 +5,7 @@ static std::atomic<int> allocationCount { 0 }, lockCount { 0 };
 int AudioThreadWatch::allocations() noexcept { return allocationCount; }
 int AudioThreadWatch::locks() noexcept { return lockCount; }
 
-#if defined(__GLIBC__)
+#if defined(__GLIBC__) && ! defined(__SANITIZE_THREAD__) && ! defined(__SANITIZE_ADDRESS__) // which bring a malloc of their own
  #include <cstddef>
  #include <dlfcn.h>
  #include <pthread.h>
