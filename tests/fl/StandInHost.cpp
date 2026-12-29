@@ -15,6 +15,7 @@
 #include "Script.h"
 #include "measure/Measure.h"
 #include <fp_plugclass.h>
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -23,6 +24,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <random>
 #include <set>
 #include <thread>
 
@@ -132,6 +134,7 @@ struct Host final : TFruityPlugHost
         static char edit[] = "Edit events", line[] = "-", clip[] = "Cr\xC3\xA9" "er un clip", link[] = "Verkn\xFCpfen";
         static TParamMenuEntry menu[] = { { edit, 0 }, { line, 0 }, { clip, 0 }, { link, FHP_Checked } };
         if (id == FHD_EditorResized) { ++resizes; if (onResize) onResize(); }
+        if (id == FHD_SetDirty) ++dirty;
         if (id == FHD_SetLatency) latency = static_cast<int> (value);
         if (id == FHD_SetThreadSafe) threadSafe = value != 0;
         if (id == FHD_GetParamMenuEntry) { ++menus; return value < 4 ? reinterpret_cast<intptr_t> (&menu[value]) : 0; }
@@ -188,7 +191,7 @@ struct Host final : TFruityPlugHost
     void _stdcall OutputVoice_Kill (TOutVoiceHandle) override {}
     int _stdcall OutputVoice_ProcessEvent (TOutVoiceHandle, intptr_t, intptr_t, intptr_t) override { return 0; }
 
-    std::atomic<int> kills { 0 }, changes { 0 }, lastChanged { -1 }, lastValue { 0 }, resizes { 0 }, menus { 0 }, mixLocks { 0 }, latency { -1 };
+    std::atomic<int> kills { 0 }, changes { 0 }, lastChanged { -1 }, lastValue { 0 }, resizes { 0 }, menus { 0 }, mixLocks { 0 }, latency { -1 }, dirty { 0 };
     std::atomic<bool> threadSafe { false };
     std::atomic<double> beat { 0 };
     std::mutex hintLock;
@@ -273,6 +276,13 @@ struct Channel
     }
     void run (double seconds) { run (seconds, [] (double) {}); }
 
+    /** As a hand in the window does. */
+    bool reorder (const char* board, bool bass = false) const { return plugin->Dispatcher (0x544b5401, bass ? 1 : 0, reinterpret_cast<intptr_t> (board)) == 1; }
+    void undo() const { plugin->Dispatcher (0x544b5402, 0, 0); }
+    void redo() const { plugin->Dispatcher (0x544b5402, 1, 0); }
+    /** A switch goes from one of its places to the next. */
+    bool isSwitch (int index) const { return (plugin->Dispatcher (FPD_GetParamInfo, index, 0) & PI_CantInterpolate) != 0; }
+
     std::vector<char> save() const { Stream s; plugin->SaveRestoreState (&s, 1); return s.data; }
     void reopen (const std::vector<char>& data, ULONG most = 1u << 30) const { Stream s; s.data = data; s.most = most; plugin->SaveRestoreState (&s, 0); }
     std::string name (int section, int index, int value = 0) const { char b[256] = "?"; plugin->GetName (section, index, value, b); return b; }
@@ -301,6 +311,26 @@ double cents (std::span<const float> x, double key)
     return measure::cents (measure::pitch (x, script::kRate).value_or (1), 440 * std::exp2 ((key - 69) / 12));
 }
 
+/** What a hand does to the boards while the script plays, and what the project has to begin with. */
+struct Move { int at; bool bass; const char* board; };
+const Move moves[] {
+    { 60000, false, "pakkanen.1 kaiku.1 | routa.1" }, { 61000, false, "kaiku.1 | routa.1 pakkanen.1" }, { 61050, false, "| kaiku.1 usva.1" },
+    { 120001, true, "napa.2 | paine.2" }, { 150000, false, "" }, { 150010, false, "usva.1 | kaiku.1 isku.2" }, { 300000, true, "" }, { 300000, false, "tuisku.1 | usva.1" },
+};
+void setUp (const Channel& c)
+{
+    // Settings far from the defaults. The pedals stay nearer to theirs, so that all of them still sound.
+    const int own = c.find ("Routa 1 On");
+    for (int i = 0; i < c.plugin->Info->NumParams; ++i)
+        if (i < own)               c.set (i, 20000 + 1700 * i);
+        else if (! c.isSwitch (i)) c.set (i, 28000 + 700 * (i % 13));
+    c.set (c.find ("Output"), 52000);
+    c.set (c.find ("Revontuli 1 Mode"), 65536);
+    c.set (c.find ("Napa 2 On"), 0);
+    check (c.reorder ("routa.1 pakkanen.1 | revontuli.1 kaiku.1") && c.reorder ("napa.2 paine.2 |", true) == generator && ! c.reorder ("routa.1 routa.1 |"),
+           "pedals are put on the boards, and an order that cannot be is refused");
+}
+
 //============================================================================== checks for both
 void testBasics()
 {
@@ -314,15 +344,18 @@ void testBasics()
 
     std::set<std::string> names;
     bool all = true;
+    int switches = 0;
     for (int i = 0; i < info.NumParams; ++i)
     {
         const auto name = c.name (FPN_Param, i);
         all &= ! name.empty() && names.insert (name).second && ! c.name (FPN_ParamValue, i, 30000).empty();
-        for (const int v : { 0, 12345, 65536 }) { c.set (i, v); all &= std::abs (c.get (i) - v) <= 1; }
+        const bool isSwitch = c.isSwitch (i);
+        switches += isSwitch;
+        for (const int v : { 0, 12345, 65536 }) { c.set (i, v); all &= std::abs (c.get (i) - v) <= (isSwitch ? 16384 : 1); }
         c.set (i, 1 << 29); // finer numbers than we asked for
-        all &= std::abs (c.get (i) - 32768) <= 1;
+        all &= isSwitch || std::abs (c.get (i) - 32768) <= 1;
     }
-    all &= c.name (FPN_Param, 999).empty() && c.get (-1) == 0;
+    all &= c.name (FPN_Param, 999).empty() && c.get (-1) == 0 && switches == 44 && c.name (FPN_ParamValue, c.find ("Avanto 1 Mode"), 65536) == "In time";
     check (all, "every parameter has its name, shows its value, and can be moved and read back");
     say (c.name (FPN_Param, 0), " at half: ", c.name (FPN_ParamValue, 0, 32768));
     c.plugin->ProcessParam (0, 65536, REC_UpdateValue | REC_ShowHint);
@@ -483,14 +516,12 @@ void testRepeatable (const std::string& work)
 {
     step = "playing the script";
     Channel first;
-    // Settings far from the defaults, and the state that the VST3 is given too.
-    for (int i = 0; i < first.plugin->Info->NumParams; ++i) first.set (i, 20000 + 1700 * i);
-    first.set (first.find ("Output"), 52000);
+    setUp (first); // the VST3 is given the same
     first.set (first.find ("Guitars"), 54000);
     first.set (first.find ("Bass"), 54000);
     const auto state = first.save();
 
-    const auto play = [&] (Channel& c, int size)
+    const auto play = [&] (Channel& c, int size, bool move = false)
     {
         struct Event { int at; bool on; std::size_t note; };
         const auto notes = script::notes();
@@ -501,8 +532,10 @@ void testRepeatable (const std::string& work)
         c.left.clear();
         c.right.clear();
         std::size_t next = 0;
+        const auto* hand = move ? std::begin (moves) : std::end (moves);
         for (int at = 0; at < script::kLength;)
         {
+            for (; hand != std::end (moves) && hand->at == at; ++hand) c.reorder (hand->board, hand->bass);
             for (; next < events.size() && events[next].at == at; ++next)
             {
                 const auto& n = notes[events[next].note];
@@ -510,7 +543,8 @@ void testRepeatable (const std::string& work)
                 if (events[next].on) v = &c.on (static_cast<float> (n.key), static_cast<float> (n.velocity));
                 else                 c.off (*v);
             }
-            const int until = next < events.size() ? events[next].at : script::kLength;
+            int until = next < events.size() ? events[next].at : script::kLength;
+            if (hand != std::end (moves)) until = std::min (until, hand->at);
             const int n = std::min (size, until - at);
             c.block (n);
             at += n;
@@ -527,6 +561,18 @@ void testRepeatable (const std::string& work)
     a.plugin->Dispatcher (FPD_Flush, 0, 0);
     play (a, 256);
     check (a.left == b.left, "and again after Stop");
+    Channel d;
+    d.reopen (state);
+    b.reopen (state);
+    play (d, 256, true);
+    play (b, 173, true);
+    check (rms (d.left) > 0.01 && clean (d.left) && d.left != a.left && d.left == b.left && d.right == b.right, "and with pedals that are moved while it plays");
+    d.undo();
+    d.undo();
+    d.redo();
+    check (d.save() != b.save(), "undo takes a move back");
+    d.redo();
+    check (d.save() == b.save() && host.dirty > 0, "redo does it again, and FL knows that there is something to save");
 
     script::save (work + "/fl.state", state.data(), state.size());
     auto both = a.left;
@@ -563,14 +609,16 @@ void testEffect (const std::string& work)
 {
     step = "playing through the effect";
     const auto in = script::guitar();
-    const auto play = [&] (Channel& c, int size)
+    const auto play = [&] (Channel& c, int size, bool move = false)
     {
         c.left.clear();
         c.right.clear();
         std::vector<float> buffer (static_cast<std::size_t> (2 * size));
-        for (int at = 0; at < script::kLength; at += size)
+        const auto* hand = move ? std::begin (moves) : std::end (moves);
+        for (int at = 0, n = 0; at < script::kLength; at += n)
         {
-            const int n = std::min (size, script::kLength - at);
+            for (; hand != std::end (moves) && hand->at == at; ++hand) c.reorder (hand->board, hand->bass);
+            n = std::min (size, (hand != std::end (moves) ? hand->at : script::kLength) - at);
             for (int i = 0; i < n; ++i) buffer[static_cast<std::size_t> (2 * i)] = buffer[static_cast<std::size_t> (2 * i + 1)] = in[static_cast<std::size_t> (at + i)];
             {
                 const AudioThreadWatch watch;
@@ -581,8 +629,7 @@ void testEffect (const std::string& work)
         }
     };
     Channel first;
-    for (int i = 0; i < first.plugin->Info->NumParams; ++i) first.set (i, 20000 + 1700 * i);
-    first.set (first.find ("Output"), 52000);
+    setUp (first);
     const auto state = first.save();
     Channel a, b;
     a.reopen (state);
@@ -591,6 +638,14 @@ void testEffect (const std::string& work)
     play (b, 700);
     say (db (rms (a.left), rms (in)), " dB louder than what went in");
     check (rms (a.left) > 0.01 && clean (a.left) && a.left != in && a.left == b.left && a.right == b.right, "it plays, and the same at another block size");
+    {
+        Channel d, e;
+        d.reopen (state);
+        e.reopen (state);
+        play (d, 256, true);
+        play (e, 700, true);
+        check (clean (d.left) && d.left != a.left && d.left == e.left && d.right == e.right, "and with pedals that are moved while it plays");
+    }
     a.set (a.find ("Output"), 20000);
     play (a, 256);
     check (db (rms (a.left), rms (b.left)) < -20, "a parameter moves the sound");
@@ -786,7 +841,22 @@ void testThreads()
         for (auto* v : down) c.off (*v);
     });
 
+    c.reorder ("routa.1 paine.1 | kaiku.1 usva.1");
     const auto project = c.save();
+    const char* names[] = { "routa", "paine", "isku", "pakkanen", "ahjo", "halla", "railo", "kide", "avanto", "tuisku", "revontuli", "napa", "kaiku", "usva" };
+    std::minstd_rand hand (7);
+    const auto randomBoard = [&]
+    {
+        std::vector<std::string> all;
+        for (const auto* name : names) for (const char* copy : { ".1", ".2" }) all.push_back (std::string (name) + copy);
+        std::shuffle (all.begin(), all.end(), hand);
+        all.resize (hand() % 9);
+        all.insert (all.begin() + static_cast<std::ptrdiff_t> (hand() % (all.size() + 1)), "|");
+        std::string text;
+        for (const auto& s : all) text += s + " ";
+        return text;
+    };
+    int moved = 0;
     void* frame = window::available() ? window::openFrame (480, 240) : nullptr;
     for (int i = 0; i < 60; ++i)
     {
@@ -795,14 +865,19 @@ void testThreads()
         if (i % 11 == 5) c.plugin->Dispatcher (FPD_SetSampleRate, 0, i % 2 == 0 ? 44100 : 96000);
         (void) c.save();
         c.plugin->Idle_Public();
-        window::pump (0.02);
-        std::this_thread::sleep_for (std::chrono::milliseconds (5));
+        for (int k = 0; k < 10; ++k) // a hand that cannot make up its mind
+        {
+            moved += c.reorder (randomBoard().c_str(), generator && k % 3 == 0);
+            if (k == 4) c.undo();
+            window::pump (0.002);
+            std::this_thread::sleep_for (std::chrono::milliseconds (i % 3));
+        }
     }
     stop = true;
     mixer.join();
     if (frame != nullptr) { c.plugin->Dispatcher (FPD_ShowEditor, 0, 0); window::closeFrame (frame); }
-    say (blocks.load(), " blocks played beside it");
-    check (blocks > 200 && good && host.mixLocks == 0, "sound, automation, saving, a new sample rate and the window side by side");
+    say (blocks.load(), " blocks played beside it, and ", moved, " orders of pedals");
+    check (blocks > 200 && moved == 600 && good && host.mixLocks == 0, "sound, automation, saving, a new sample rate, pedals moved and the window side by side");
 }
 
 void testLives()
