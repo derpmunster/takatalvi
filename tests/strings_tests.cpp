@@ -198,7 +198,7 @@ TEST ("strings", "partials lie within 1 cent of the stiff string's")
     }
 }
 
-TEST ("strings", "a string that is let go is silent within 0.16 s")
+TEST ("strings", "a hard stop is a stop: 60 dB down within 50 ms")
 {
     for (const bool bass : { false, true })
         for (int s = 0; s < (bass ? 5 : 9); s += 2)
@@ -210,9 +210,9 @@ TEST ("strings", "a string that is let go is silent within 0.16 s")
             i->release ({ 0, static_cast<std::uint8_t> (s) });
             run (*i, x, 0.4);
             const Signal y (x);
-            const double left = measure::rmsDb (y.subspan (26880, 1440)) - measure::rmsDb (y.subspan (17760, 1440));
+            const double left = measure::rmsDb (y.subspan (21600, 2400)) - measure::rmsDb (y.first (19200)); // as the renderer measures gaps
             std::cout << "    string " << s << (bass ? " (bass): " : ": ") << left << " dB\n";
-            CHECK (left < -55);
+            CHECK (left < -60);
         }
     // Let go while the pick is still on the string: it must not ring on.
     const auto i = make (false);

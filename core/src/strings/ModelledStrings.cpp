@@ -120,7 +120,7 @@ void ModelledStrings::shape (Partials& p, const Stroke& s, const StringSpec& str
         p.turn[i] = static_cast<float> (2 * pi * f / rate_);
         p.open[i] = static_cast<float> ((spec_.fadeLow + spec_.fadeLinear * kHz + square * kHz * kHz) * own * (1 + 0.1 * wear) / kNeper / rate_);
         p.palm[i] = static_cast<float> (x / std::sqrt (1 + x * x / (spec_.palmMost * spec_.palmMost)) / kNeper / rate_);
-        p.hand[i] = static_cast<float> (430 * std::pow (std::max (f, 60.0) / 60, 0.25) / kNeper / rate_);
+        p.hand[i] = static_cast<float> (1100 * std::pow (std::max (f, 60.0) / 60, 0.25) / kNeper / rate_);
         if (s.art == Articulation::Dead)
             p.palm[i] += static_cast<float> (330 * std::pow (f / 250, 0.35) / kNeper / rate_);
     }
