@@ -1,0 +1,187 @@
+#include <tkt/Hand.h>
+#include <algorithm>
+#include <cstdlib>
+
+namespace tkt {
+
+void Hand::prepare (double sampleRate) noexcept { sampleRate_ = sampleRate; reset(); }
+
+void Hand::reset() noexcept
+{
+    strings_.fill ({});
+    clock_ = lastPick_ = 0;
+    havePicked_ = lastUp_ = false;
+    anchor_ = 0;
+}
+
+void Hand::setTuning (const Tuning& t) noexcept { tuning_ = t; }
+
+void Hand::let (int offset, int string, PerformanceSink& sink) noexcept
+{
+    strings_[static_cast<std::size_t> (string)] = {};
+    sink.release ({ offset, static_cast<std::uint8_t> (string) });
+}
+
+/** The cheapest place for a note: a free string first, then near where the hand already is. */
+int Hand::chooseString (int note) const noexcept
+{
+    int best = -1, bestCost = 0;
+
+    for (int s = 0; s < tuning_.strings; ++s)
+    {
+        const int fret = note - tuning_.midi[static_cast<std::size_t> (s)];
+        if (fret < 0 || fret > kMaxFret)
+            continue;
+
+        int cost = fret; // low positions are where the heavy sound is
+        if (fret > 0)
+            cost += 2 * std::max ({ 0, anchor_ - fret, fret - (anchor_ + kMaxStretch) });
+
+        for (int other = 0; other < tuning_.strings; ++other)
+        {
+            const int held = strings_[static_cast<std::size_t> (other)].fret;
+            if (held < 0)
+                continue;
+            if (other == s)
+                cost += 200; // would cut a held note off
+            else if (held > 0 && fret > 0 && std::abs (held - fret) > kMaxStretch)
+                cost += 100; // would have to let one go
+        }
+
+        if (best < 0 || cost < bestCost)
+        {
+            best = s;
+            bestCost = cost;
+        }
+    }
+
+    return best;
+}
+
+/** Lets go of every fretted note that cannot be held together with this one. */
+void Hand::makeReach (int offset, int string, int fret, PerformanceSink& sink) noexcept
+{
+    if (fret <= 0)
+        return;
+
+    int low = fret;
+    for (int s = 0; s < tuning_.strings; ++s)
+    {
+        const int held = strings_[static_cast<std::size_t> (s)].fret;
+        if (s == string || held <= 0)
+            continue;
+        if (std::abs (held - fret) > kMaxStretch)
+            let (offset, s, sink);
+    }
+
+    // Each remaining note is in reach of the new one, but two of them may still be on either side of it.
+    for (int s = 0; s < tuning_.strings; ++s)
+    {
+        const int held = strings_[static_cast<std::size_t> (s)].fret;
+        if (s != string && held > 0)
+            low = std::min (low, held);
+    }
+    for (int s = 0; s < tuning_.strings; ++s)
+        if (s != string && strings_[static_cast<std::size_t> (s)].fret > low + kMaxStretch)
+            let (offset, s, sink);
+
+    anchor_ = low;
+}
+
+void Hand::noteOn (int offset, int note, float velocity, PerformanceSink& sink) noexcept
+{
+    const int string = chooseString (note);
+    if (string < 0)
+        return; // outside the instrument
+
+    const int fret = note - tuning_.midi[static_cast<std::size_t> (string)];
+
+    if (strumMode_)
+    {
+        if (strings_[static_cast<std::size_t> (string)].fret >= 0)
+            let (offset, string, sink);
+        makeReach (offset, string, fret, sink);
+        strings_[static_cast<std::size_t> (string)] = { fret, note };
+        return;
+    }
+
+    Stroke s;
+    s.sampleOffset = offset;
+    s.string = static_cast<std::uint8_t> (string);
+    s.fret = static_cast<std::uint8_t> (fret);
+    s.velocity = std::clamp (velocity, 0.0f, 1.0f);
+    // Velocity goes from a tight mute to an open accent.
+    s.palm = std::clamp ((0.85f - s.velocity) / 0.45f, 0.0f, 1.0f) * palmDepth_;
+    s.art = s.palm > 0.0f ? Articulation::PalmMute : Articulation::Open;
+    s.position = position_;
+
+    // Fast notes alternate, slow ones are all down strokes. Notes of one chord share a direction.
+    const auto now = clock_ + offset;
+    const auto since = now - lastPick_;
+    if (! havePicked_ || since > static_cast<std::int64_t> (0.18 * sampleRate_))
+        s.up = false;
+    else
+        s.up = since < static_cast<std::int64_t> (0.02 * sampleRate_) ? lastUp_ : ! lastUp_;
+
+    if (! havePicked_ || since >= static_cast<std::int64_t> (0.02 * sampleRate_))
+        lastPick_ = now;
+    lastUp_ = s.up;
+    havePicked_ = true;
+
+    perform (s, sink);
+    strings_[static_cast<std::size_t> (string)].note = note;
+}
+
+void Hand::noteOff (int offset, int note, PerformanceSink& sink) noexcept
+{
+    for (int s = 0; s < tuning_.strings; ++s)
+        if (strings_[static_cast<std::size_t> (s)].note == note)
+            let (offset, s, sink);
+}
+
+void Hand::allNotesOff (int offset, PerformanceSink& sink) noexcept
+{
+    for (int s = 0; s < kMaxStrings; ++s)
+        let (offset, s, sink);
+}
+
+void Hand::strum (int offset, bool up, float speed, float velocity, float position, PerformanceSink& sink) noexcept
+{
+    const double gap = (0.022 - 0.019 * std::clamp (static_cast<double> (speed), 0.0, 1.0)) * sampleRate_;
+    int struck = 0;
+
+    for (int i = 0; i < tuning_.strings; ++i)
+    {
+        const int string = up ? tuning_.strings - 1 - i : i;
+        const int fret = strings_[static_cast<std::size_t> (string)].fret;
+        if (fret < 0)
+            continue;
+
+        Stroke s;
+        s.sampleOffset = offset + static_cast<int> (struck++ * gap);
+        s.string = static_cast<std::uint8_t> (string);
+        s.fret = static_cast<std::uint8_t> (fret);
+        s.velocity = std::clamp (velocity, 0.0f, 1.0f);
+        s.up = up;
+        s.position = position;
+        sink.stroke (s);
+    }
+}
+
+void Hand::perform (const Stroke& s, PerformanceSink& sink) noexcept
+{
+    if (s.string >= tuning_.strings || s.fret > kMaxFret)
+        return;
+
+    makeReach (s.sampleOffset, s.string, s.fret, sink);
+    strings_[s.string] = { s.fret, -1 };
+    sink.stroke (s);
+}
+
+void Hand::perform (const Release& r, PerformanceSink& sink) noexcept
+{
+    if (r.string < tuning_.strings)
+        let (r.sampleOffset, r.string, sink);
+}
+
+} // namespace tkt
