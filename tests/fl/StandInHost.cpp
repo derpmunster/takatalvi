@@ -519,7 +519,9 @@ void testRepeatable (const std::string& work)
     Channel a, b;
     a.reopen (state);
     b.reopen (state);
+    const auto start = std::chrono::steady_clock::now();
     play (a, 256);
+    say (script::kLength / script::kRate, " s of playing took ", std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count(), " s of one core");
     play (b, 173);
     check (rms (a.left) > 0.01 && clean (a.left) && a.left == b.left && a.right == b.right, "the same project sounds the same to the last bit, at another block size too");
     a.plugin->Dispatcher (FPD_Flush, 0, 0);
@@ -648,12 +650,14 @@ void testWindow()
         c.plugin->Idle_Public();
         window::pump (0.1);
         host.changes = 0;
+        window::giveKeys (w.frame);
         window::mouse (w.child(), window::Mouse::Down, at (300), at (210));
         window::mouse (w.child(), window::Mouse::Drag, at (200), at (210));
         window::mouse (w.child(), window::Mouse::Up, at (200), at (210));
         window::pump (0.1);
         say ("a drag in the window: ", host.changes.load(), " changes, parameter ", host.lastChanged.load(), " at ", host.lastValue.load(), ", hint \"", host.hint, "\"");
         check (host.changes > 0 && host.lastChanged == 0 && host.lastValue == c.get (0) && c.get (0) < 40000, "a control moved in the window moves the parameter, and FL is told");
+        check (window::hasKeys (w.frame), "the computer's keys stay with FL after a click in the window");
         const auto before = window::picture (w.child(), x);
         c.set (0, 1000, REC_FromMIDI); // automation
         c.plugin->Idle_Public();

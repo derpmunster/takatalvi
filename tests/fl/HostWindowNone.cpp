@@ -15,6 +15,8 @@ Size sizeOf (void*) { return {}; }
 void positionOf (void*, void*, int&, int&) {}
 void mouse (void*, Mouse, int, int) {}
 std::vector<std::uint32_t> picture (void*, int&) { return {}; }
+void giveKeys (void*) {}
+bool hasKeys (void*) { return true; }
 int handles() { return 0; }
 std::size_t memory() { return mallinfo2().uordblks; }
 }

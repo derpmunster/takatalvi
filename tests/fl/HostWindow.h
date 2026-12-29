@@ -26,6 +26,9 @@ Size sizeOf (void* child);
 /** From the frame's top left corner. */
 void positionOf (void* child, void* frame, int& x, int& y);
 void mouse (void* child, Mouse, int x, int y);
+/** The keyboard belongs to FL: its space bar plays the song. These give it the keys and say if it still has them. */
+void giveKeys (void* frame);
+bool hasKeys (void* frame);
 /** What stands on the screen, one number a pixel. */
 std::vector<std::uint32_t> picture (void* child, int& width);
 

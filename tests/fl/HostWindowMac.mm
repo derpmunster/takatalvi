@@ -105,6 +105,9 @@ std::vector<std::uint32_t> picture (void* child, int& width)
     }
 }
 
+void giveKeys (void* frame) { [[view (frame) window] makeFirstResponder: nil]; }
+bool hasKeys (void* frame) { return [[view (frame) window] firstResponder] == [view (frame) window]; }
+
 int handles() { return 0; }
 
 std::size_t memory()
