@@ -701,7 +701,17 @@ void testWindow()
         int missing = 0;
         const auto cycle = [&] (int times)
         {
-            for (int i = 0; i < times; ++i) { w.close(); window::pump (0.01); w.open(); window::pump (0.03); c.run (0.02); missing += ! window::isInside (w.child(), w.frame); }
+            for (int i = 0; i < times; ++i)
+            {
+                window::turn ([&] { w.close(); });
+                window::pump (0.01);
+                window::turn ([&] { w.open(); });
+                window::pump (0.03);
+                c.run (0.02);
+                c.left.clear(); // the sound is this host's memory, not the plugin's
+                c.right.clear();
+                missing += ! window::isInside (w.child(), w.frame);
+            }
         };
         cycle (10); // what the system keeps for later is there after these
         const int handles = window::handles();
@@ -714,8 +724,10 @@ void testWindow()
         say ("50 times open and closed: ", more, " handles (of ", handles, ") and ", grown, " KB (of ", memory / 1024, ") more, ", missing, " times no window, ", children, " window in FL's, ", colours, " colours");
         cycle (50); // a leak goes on, what the system keeps does not
         window::pump (0.3);
-        say ("and 50 times again: ", (static_cast<double> (window::memory()) - static_cast<double> (half)) / 1024, " KB more");
-        check (more < 25 && grown < 4096 && missing == 0 && children == 1 && colours > 10, "the window opens and closes 50 times without a leak, and still draws");
+        const double goesOn = (static_cast<double> (window::memory()) - static_cast<double> (half)) / 1024;
+        say ("and 50 times again: ", goesOn, " KB more");
+        if (goesOn > 512) window::explainMemory();
+        check (more < 25 && grown < 4096 && goesOn < 1024 && missing == 0 && children == 1 && colours > 10, "the window opens and closes 50 times without a leak, and still draws");
     }
 
     step = "two channels with their windows open";
@@ -802,10 +814,10 @@ void testLives()
         if (generator) { auto& v = c.on (40); c.run (0.05); c.off (v); c.run (0.05); }
         if (window::available()) { const Shown w (c); window::pump (0.01); }
     };
-    for (int i = 0; i < 5; ++i) live();
+    for (int i = 0; i < 5; ++i) window::turn (live);
     const auto memory = window::memory();
     const int handles = window::handles();
-    for (int i = 0; i < 20; ++i) live();
+    for (int i = 0; i < 20; ++i) window::turn (live);
     window::pump (0.1);
     const double grown = (static_cast<double> (window::memory()) - static_cast<double> (memory)) / 1024;
     say ("20 lives: ", window::handles() - handles, " handles and ", grown, " KB more");

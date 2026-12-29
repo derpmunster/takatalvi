@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <cstddef>
+#include <functional>
 #include <vector>
 
 /** The part of the stand-in FL Studio that differs between systems: its window, and what lies in it. */
@@ -13,6 +14,8 @@ enum class Mouse { Down, Drag, Up, RightDown, RightUp };
 bool available();
 void start();
 void pump (double seconds);
+/** Does it as FL does, in one turn of its event loop: on a Mac, what the system lent out is given back after it. */
+void turn (const std::function<void()>&);
 
 /** The frame that FL gives a plugin to put its window in. */
 void* openFrame (int width, int height);
@@ -36,5 +39,7 @@ std::vector<std::uint32_t> picture (void* child, int& width);
 int handles();
 /** Bytes of memory that belong to this program. */
 std::size_t memory();
+/** Prints what the memory holds, where the system can tell. */
+void explainMemory();
 
 } // namespace window

@@ -2,7 +2,11 @@
 #import <AppKit/AppKit.h>
 #include <mach/mach.h>
 #include <malloc/malloc.h>
+#include <unistd.h>
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <string>
 
 // Built without ARC.
 namespace window {
@@ -74,18 +78,43 @@ void positionOf (void* child, void* frame, int& x, int& y)
     y = static_cast<int> ([view (frame) isFlipped] ? r.origin.y : [view (frame) bounds].size.height - r.origin.y - r.size.height);
 }
 
+void turn (const std::function<void()>& f) { @autoreleasepool { f(); } }
+
+// Made the way the system makes them, because an NSEvent made by hand never has the right button.
+static NSEvent* mouseEvent (CGEventType type, CGMouseButton button, NSPoint at)
+{
+    const CGFloat height = NSMaxY ([[[NSScreen screens] objectAtIndex: 0] frame]);
+    NSPoint place = at; // without a window of its own, the event's place on the screen is its place in the window
+    NSEvent* e = nil;
+    for (int i = 0; i < 2; ++i)
+    {
+        CGEventRef made = CGEventCreateMouseEvent (nullptr, type, CGPointMake (place.x, height - place.y), button);
+        CGEventSetTimestamp (made, static_cast<CGEventTimestamp> ([[NSProcessInfo processInfo] systemUptime] * 1e9));
+        CGEventSetIntegerValueField (made, kCGMouseEventClickState, 1);
+        CGEventSetFlags (made, static_cast<CGEventFlags> (0));
+        e = [NSEvent eventWithCGEvent: made];
+        CFRelease (made);
+        const NSPoint got = [e locationInWindow];
+        if (std::abs (got.x - at.x) < 0.5 && std::abs (got.y - at.y) < 0.5) break;
+        place = NSMakePoint (place.x + at.x - got.x, place.y + at.y - got.y);
+    }
+    return e;
+}
+
 void mouse (void* child, Mouse kind, int x, int y)
 {
     @autoreleasepool
     {
         NSView* v = view (child);
-        const NSEventType types[] = { NSEventTypeLeftMouseDown, NSEventTypeLeftMouseDragged, NSEventTypeLeftMouseUp, NSEventTypeRightMouseDown, NSEventTypeRightMouseUp };
+        const bool right = kind == Mouse::RightDown || kind == Mouse::RightUp;
+        const CGEventType types[] = { kCGEventLeftMouseDown, kCGEventLeftMouseDragged, kCGEventLeftMouseUp, kCGEventRightMouseDown, kCGEventRightMouseUp };
         const NSPoint at = [v convertPoint: NSMakePoint (x, [v isFlipped] ? y : [v bounds].size.height - y) toView: nil];
-        NSEvent* e = [NSEvent mouseEventWithType: types[static_cast<int> (kind)] location: at modifierFlags: 0 timestamp: [[NSProcessInfo processInfo] systemUptime]
-                                    windowNumber: [[v window] windowNumber] context: nil eventNumber: 0 clickCount: 1 pressure: 1];
+        NSEvent* e = mouseEvent (types[static_cast<int> (kind)], right ? kCGMouseButtonRight : kCGMouseButtonLeft, at);
         const NSInteger under = [NSWindow windowNumberAtPoint: [[v window] convertPointToScreen: at] belowWindowWithWindowNumber: 0];
         if (kind != Mouse::Drag && under != [[v window] windowNumber])
             std::printf ("      the mouse at %d, %d: window %ld lies over FL's\n", x, y, static_cast<long> (under));
+        if ([e buttonNumber] != (right ? 1 : 0) || std::abs ([e locationInWindow].x - at.x) > 0.5 || std::abs ([e locationInWindow].y - at.y) > 0.5)
+            std::printf ("      the mouse at %d, %d became button %ld at %f, %f\n", x, y, static_cast<long> ([e buttonNumber]), [e locationInWindow].x - at.x, [e locationInWindow].y - at.y);
         switch (kind)
         {
             case Mouse::Down:      [v mouseDown: e]; break;
@@ -128,6 +157,13 @@ std::size_t memory()
     malloc_statistics_t s {};
     malloc_zone_statistics (nullptr, &s);
     return s.size_in_use;
+}
+
+void explainMemory()
+{
+    std::fflush (stdout);
+    const auto id = std::to_string (getpid());
+    std::system (("heap -s " + id + " | head -70; leaks " + id + " | head -120").c_str());
 }
 
 } // namespace window

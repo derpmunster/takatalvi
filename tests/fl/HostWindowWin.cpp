@@ -105,6 +105,9 @@ std::vector<std::uint32_t> picture (void* child, int& width)
     return out;
 }
 
+void turn (const std::function<void()>& f) { f(); }
+void explainMemory() {}
+
 void giveKeys (void* frame) { SetFocus (GetParent (static_cast<HWND> (frame))); }
 bool hasKeys (void* frame) { return GetFocus() == GetParent (static_cast<HWND> (frame)); }
 

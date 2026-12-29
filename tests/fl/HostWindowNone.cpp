@@ -6,6 +6,7 @@ namespace window {
 bool available() { return false; }
 void start() {}
 void pump (double) {}
+void turn (const std::function<void()>& f) { f(); }
 void* openFrame (int, int) { return nullptr; }
 void fitFrame (void*, Size) {}
 void closeFrame (void*) {}
@@ -19,4 +20,5 @@ void giveKeys (void*) {}
 bool hasKeys (void*) { return true; }
 int handles() { return 0; }
 std::size_t memory() { return mallinfo2().uordblks; }
+void explainMemory() {}
 }
