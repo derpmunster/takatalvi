@@ -73,6 +73,18 @@ void PluginProcessor::handleMidi (const juce::MidiBuffer& midi, int numSamples) 
             engine_->noteOn (offset, a, static_cast<float> (b) / 127.0f);
         else if (kind == 0x80 || kind == 0x90)
             engine_->noteOff (offset, a);
+        else if (kind == 0xb0 && a == 64)
+            engine_->sustain (offset, b >= 64);
+        else if (kind == 0xb0 && a == 1)
+            engine_->modWheel (static_cast<float> (b) / 127.0f);
+        else if (kind == 0xe0)
+            engine_->pitchWheel (static_cast<float> ((b << 7) + a - 8192) / 8192.0f * 200.0f); // two semitones
+        else if (kind == 0xb0 && a == 121) // all controllers back to rest
+        {
+            engine_->sustain (offset, false);
+            engine_->modWheel (0.0f);
+            engine_->pitchWheel (0.0f);
+        }
         else if (kind == 0xb0 && (a == 120 || a == 123))
             engine_->allNotesOff (offset);
     }

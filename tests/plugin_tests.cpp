@@ -51,6 +51,46 @@ TEST ("plugin", "processBlock does not allocate and makes sound, in mono and in 
     }
 }
 
+TEST ("plugin", "the pedal, both wheels and all-notes-off reach the instrument")
+{
+    if (! isInstrument) return;
+    const juce::ScopedJuceInitialiser_GUI gui;
+    PluginProcessor p;
+    p.setRateAndBufferSizeDetails (48000, 512);
+    p.prepareToPlay (48000, 512);
+    const auto levelAfter = [&] (std::initializer_list<juce::MidiMessage> messages)
+    {
+        juce::AudioBuffer<float> audio (2, 512);
+        juce::MidiBuffer midi;
+        for (const auto& m : messages) midi.addEvent (m, 0);
+        for (int block = 0; block < 20; ++block) { p.processBlock (audio, midi); midi.clear(); }
+        return audio.getMagnitude (0, 512);
+    };
+    CHECK (levelAfter ({ juce::MidiMessage::noteOn (1, 25, 1.0f) }) > 0.02f);
+    CHECK (levelAfter ({ juce::MidiMessage::controllerEvent (1, 64, 127), juce::MidiMessage::noteOff (1, 25) }) > 0.02f);
+    CHECK (levelAfter ({ juce::MidiMessage::controllerEvent (1, 64, 0) }) < 1e-4f);
+    levelAfter ({ juce::MidiMessage::controllerEvent (1, 64, 127), juce::MidiMessage::noteOn (1, 25, 1.0f), juce::MidiMessage::pitchWheel (1, 16383) });
+    CHECK (levelAfter ({ juce::MidiMessage::allNotesOff (1) }) < 1e-4f);
+}
+
+TEST ("plugin", "a project saved before new parameters existed still opens")
+{
+    // The state of the first build (a0b1bd7), as text. What it does not mention gets its default.
+    const juce::ScopedJuceInitialiser_GUI gui;
+    PluginProcessor p;
+    for (auto* parameter : p.getParameters()) parameter->setValueNotifyingHost (0.9f);
+    const auto xml = juce::parseXML ("<takatalvi format=\"1\" seed=\"77\"><PARAM id=\"amp_drive\" value=\"0.25\"/><PARAM id=\"output_gain\" value=\"-6.0\"/></takatalvi>");
+    juce::MemoryBlock state;
+    juce::AudioProcessor::copyXmlToBinary (*xml, state);
+    p.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+    for (auto* parameter : p.getParameters())
+    {
+        const auto* own = dynamic_cast<juce::AudioParameterFloat*> (parameter);
+        const float expected = own->paramID == "amp_drive" ? 0.25f : own->paramID == "output_gain" ? -6.0f : own->convertFrom0to1 (parameter->getDefaultValue());
+        if (std::abs (own->get() - expected) > 1e-4f) { ++failures(); std::cout << "    " << own->paramID << " is " << own->get() << ", not " << expected << "\n"; }
+    }
+}
+
 TEST ("plugin", "saved state brings back the parameters and the same performance")
 {
     const juce::ScopedJuceInitialiser_GUI gui;

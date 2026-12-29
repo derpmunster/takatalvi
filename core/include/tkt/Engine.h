@@ -72,6 +72,9 @@ public:
     void noteOn (int offset, int note, float velocity) noexcept;
     void noteOff (int offset, int note) noexcept;
     void allNotesOff (int offset) noexcept; ///< the bass as well
+    void sustain (int offset, bool down) noexcept;
+    void pitchWheel (float cents) noexcept { hand_.setBend (cents); }
+    void modWheel (float amount) noexcept { hand_.setPalmWheel (amount); }
     void strum (int offset, bool up, float speed, float velocity) noexcept;
     void perform (const Stroke&) noexcept;
     void perform (const Release&) noexcept;

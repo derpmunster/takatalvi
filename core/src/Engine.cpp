@@ -225,6 +225,7 @@ void Engine::applyLevels() noexcept
 //==============================================================================
 void Engine::noteOn (int offset, int note, float velocity) noexcept { hand_.noteOn (offset, note, velocity, guitars_); }
 void Engine::noteOff (int offset, int note) noexcept { hand_.noteOff (offset, note, guitars_); }
+void Engine::sustain (int offset, bool down) noexcept { hand_.sustain (offset, down, guitars_); }
 void Engine::perform (const Stroke& s) noexcept { hand_.perform (s, guitars_); }
 void Engine::perform (const Release& r) noexcept { hand_.perform (r, guitars_); }
 void Engine::performBass (const Stroke& s) noexcept { bassHand_.perform (s, bass_); }
