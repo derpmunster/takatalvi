@@ -1,7 +1,7 @@
 # Takatalvi
 
 A 9-string metal guitar plugin, and the same pedals and amps as an effect. Start with
-`docs/PROMPT.md` and `docs/STATUS.md`.
+`docs/STATUS.md`. In development: nothing has been released yet. Freeware, see `LICENSE.txt`.
 
 ## Build and run
 

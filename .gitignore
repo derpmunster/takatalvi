@@ -3,3 +3,5 @@ build*/
 !tests/data/*.wav
 __pycache__/
 .cache/
+docs/PROMPT.md
+third_party/flsdk/

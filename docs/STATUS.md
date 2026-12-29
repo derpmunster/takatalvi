@@ -1,16 +1,15 @@
 # Status
 
-Read `docs/PROMPT.md` first (the owner's brief), then this file, `DECISIONS.md` and `LEDGER.md`.
+The owner's brief is kept outside this public repository, in the project's files; a working copy goes in `docs/PROMPT.md`, which git ignores. Read it first, then this file, `DECISIONS.md` and `LEDGER.md`.
 
 **Phase 0 is done on Linux. Phase 1, one great sound, started 2026-12-29.**
 
 | Item | State |
 | --- | --- |
-| Build, plugin shells, renderer, tests | done, 10/10 tests, pluginval strictness 10 on both VST3s (Linux) |
-| TapparSAW study | done, string engine chosen (D16) |
-| Strings, tone, parts, riff | in progress on branches `strings`, `tone`, `foundation`, `riffs` |
-| Windows and Mac CI | written, never run: waiting for a GitHub repository (owner asked 2026-12-29) |
-| `auval`, FL Studio, Logic, Live, Reaper | not tested |
-| Raw nine-string recording | none found with a clear licence; owner asked 2026-12-29 |
-
-Nobody has listened to anything yet.
+| Strings, amp, cabinet, bass rig, master, two takes | first version, on `main`, all tests pass |
+| Riffs | Murtuma (first choice), Kiskot, Routanousu, each with bass and drums |
+| Listening point 1 | package being made; **nobody has listened to anything yet** |
+| Native FL Studio plugins | not started (D18) |
+| Windows and Mac CI | first run pending |
+| FL Studio, Logic, Live, Reaper | not tested |
+| Raw nine-string recording | none found with a clear licence, and the owner has no access to one |

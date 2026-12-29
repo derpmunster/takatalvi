@@ -53,3 +53,7 @@ Each sound model is created by a named function there. Strings live in `core/src
 - `Context::clean` is the part's own string signal.
 - `perform`, notes and strums go to the guitars; `performBass` goes to the bass.
 - Phase 1 plays the bass from its own riff file. Lock to guitar is phase 3.
+- Pan is equal power, and each chain is folded to mono before panning.
+
+## Drum patterns (tools only)
+Header `format`, `name`, `type: drums`, `meter`, `bars`; then `bar.beat.tick kick|snare|hat|crash velocity`. The tempo comes from the riff. Bass and drums need the riff's metre, and their bar counts must divide the riff's.
