@@ -1,6 +1,6 @@
 // Plays the real instruments (core/src/strings) and measures or writes what comes out. Built by tools/bench/notes.sh.
 //   notes table            levels, decays, brightness and cost, note by note
-//   notes wav <dir>        the notes as WAV files, for onset_spectrum.py and measure_refs.py
+//   notes wav <dir>        the notes as WAV files, for onset_spectrum.py and measure_refs.py; eight takes of each, for stroke_spread.py
 #include "measure/Measure.h"
 #include "measure/Wav.h"
 #include <tkt/DenormalGuard.h>
@@ -27,7 +27,7 @@ static const Note kNotes[] = {
     { "bass B0", true, 0, 0, 1, 0 }, { "bass C#1", true, 0, 2, 1, 0 }, { "bass C#1 palm .7", true, 0, 2, .8f, .7f }, { "bass E1", true, 1, 0, 1, 0 }, { "bass G2", true, 4, 0, 1, 0 } };
 int main (int argc, char** argv)
 {
-    if (argc > 2) { for (const auto& n : kNotes) { std::string f = n.name; for (auto& c : f) if (c == ' ') c = '_'; else if (c == '#') c = 's'; writeFile (std::string (argv[2]) + "/" + f + ".wav", wavBytes ({ 48000, { play (n, 3) } })); } return 0; }
+    if (argc > 2) { for (const auto& n : kNotes) { std::string f = n.name; for (auto& c : f) if (c == ' ') c = '_'; else if (c == '#') c = 's'; for (std::uint64_t t = 1; t <= 8; ++t) writeFile (std::string (argv[2]) + "/" + (t > 1 ? "take" + std::to_string (t) + "_" : "") + f + ".wav", wavBytes ({ 48000, { play (n, 3, 48000, t) } })); } return 0; }
     std::printf ("%-18s %7s %7s %7s %7s %8s  (medians of 8 strokes; decays by measure::decay, loud = RMS of the first 0.45 s)\n", "", "peak", "loud", "at .1", "at .3", "cents");
     for (const auto& n : kNotes)
     {

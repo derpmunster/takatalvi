@@ -118,12 +118,12 @@ double partialHz (const Samples& x, double hz, double at, double window, double 
 
 TEST ("strings", "a palm-muted chug falls like a drum: 7 dB at 0.1 s, 13 dB at 0.3 s")
 {
-    const auto fall = [] (int string, float palm)
+    const auto fall = [] (int string, float palm, bool bass = false)
     {
         std::vector<double> a, b;
         for (std::uint64_t seed = 1; seed <= 9; ++seed)
         {
-            const auto d = measure::decay (note (false, hit (string, 0, 0.8f, palm), 0.6, seed), 48000, Tuning::guitarStandard().frequency (string, 0));
+            const auto d = measure::decay (note (bass, hit (string, 0, 0.8f, palm), 0.6, seed), 48000, (bass ? Tuning::bassStandard() : Tuning::guitarStandard()).frequency (string, 0));
             a.push_back (d.at100ms.value_or (0));
             b.push_back (d.at300ms.value_or (0));
         }
@@ -135,6 +135,9 @@ TEST ("strings", "a palm-muted chug falls like a drum: 7 dB at 0.1 s, 13 dB at 0
         CHECK_NEAR ("string " + std::to_string (9 - string) + ", dB at 0.1 s", a, -7, 1);
         CHECK_NEAR ("string " + std::to_string (9 - string) + ", dB at 0.3 s", b, -13, 1.5);
     }
+    const auto [bassA, bassB] = fall (0, kChug, true);
+    CHECK_NEAR ("bass B0, dB at 0.1 s", bassA, -7, 1);
+    CHECK_NEAR ("bass B0, dB at 0.3 s", bassB, -13, 1.5);
     // The deeper the palm, the shorter the note.
     const double light = fall (0, 0.3f).second, tight = fall (0, 1.0f).second, open = fall (0, 0.0f).second;
     std::cout << "    at 0.3 s: open " << open << ", palm 0.3 " << light << ", palm 1 " << tight << "\n";
