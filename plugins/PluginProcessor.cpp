@@ -1,5 +1,5 @@
 #include "PluginProcessor.h"
-#include "PlaceholderEditor.h"
+#include "Window.h"
 
 static juce::String text (std::string_view s) { return juce::String::fromUTF8 (s.data(), static_cast<int> (s.size())); }
 
@@ -142,7 +142,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::MidiB
     }
 }
 
-juce::AudioProcessorEditor* PluginProcessor::createEditor() { return new PlaceholderEditor (*this); }
+juce::AudioProcessorEditor* PluginProcessor::createEditor() { return ui::openWindow (*this); }
 
 void PluginProcessor::getStateInformation (juce::MemoryBlock& block)
 {

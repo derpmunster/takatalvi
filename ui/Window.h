@@ -1,0 +1,63 @@
+#pragma once
+#include "MemoryBoards.h"
+#include "MixView.h"
+#include "PedalsView.h"
+
+namespace ui {
+
+/** The plugin's window: the four views of the instrument, or the two that an effect needs. It is laid out once,
+    for its smallest shape, and everything grows with it. */
+class Window final : public juce::AudioProcessorEditor
+{
+public:
+    enum class View { Play, Pedals, Riffs, Mix };
+
+    Window (juce::AudioProcessor&, BoardModel&);
+    /** Keeps the boards itself. */
+    Window (juce::AudioProcessor& p, std::unique_ptr<BoardModel> b) : Window (p, *b) { owned_ = std::move (b); }
+    ~Window() override;
+
+    void show (View);
+    View view() const noexcept { return view_; }
+    PedalsView& pedals() noexcept { return *pedals_; }
+    /** How much larger than drawn everything is. */
+    float zoom() const noexcept { return zoom_; }
+
+    void paint (juce::Graphics& g) override { g.fillAll (colours::night); }
+    void resized() override;
+    bool keyPressed (const juce::KeyPress&) override;
+
+    static constexpr int barHeight = 48, width = PedalsView::minWidth, height = PedalsView::minHeight + barHeight;
+
+private:
+    struct Bar final : juce::Component
+    {
+        void paint (juce::Graphics&) override;
+        juce::String name;
+    };
+
+    LookAndFeel look_;
+    std::unique_ptr<BoardModel> owned_;
+    juce::Component stage_;             ///< holds everything, in the units it was drawn in
+    Bar bar_;
+    std::vector<std::pair<View, std::unique_ptr<TextButton>>> tabs_;
+    std::unique_ptr<LevelBar> output_;
+    std::unique_ptr<PedalsView> pedals_;
+    MixView mix_;
+    ComingView play_, riffs_;
+    View view_ = View::Pedals;
+    float zoom_ = 1;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Window)
+};
+
+/** The window of a processor, whether or not it has boards of its own yet. Once every processor has them, this
+    can be `new ui::Window (*this, boards())`. */
+template <typename Processor>
+juce::AudioProcessorEditor* openWindow (Processor& p)
+{
+    if constexpr (requires { p.boards(); }) return new Window (p, p.boards());
+    else return new Window (p, std::make_unique<MemoryBoards> (p.acceptsMidi()));
+}
+
+} // namespace ui

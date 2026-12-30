@@ -32,6 +32,12 @@ if(TKT_BUILD_PLUGINS)
             "${PROJECT_SOURCE_DIR}/plugins" $<TARGET_PROPERTY:${plugin},INCLUDE_DIRECTORIES>)
         target_compile_definitions(${plugin}Tests PRIVATE $<TARGET_PROPERTY:${plugin},COMPILE_DEFINITIONS>)
         add_test(NAME plugin_${plugin} COMMAND ${plugin}Tests plugin)
+
+        add_executable(${plugin}UiTests main.cpp ui_tests.cpp)
+        target_link_libraries(${plugin}UiTests PRIVATE ${plugin} tkt_flags)
+        target_include_directories(${plugin}UiTests PRIVATE $<TARGET_PROPERTY:${plugin},INCLUDE_DIRECTORIES>)
+        target_compile_definitions(${plugin}UiTests PRIVATE $<TARGET_PROPERTY:${plugin},COMPILE_DEFINITIONS>)
+        add_test(NAME ui_${plugin} COMMAND ${plugin}UiTests ui)
     endforeach()
 endif()
 
