@@ -69,7 +69,12 @@ public:
 
     void mouseEnter (const juce::MouseEvent&) override { over_ = true; view_.hint_ = text (tkt::pedalInfo (type).name) + ": " + text (tkt::pedalInfo (type).job); view_.showHint(); repaint(); }
     void mouseExit (const juce::MouseEvent&) override { over_ = false; view_.hint_ = {}; view_.showHint(); repaint(); }
-    void mouseDown (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) view_.chooseCard (static_cast<int> (type)); }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu() || view_.drag_) return;
+        view_.spent_ = false;
+        view_.chooseCard (static_cast<int> (type));
+    }
     void mouseDrag (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) view_.pickFromShelf (*this, e); }
     void mouseUp (const juce::MouseEvent& e) override
     {
@@ -322,6 +327,7 @@ bool PedalsView::commit (const tkt::BoardOrder& next, const juce::String& spoken
 void PedalsView::press (Tile& t)
 {
     if (drag_) return;
+    spent_ = false;
     for (int place = 0; place <= order().count; ++place)
         if (tileAt (place) == &t) choose (place);
 }
@@ -331,7 +337,7 @@ void PedalsView::drag (Tile& t, const juce::MouseEvent& e)
     if (! t.pedal || tileOf (*t.pedal) != &t) return; // the amp stays, the pedals go round it
     if (! drag_)
     {
-        if (e.getDistanceFromDragStart() < 5) return;
+        if (spent_ || e.getDistanceFromDragStart() < 5) return;
         drag_ = Drag { &t, false, false, e.getMouseDownPosition(), placeOf (order(), *t.pedal), e.source.getIndex() };
         t.setLifted (true);
         message_ = {};
@@ -350,7 +356,7 @@ void PedalsView::pickFromShelf (Card& card, const juce::MouseEvent& e)
     const auto pointer = e.getEventRelativeTo (this).getPosition();
     if (! drag_)
     {
-        if (e.getDistanceFromDragStart() < 5) return;
+        if (spent_ || e.getDistanceFromDragStart() < 5) return;
         const auto p = nextCopy (card.type);
         if (! p) { say ("Both copies of " + text (tkt::pedalInfo (card.type).name) + " are in use"); return; }
         tiles_.push_back (std::make_unique<PedalTile> (*this, *p, model_.parameters()));
@@ -491,7 +497,7 @@ bool PedalsView::keyPressed (const KeyPress& key)
     const int k = key.getKeyCode();
     if (k == KeyPress::escapeKey)
     {
-        if (drag_) { endDrag (false); return true; }
+        if (drag_) { endDrag (false); spent_ = true; return true; }
         if (auto* t = chosen_ >= 0 ? tileAt (chosen_) : nullptr; t != nullptr && t->hasKeyboardFocus (true) && ! t->hasKeyboardFocus (false))
         {
             t->grabKeyboardFocus(); // out of the knobs

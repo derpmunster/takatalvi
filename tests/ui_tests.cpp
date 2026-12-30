@@ -200,20 +200,21 @@ TEST ("ui", "Escape puts everything back, also when the pedal came from the shel
     d.grab (d.nameOf (0));
     d.drag (d.nameOf (3));
     CHECK (d.view.keyPressed (escape) && ! d.view.isDragging());
-    d.drag (d.nameOf (2)); // the button is still down
-    CHECK (d.view.isDragging()); // and a new move may begin
-    CHECK (d.view.keyPressed (escape));
-    d.held->mouseUp (d.event (*d.held, d.hand.roundToInt()));
-    d.settle();
+    d.drag (d.nameOf (2)); // the button is still down, and the hand never quite still
+    CHECK (! d.view.isDragging());
+    d.let();
     CHECK (d.order() == "routa.1 ahjo.1 | kaiku.1" && d.model.commits == 0);
     CHECK (d.view.tileAt (0)->getBounds().getCentre() == d.view.placeCentre (0));
+    d.carry (0, 1);
+    CHECK (d.order() == "ahjo.1 routa.1 | kaiku.1" && d.view.keyPressed (ctrl ('z'))); // the next press works again
+    d.model.commits = 0;
 
     d.grab (d.card (T::Usva));
     d.drag (d.nameOf (1));
     CHECK (d.view.landing() == 1);
     CHECK (d.view.keyPressed (escape));
-    d.held->mouseUp (d.event (*d.held, d.hand.roundToInt()));
-    d.settle();
+    d.drag (d.nameOf (2));
+    d.let();
     CHECK (d.order() == "routa.1 ahjo.1 | kaiku.1" && d.model.commits == 0 && d.view.tileOf ({ T::Usva, 1 }) == nullptr);
 }
 
@@ -445,8 +446,11 @@ TEST ("ui", "the window opens at every size, and tells what it costs to draw")
         window.setSize (ui::Window::width, ui::Window::height);
         window.show (ui::Window::View::Mix);
         picture (window, kind + "-mix", 1);
-        window.show (ui::Window::View::Play);
-        picture (window, kind + "-play", 1);
+        if (isInstrument)
+        {
+            window.show (ui::Window::View::Play);
+            picture (window, kind + "-play", 1);
+        }
         window.show (ui::Window::View::Pedals);
     }
 

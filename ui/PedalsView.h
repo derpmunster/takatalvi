@@ -99,6 +99,7 @@ private:
     TextButton guitar_ { "Guitar board", TextButton::Kind::Pill }, bass_ { "Bass board", TextButton::Kind::Pill };
     TextButton undo_ { "Undo", TextButton::Kind::Pill }, redo_ { "Redo", TextButton::Kind::Pill };
     std::optional<Drag> drag_;
+    bool spent_ = false; ///< the drag was called off, and the button is still down
     int chosen_ = -1, chosenCard_ = -1, columns_ = 7, count_ = 0;
     juce::String message_, hint_;
     double messageLeft_ = 0, lastTick_ = 0;
