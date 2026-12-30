@@ -13,7 +13,7 @@ The owner's brief is kept outside this public repository, in the project's files
 | Looks | the owner chose C, Frost engraving, then a skull for the main guitar, then manga ink, strings that swing and lightning (D35): "Looks great!" The sketches in `docs/looks/` are history |
 | Listening page | a private page of the owner's with every preset, riff, bass line, lick and solo, and a place for notes on each. The address is in the project's memory |
 | Licks and solos | 4 licks, all marked good. 3 solos in their second version, with chords and bass of their own in `content/chords`; they wait for the owner's ears. None of it is in the plugin yet |
-| Native FL Studio versions | build on Windows and macOS and pass the stand-in host, sample-identical to the VST3. The owner runs it in the real FL Studio on Windows (2026-12-30): riffs go on over tabs and follow its tempo |
+| Native FL Studio versions | build on Windows and macOS and pass the stand-in host, sample-identical to the VST3. The owner runs it in the real FL Studio on Windows (2026-12-30): riffs go on over tabs and follow its tempo, and the piano roll button, bends for each note and note colours work |
 | Phase 3: 3 pickups, 4 amps, 6 cabinets with one's own, 2 bass rigs, 3 bass hands, harmonics, scrapes, vibrato, machine layer, riff player, four takes, bass lock, strum mode, controller ties | built, joined and measured, see the ledger. Nobody has heard any of it |
 | Phase 3 in the window | built: Play (six instruments, strummed and picked with the mouse), Riffs (tab, playing, MIDI files) and Mix (every choice and knob, own cabinet, learning controllers). In manga ink, with a switch for the lightning. Not tried by a person or in a real host |
 | Presets | the system is built: eight macros, a list, one's own, one step back. 19 of 80 presets exist. The owner has heard the first 11 and keeps them; 8 with other spectra are new and wait for the owner's ears |
@@ -35,5 +35,4 @@ Open points:
 - Names for the tempo divisions in the window, and Avanto's default Frequency (0.55 is proposed).
 - Bending ringing strings with the pitch wheel.
 - Other classic metal guitars, asked for by the owner.
-- The note colours, their names and slide notes work in the stand-in host only. The piano roll button works in the real FL Studio (the owner, 2026-12-30).
 - A MIDI channel for each string would let exported riffs keep their strings and slides.
