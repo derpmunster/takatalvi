@@ -172,5 +172,5 @@ Known and small: recorded as an impulse with the microphone at place 0.8 and dis
 | Murtuma sent to the piano roll and played from it by the stand-in FL Studio, against the riff key with its bass line turned down | 0.75 dB apart on average over 58 sixteenths, 2.2 dB at the most. Two performances of one riff are never the same |
 | The same notes against the riff player inside the core | 0 samples apart, palm 0, force 0.002 at the most |
 | A palm mute by colour, its last 0.2 s against the first | -13.1 dB; the plain colours 0.8 dB, both |
-| A note bent two semitones by a slide in the twelfth colour | 1.9 cents off |
+| A note bent two semitones by a slide in the twelfth colour, against its own pitch before | 2.3 to 5.1 cents flat in nine runs. The first form of this check took a hard stroke's pitch against the tuning, and one run of three on Windows was 12.8 cents sharp against a limit of 12: a hard stroke is sharp at first, by design |
 | Default render of Murtuma with its bass | the same samples as before |

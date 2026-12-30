@@ -10,7 +10,7 @@ jobs:
       - env: { GH_TOKEN: '${{ github.token }}' }
         shell: bash
         run: |
-          gh run download 52749101304 -R "$GITHUB_REPOSITORY" -n takatalvi-windows-x64 -D upload
+          gh run download 52774271657 -R "$GITHUB_REPOSITORY" -n takatalvi-windows-x64 -D upload
           cp ui/fonts/Inter-LICENSE.txt "upload/Inter font license.txt"; cp installer/guide.html "upload/Takatalvi guide.html"; find upload -maxdepth 3
       # The installer has the same files. Inno Setup 6.7.1 is on GitHub's Windows machines.
       - name: Make the Windows installer

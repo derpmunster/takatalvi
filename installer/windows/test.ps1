@@ -67,8 +67,8 @@ Same 'both FL Studios, VST3, app and the rest' (Wanted $a, $b) ($a, $b)
 Check ((Test-Path "$Start\$Name.lnk") -and (Test-Path "$Start\$FX.lnk") -and (Test-Path "$Start\$Name guide.lnk") -and !(Test-Path $Desktop)) 'the two apps and the guide are in the Start menu, and nothing is on the desktop'
 $e = Get-ItemProperty $Entry; Check ($e.DisplayName -eq $Name -and (Split-Path $Setup -Leaf) -eq "$Name-$($e.DisplayVersion)-Windows-Setup.exe") "Windows lists it as $($e.DisplayName) $($e.DisplayVersion)"
 Check (((Mine) -join "`n") -eq $mine) "the user's own files and settings are as they were"
-if ($FLHost) { foreach ($t in @(@((Plugin $b), $Name, 'generator'), @((Effect $b), $FX, 'effect'))) { & $FLHost "$($t[0])\$($t[1])_x64.dll" $t[2] "$Work\$($t[2])" | Select-Object -Last 1 | Out-Host; Check ($LASTEXITCODE -eq 0) "the installed FL Studio $($t[2]) opens and plays" } }
-if ($Pluginval) { foreach ($v in $Vst3, $Vst3FX) { $c = Run $Pluginval "--strictness-level 5 --validate `"$v`""; Check ($c -eq 0) "the installed $(Split-Path $v -Leaf) opens and plays" } }
+if ($FLHost) { foreach ($t in @(@((Plugin $b), $Name, 'generator'), @((Effect $b), $FX, 'effect'))) { New-Item -ItemType Directory -Force "$Work\$($t[2])" | Out-Null; & $FLHost "$($t[0])\$($t[1])_x64.dll" $t[2] "$Work\$($t[2])" | Select-Object -Last 1 | Out-Host; Check ($LASTEXITCODE -eq 0) "the installed FL Studio $($t[2]) opens and plays" } }
+if ($Pluginval) { foreach ($v in $Vst3, $Vst3FX) { $code = Run $Pluginval "--strictness-level 5 --validate `"$v`""; Check ($code -eq 0) "the installed $(Split-Path $v -Leaf) opens and plays" } }
 $mine = (Mine) -join "`n" # the hosts may have saved something, as a real one does
 
 Say 'Updates'

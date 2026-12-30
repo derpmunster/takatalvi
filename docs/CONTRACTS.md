@@ -152,3 +152,10 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 - **"To piano roll"** adds the riff, or its bass line, to the open pattern on the plugin's own channel. It never deletes a note. The carrier is `RiffCarrier::Roll`: a technique for each note, no wheels and no keys beside the notes. A bend is lost, because FL's message has no slide notes: such a note lies on the pitch where the bend ends.
 - FL reads `TNoteParams::Vol` as a float from 0 to 1, against its header. A whole number arrives as silence. A note that rings past the last bar line would make the pattern a bar longer, so it is cut there. Ticks for a quarter come with the time signature, or follow from the length of a tick.
 - `RiffModel::hasPianoRoll()` is false in every other host, and then there is no such button.
+
+## The Windows installer (`installer/windows`)
+- `setup.iss` makes one Setup for both products from the same folder that a test build's download is packed from. One page: every FL Studio that was found, the VST3s, the apps, a desktop shortcut. `AppId` is PERMANENT: Windows and later versions know an installed one by it.
+- It names a program that holds our files and changes nothing (exit code 7). It never closes one. Removal takes only files that it put there, and nothing of the user's in `Documents`, `%APPDATA%` or the registry.
+- `test.ps1` installs, updates and removes it for real on every push, into stand-in FL Studios, and plays the plugins that were installed. `screenshots.ps1` takes a picture of every page, also as text in the log. Neither runs anywhere but on GitHub's machines.
+- The version is the project's, with the number of the run on GitHub behind it. The installer is not signed, so Windows warns about it.
+- The icon and the pictures come from the window's own drawing of the skull guitar, by `pictures.py`. `installer/guide.html` is the guide that goes along.

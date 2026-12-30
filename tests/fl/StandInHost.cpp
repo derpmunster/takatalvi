@@ -819,23 +819,29 @@ void testColours()
            "keys that play no note of their own have a name");
 
     const auto state = names.save();
-    const auto play = [&] (int colour, float bend = 0)
+    const auto play = [&] (int colour)
     {
         auto c = std::make_unique<Channel>();
         c->reopen (state);
-        auto& v = c->on (33, 128, 0, 0, 0, colour);
-        c->run (0.3);
-        v.params.FinalLevels.Pitch += bend;
-        c->run (0.5);
+        c->on (33, 128, 0, 0, 0, colour);
+        c->run (0.8);
         return c;
     };
     const auto plain = play (0), mute = play (1), last = play (15);
     const auto tail = [] (const Channel& c) { return db (rms (c.last (0.2)), rms (std::span<const float> (c.left).first (9600))); };
     say ("the last 0.2 s against the first: plain ", tail (*plain), " dB, palm mute ", tail (*mute), " dB, the sixteenth colour ", tail (*last), " dB");
     check (tail (*mute) < tail (*plain) - 6 && std::abs (tail (*last) - tail (*plain)) < 1, "a colour is a technique, and the last six are plain");
-    const double up = cents (play (11, 200)->last (0.3), 35);
-    say ("bent by two semitones in the twelfth colour: ", up, " cents off");
-    check (std::abs (up) < 12, "and a slide note bends a note of any colour");
+    // Against the note's own pitch before, because no two strokes are in tune to the cent.
+    Channel c;
+    c.reopen (state);
+    auto& v = c.on (33, 100, 0, 0, 0, 11);
+    c.run (0.6);
+    const double before = cents (c.last (0.4), 33);
+    v.params.FinalLevels.Pitch += 200;
+    c.run (0.8);
+    const double after = cents (c.last (0.4), 35);
+    say ("in the twelfth colour: ", before, " cents off, and ", after, " after a bend by two semitones");
+    check (std::abs (before) < 20 && std::abs (after - before) < 12, "and a slide note bends a note of any colour");
 }
 
 void testAutomation()
