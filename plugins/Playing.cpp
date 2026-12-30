@@ -219,7 +219,11 @@ tkt::Hand& Playing::handOf (tkt::Engine& engine, bool bass) noexcept { return ba
 void Playing::begin (tkt::Engine& engine, int n, float wheel) noexcept
 {
     lastBlock_.store (juce::Time::getMillisecondCounter(), std::memory_order_relaxed);
-    running_.store (true, std::memory_order_relaxed);
+    if (! running_.exchange (true)) // it was stopped, and goes on as if nothing had been
+    {
+        engine.allNotesOff (0);
+        nothingSounds();
+    }
 
     if (const auto project = projects_.load(); project != projectSeen_.load (std::memory_order_relaxed))
     {
@@ -302,7 +306,7 @@ void Playing::strum (tkt::Engine& engine, const Gesture& g) noexcept
         engine.strum (0, g.stroke.up, g.speed, g.stroke.velocity, position, g.stroke.palm);
 
     for (std::size_t s = 0; s < strings.size(); ++s)
-        strings[s] = chord.has[s] && ! held ? Mine { Mine::How::Chord, true, now_, kNever, chord.strokes[s] } : Mine {};
+        strings[s] = chord.has[s] && ! held ? Mine { Mine::How::Chord, true, now_, now_ + chord.strokes[s].sampleOffset, kNever, chord.strokes[s] } : Mine {};
 }
 
 void Playing::strike (tkt::Engine& engine, Gesture g, float wheel) noexcept
@@ -340,7 +344,7 @@ void Playing::strike (tkt::Engine& engine, Gesture g, float wheel) noexcept
     }
     else
         engine.perform (s);
-    mine = { Mine::How::Single, true, now_, kNever, s };
+    mine = { Mine::How::Single, true, now_, now_, kNever, s };
 }
 
 void Playing::damp (tkt::Engine& engine, bool bass, int string, int offset) noexcept
@@ -404,14 +408,17 @@ void Playing::played (Part part, std::int64_t, const tkt::Stroke& stroke) noexce
     auto& m = sides_[part == Part::Bass].strings[stroke.string];
     if (m.how == Mine::How::Nothing)
         return;
-    if (! m.waits)
+    // Two quick strokes of the window's own may both be on their way. A take is up to 12 ms late.
+    const bool same = m.stroke.fret == stroke.fret && m.stroke.up == stroke.up && m.stroke.art == stroke.art && std::abs (m.stroke.palm - stroke.palm) < 1e-3f;
+    const bool onItsWay = now_ <= m.due + static_cast<std::int64_t> (0.03 * sampleRate_);
+    if (same && onItsWay)
+        m.waits = false;
+    else if (! m.waits || ! onItsWay)
     {
         m = {}; // somebody else has struck it since
         Nobody nobody;
         if (part == Part::Bass) bassHand_.perform (tkt::Release { 0, stroke.string }, nobody);
     }
-    else if (m.stroke.fret == stroke.fret && m.stroke.up == stroke.up && m.stroke.art == stroke.art && std::abs (m.stroke.palm - stroke.palm) < 1e-3f)
-        m.waits = false;
 }
 
 void Playing::released (Part part, std::int64_t, const tkt::Release& r) noexcept

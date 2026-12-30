@@ -68,7 +68,8 @@ private:
     {
         enum class How { Nothing, Single, Chord } how = How::Nothing;
         bool waits = false;                 ///< it has not reached the string yet
-        std::int64_t struck = 0, ends = kNever;
+        std::int64_t struck = 0, due = 0;   ///< when the hand moved, and when this string is to be reached
+        std::int64_t ends = kNever;
         tkt::Stroke stroke {};
     };
     /** The guitar or the bass under the window's hand. */
