@@ -350,10 +350,12 @@ private:
     void follow (const Stroke&) noexcept;
     void letBassGo (int offset) noexcept;
     void nextChange() noexcept;
-    bool followsGuitar() const noexcept { return choice (ParamId::BassLock) == 1 && ! (riffRuns_ && riffNow_ != nullptr && riffNow_->hasBass); }
+    bool followsGuitar() const noexcept { return mode_ == Mode::Instrument && choice (ParamId::BassLock) == 1 && ! (riffRuns_ && riffNow_ != nullptr && riffNow_->hasBass); }
 
     void setTakes (bool four) noexcept;
+    void join (std::int64_t time) noexcept;
     void startInner() noexcept;
+    std::uint64_t seedOfJoin (std::size_t take) const noexcept;
     void applyDue() noexcept;
     std::int64_t nextDue() const noexcept;
     static void silence (PartState&, std::uint64_t seed) noexcept;

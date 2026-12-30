@@ -2,7 +2,10 @@
 #include "Test.h"
 #include "measure/Measure.h"
 #include <algorithm>
+#include <bit>
 #include <deque>
+#include <functional>
+#include <numbers>
 
 using namespace tkt;
 
@@ -199,4 +202,656 @@ TEST ("engine", "a note let go late never cuts off the next one on its string")
         e->noteOn (0, 25, 1.0f);
     }
     CHECK_NEAR ("notes cut off in 200 repeats of two takes", cut, 0, 0);
+}
+
+//============================================================================== the whole instrument
+namespace {
+constexpr std::size_t at (Part p) { return static_cast<std::size_t> (p); }
+
+/** A model that is only a gain, and counts the samples it works for. */
+struct Gain : Processor
+{
+    explicit Gain (float g, long* counter = nullptr) : gain (g), ran (counter) {}
+    void prepare (double, int) override { ++prepared; }
+    void reset() noexcept override {}
+    void setParam (int index, float value) noexcept override { if (index == 2) model = value; }
+    void process (float* l, float* r, int n, const Context&) noexcept override
+    {
+        if (ran != nullptr) *ran += n;
+        for (int i = 0; i < n; ++i) { l[i] *= gain; r[i] *= gain; }
+    }
+    int latencySamples() const noexcept override { return 0; }
+    float gain, model = -1;
+    long* ran;
+    int prepared = 0;
+};
+
+/** A quiet sine for every string that rings, and a list of all that it was told. */
+struct Tones : MachineLayer
+{
+    void prepare (double rate, int) override { rate_ = rate; }
+    void reset (std::uint64_t) noexcept override { rings = {}; phase_ = {}; level_ = {}; }
+    void setTuning (const Tuning&) noexcept override {}
+    void setKind (int k) noexcept override { kind = k; }
+    void setParam (int index, float v) noexcept override { params[static_cast<std::size_t> (index)] = v; }
+    void stroke (const Stroke& s) noexcept override { rings[s.string] = true; ++strokes; last = s; }
+    void release (const Release& r) noexcept override { rings[r.string] = false; ++releases; }
+    void bend (int string, float cents) noexcept override
+    {
+        ++bends;
+        if (! rings[static_cast<std::size_t> (string)]) ++bendsOfSilence;
+        highest = std::max (highest, cents);
+        lowest = std::min (lowest, cents);
+        lastCents = cents;
+    }
+    void process (float* mono, int n) noexcept override
+    {
+        ran += n;
+        for (int i = 0; i < n; ++i)
+        {
+            float sum = 0;
+            for (std::size_t s = 0; s < rings.size(); ++s)
+            {
+                level_[s] += 0.002f * ((rings[s] ? 0.1f : 0.0f) - level_[s]);
+                phase_[s] += 200.0 * static_cast<double> (s + 1) / rate_;
+                sum += level_[s] * static_cast<float> (std::sin (2 * std::numbers::pi * (phase_[s] - std::floor (phase_[s]))));
+            }
+            mono[i] = sum;
+        }
+    }
+    std::array<bool, kMaxStrings> rings {};
+    std::array<float, kNumParams> params {};
+    Stroke last {};
+    int strokes = 0, releases = 0, bends = 0, bendsOfSilence = 0, kind = -1;
+    float highest = 0, lowest = 0, lastCents = 0;
+    long ran = 0;
+
+private:
+    double rate_ = 48000;
+    std::array<double, kMaxStrings> phase_ {};
+    std::array<float, kMaxStrings> level_ {};
+};
+
+/** An instrument of such models, all within reach. */
+struct Band
+{
+    explicit Band (int maxBlock = 512, double rate = 48000)
+    {
+        Engine::Models m;
+        const auto strings = [this] (Part p) { auto s = std::make_unique<Tones>(); part[at (p)] = s.get(); return s; };
+        m.guitarLeft = strings (Part::GuitarLeft);
+        m.guitarRight = strings (Part::GuitarRight);
+        m.bass = strings (Part::Bass);
+        m.guitarInnerLeft = strings (Part::GuitarInnerLeft);
+        m.guitarInnerRight = strings (Part::GuitarInnerRight);
+        const std::array<Engine::GuitarChain*, 4> chains { &m.left, &m.right, &m.innerLeft, &m.innerRight };
+        for (std::size_t i = 0; i < chains.size(); ++i)
+        {
+            auto layer = std::make_unique<Tones>();
+            machine[i] = layer.get();
+            chains[i]->machine = std::move (layer);
+            for (const float g : { 1.0f, 0.5f, 0.25f, 1.0f }) chains[i]->amp.add (std::make_unique<Gain> (g, &ampRan));
+        }
+        m.bassRig.add (std::make_unique<Gain> (0.5f, &rigRan));
+        m.bassRig.add (std::make_unique<Gain> (1.0f, &rigRan));
+        engine = std::make_unique<Engine> (std::move (m));
+        engine->prepare (rate, maxBlock);
+        engine->setParam (ParamId::MasterAmount, 0);
+    }
+    /** What comes out is added to the end of `l` and `r`. */
+    void run (int samples)
+    {
+        for (int n = 0; samples > 0; samples -= n)
+        {
+            n = std::min (samples, 480);
+            const auto start = l.size();
+            l.resize (start + static_cast<std::size_t> (n));
+            r.resize (l.size());
+            engine->process (l.data() + start, r.data() + start, n, {});
+        }
+    }
+    std::unique_ptr<Engine> engine;
+    std::array<Tones*, kNumParts> part {};
+    std::array<Tones*, 4> machine {};
+    long ampRan = 0, rigRan = 0;
+    std::vector<float> l, r;
+};
+
+/** The highest and the lowest level of a wave in steps of 10 ms, in dB. */
+std::pair<double, double> levels (measure::Signal x, std::size_t step = 480)
+{
+    double most = -200, least = 200;
+    for (std::size_t i = 0; i + step <= x.size(); i += step)
+    {
+        const double db = measure::rmsDb (x.subspan (i, step));
+        most = std::max (most, db);
+        least = std::min (least, db);
+    }
+    return { most, least };
+}
+
+/** Everything that the strings of an engine hear. */
+struct Heard : PerformanceObserver
+{
+    struct Note { Part part; std::int64_t time; Stroke stroke; };
+    void played (Part p, std::int64_t t, const Stroke& s) noexcept override { notes.push_back ({ p, t, s }); ringing[at (p)][s.string] = true; }
+    void released (Part p, std::int64_t, const Release& r) noexcept override { ringing[at (p)][r.string] = false; }
+    int count (Part p) const { return static_cast<int> (std::count_if (notes.begin(), notes.end(), [p] (const Note& n) { return n.part == p; })); }
+    int rings() const
+    {
+        int n = 0;
+        for (const auto& p : ringing) n += static_cast<int> (std::count (p.begin(), p.end(), true));
+        return n;
+    }
+    std::vector<Note> notes;
+    std::array<std::array<bool, kMaxStrings>, kNumParts> ringing {};
+};
+}
+
+TEST ("engine", "amp, cabinet and bass amp change in 20 ms: no click, no gap, no overshoot, and only what is heard runs")
+{
+    // A sine that never stops, so that a gap or a step has nowhere to hide.
+    for (const double rate : { 48000.0, 96000.0 })
+    {
+        long ran = 0;
+        Engine::GuitarChain chain;
+        for (const float g : { 1.0f, 0.5f, 0.25f, 2.0f }) { chain.amp.add (std::make_unique<Gain> (g, &ran)); chain.cabinet.add (std::make_unique<Gain> (g)); }
+        Engine e (std::move (chain));
+        e.setParam (ParamId::AmpModel, 0);
+        e.prepare (rate, 256);
+        const auto second = static_cast<std::size_t> (rate);
+        std::vector<float> l (second * 4);
+        for (std::size_t i = 0; i < l.size(); ++i) l[i] = 0.1f * static_cast<float> (std::sin (2 * std::numbers::pi * 200 * static_cast<double> (i) / rate));
+        auto r = l;
+        const auto run = [&] (std::size_t from, std::size_t n) { e.process (l.data() + from, r.data() + from, static_cast<int> (n), {}); };
+        run (0, second);
+        ran = 0;
+        const int latency = e.latencySamples();
+        e.setParam (ParamId::AmpModel, 1);
+        run (second, second);
+        CHECK_NEAR ("extra samples for one change, in ms", 1000.0 * static_cast<double> (ran - static_cast<long> (second)) / rate, 20, 0.05);
+        e.setParam (ParamId::CabModel, 1);
+        e.setParam (ParamId::AmpModel, 0);
+        run (2 * second, second);
+        for (int i = 0; i < 100; ++i) // and faster than it can follow
+        {
+            e.setParam (ParamId::AmpModel, static_cast<float> (i % 2));
+            run (3 * second + static_cast<std::size_t> (i) * second / 100, second / 100);
+        }
+        CHECK (measure::clicks (l, rate).empty() && e.latencySamples() == latency);
+        const auto [most, least] = levels (measure::Signal (l), second / 100);
+        CHECK_NEAR ("loudest and softest 10 ms, dB", most - least, 12.04, 0.1);
+        // Between the two levels it goes one way: never louder than the louder, never softer than the softer.
+        const auto [first, last] = levels (measure::Signal (l).subspan (second, second / 10), second / 100);
+        CHECK (first < -23.01 + 0.05 && last > -29.03 - 0.05);
+        CHECK (! e.isChanging() || (run (0, second / 20), ! e.isChanging()));
+    }
+}
+
+TEST ("engine", "a pickup and a bass hand reach the strings, also of the takes that do not play")
+{
+    Band b;
+    b.engine->setParam (ParamId::GuitarPickup, 2);
+    b.engine->setParam (ParamId::BassHand, 1);
+    for (const auto p : { Part::GuitarLeft, Part::GuitarRight, Part::GuitarInnerLeft, Part::GuitarInnerRight }) CHECK (b.part[at (p)]->kind == 2);
+    CHECK (b.part[at (Part::Bass)]->kind == 1);
+    b.engine->setParam (ParamId::GuitarPickup, 1.4f); // a choice is a whole number, whatever the host sends
+    CHECK (b.part[0]->kind == 1);
+}
+
+TEST ("engine", "the bass amp and only the one that is heard")
+{
+    Band b;
+    b.run (4800);
+    CHECK (b.rigRan == 4800);
+    b.engine->setParam (ParamId::BassAmp, 0);
+    b.run (4800);
+    CHECK_NEAR ("extra samples of the bass rigs", static_cast<double> (b.rigRan - 9600), 960, 0);
+}
+
+TEST ("engine", "the user's own cabinet is faded to, replaced and handed back, and lies unused until it is chosen")
+{
+    std::vector<Gain*> made;
+    const auto recording = [] (float gain) { Impulse i; i.l = { gain }; return i; };
+    for (const auto mode : { Engine::Mode::Effect, Engine::Mode::Instrument })
+    {
+        made.clear();
+        Engine::GuitarChain chain;
+        chain.cabinet = std::make_unique<Gain> (1.0f);
+        std::unique_ptr<Engine> e;
+        std::unique_ptr<Band> band;
+        if (mode == Engine::Mode::Effect) e = std::make_unique<Engine> (std::move (chain));
+        else { band = std::make_unique<Band>(); e = std::move (band->engine); }
+        e->setImpulseFactory ([&] (const Impulse& i) { auto g = std::make_unique<Gain> (i.l[0]); made.push_back (g.get()); return g; });
+        e->prepare (48000, 480);
+        std::vector<float> l (4800), r (4800);
+        const auto level = [&]
+        {
+            for (int i = 0; i < 2; ++i) // the first time for the fade
+            {
+                for (std::size_t k = 0; k < l.size(); ++k) l[k] = r[k] = 0.1f * static_cast<float> (std::sin (0.05 * static_cast<double> (k)));
+                e->process (l.data(), r.data(), 4800, {});
+            }
+            return measure::rmsDb (l);
+        };
+        if (mode == Engine::Mode::Instrument) e->noteOn (0, 25, 1.0f);
+        const double plain = level();
+        e->setParam (ParamId::CabModel, static_cast<float> (kOwnCabinet));
+        CHECK_NEAR ("chosen before there is one, dB", level() - plain, 0, 0.1); // the closed four stands in
+        e->setOwnCabinet (recording (0.5f));
+        CHECK (made.size() == (mode == Engine::Mode::Effect ? 1u : 4u) && made[0]->prepared == 1);
+        CHECK_NEAR ("the first recording, dB", level() - plain, -6.02, 0.1);
+        e->setOwnCabinet (recording (0.25f));
+        CHECK_NEAR ("another one while it plays, dB", level() - plain, -12.04, 0.1);
+        for (const float g : { 0.9f, 0.8f, 0.5f }) e->setOwnCabinet (recording (g)); // the last one counts
+        CHECK_NEAR ("three at once, dB", level() - plain, -6.02, 0.1);
+        e->collect();
+        e->prepare (48000, 480); // and it is there still
+        if (mode == Engine::Mode::Instrument) e->noteOn (0, 25, 1.0f);
+        CHECK_NEAR ("after another prepare(), dB", level() - plain, -6.02, 0.1);
+        e->setOwnCabinet ({});
+        CHECK_NEAR ("taken away again, dB", level() - plain, 0, 0.1);
+    }
+}
+
+TEST ("engine", "four takes: two more performances, as loud as two, that join with a stroke and leave in 20 ms")
+{
+    // The shipped models, a riff of single notes and chords.
+    const auto play = [] (int takes)
+    {
+        const auto e = createEngine (Engine::Mode::Instrument);
+        e->prepare (48000, 512);
+        e->setParam (ParamId::GuitarTakes, static_cast<float> (takes));
+        e->reset (7);
+        std::array<std::vector<float>, 2> mix;
+        std::array<std::vector<float>, 5> strings;
+        std::vector<float> l (480), r (480);
+        for (int b = 0; b < 1000; ++b)
+        {
+            if (b % 25 == 0) { e->allNotesOff (0); e->noteOn (0, 25 + (b / 25) % 4, b % 50 == 0 ? 1.0f : 0.4f); if (b % 100 == 0) e->noteOn (0, 32 + (b / 25) % 4, 1.0f); }
+            e->process (l.data(), r.data(), 480, {});
+            mix[0].insert (mix[0].end(), l.begin(), l.end());
+            mix[1].insert (mix[1].end(), r.begin(), r.end());
+            for (const auto p : { Part::GuitarLeft, Part::GuitarRight, Part::GuitarInnerLeft, Part::GuitarInnerRight })
+                strings[at (p)].insert (strings[at (p)].end(), e->partSignal (p).strings, e->partSignal (p).strings + 480);
+        }
+        const std::array<measure::Signal, 2> both { mix[0], mix[1] };
+        return std::pair { measure::loudness (both, 48000).value_or (-200), strings };
+    };
+    const auto [two, strings2] = play (0);
+    const auto [four, strings4] = play (1);
+    CHECK_NEAR ("four takes against two, LU", four - two, 0, 1.0);
+    CHECK (strings2[0] == strings4[0] && strings2[1] == strings4[1]); // the first two play what they always play
+    CHECK (measure::samplePeakDb (strings2[3]) < -190);
+    double alike = 0;
+    for (const auto a : { 0, 1, 3 })
+        for (const auto b : { 1, 3, 4 })
+            if (a < b) alike = std::max (alike, measure::bestCorrelation (strings4[static_cast<std::size_t> (a)], strings4[static_cast<std::size_t> (b)], 600));
+    CHECK (alike < 0.9);
+    std::cout << "    the two most alike of the four takes: " << alike << "\n";
+
+    Band b;
+    auto& e = *b.engine;
+    const auto inner = [&] { return b.part[at (Part::GuitarInnerLeft)]->ran + b.part[at (Part::GuitarInnerRight)]->ran; };
+    e.noteOn (0, 25, 1.0f);
+    b.run (4800);
+    e.setParam (ParamId::GuitarTakes, 1);
+    b.run (4800);
+    CHECK (inner() == 0); // nothing to join yet
+    e.noteOn (100, 32, 1.0f);
+    b.run (4800);
+    CHECK_NEAR ("they run from the stroke on, samples", static_cast<double> (inner()), 2 * 4700, 0);
+    CHECK (b.part[at (Part::GuitarInnerLeft)]->strokes == 1 && b.part[at (Part::GuitarLeft)]->strokes == 2);
+    e.setParam (ParamId::GuitarTakes, 0);
+    b.run (4800);
+    CHECK_NEAR ("and 20 ms after the change, samples", static_cast<double> (inner() - 2 * 4700), 2 * 960, 0);
+    CHECK (measure::clicks (b.l, 48000).empty() && measure::clicks (b.r, 48000).empty());
+    const auto [most, least] = levels (measure::Signal (b.l).subspan (4320, 4800));
+    CHECK_NEAR ("the note that rang on while they were asked for, dB", most - least, 0, 0.3);
+    CHECK (e.droppedEvents() == 0);
+}
+
+TEST ("engine", "with the lock the bass plays the lowest note of the guitars, in unison or octaves up")
+{
+    Heard heard;
+    Band b;
+    auto& e = *b.engine;
+    e.setObserver (&heard);
+    e.setParam (ParamId::BassLock, 1);
+    const auto guitar = Tuning::guitarStandard(), bass = Tuning::bassStandard();
+    const auto pitch = [&] (const Heard::Note& n) { return (n.part == Part::Bass ? bass : guitar).midi[n.stroke.string] + n.stroke.fret; };
+    const auto ofBass = [&] { std::vector<int> v; for (const auto& n : heard.notes) if (n.part == Part::Bass) v.push_back (pitch (n)); return v; };
+    int lowest = 127;
+    for (int s = 0; s < bass.strings; ++s) lowest = std::min (lowest, bass.midi[static_cast<std::size_t> (s)]);
+
+    for (const int note : { 37, 32, 25 }) e.noteOn (0, note, 1.0f); // a chord, the highest key first
+    b.run (2400);
+    CHECK (ofBass() == std::vector<int> { std::max (25, lowest) });
+    for (const int note : { 37, 32, 25 }) e.noteOff (0, note);
+    b.run (2400);
+    CHECK (heard.rings() == 0);
+
+    heard.notes.clear();
+    e.noteOn (0, 39, 1.0f);   // fingers never land at once
+    e.noteOn (240, 34, 1.0f);
+    e.noteOn (480, 27, 1.0f);
+    b.run (4800);
+    CHECK (! ofBass().empty() && ofBass().back() == 27);
+    std::cout << "    strokes of the bass for a chord spread over 10 ms: " << ofBass().size() << "\n";
+    e.noteOn (0, 41, 1.0f);   // later, and alone
+    b.run (4800);
+    CHECK (ofBass().back() == 41);
+    CHECK (std::count (heard.ringing[at (Part::Bass)].begin(), heard.ringing[at (Part::Bass)].end(), true) == 1);
+
+    // A slide of the note that it follows, and the vibrato of the player's hand.
+    e.bend (0, 41, 150);
+    b.run (4800);
+    CHECK_NEAR ("the bass slides along, cents", b.part[at (Part::Bass)]->lastCents, 150, 0);
+    e.setParam (ParamId::BassLock, 0);
+    b.run (4800);
+    CHECK (b.part[at (Part::Bass)]->rings == (std::array<bool, kMaxStrings> {}));
+    e.allNotesOff (0);
+
+    // A guitar tuned under the bass: octaves up.
+    auto deep = guitar;
+    for (auto& m : deep.midi) m -= 9;
+    e.setTuning (deep);
+    e.setParam (ParamId::BassLock, 1);
+    b.run (4800);
+    heard.notes.clear();
+    e.noteOn (0, deep.midi[0], 1.0f);
+    b.run (4800);
+    CHECK (ofBass().size() == 1 && ofBass()[0] >= lowest && (ofBass()[0] - deep.midi[0]) % 12 == 0 && ofBass()[0] - deep.midi[0] <= 12);
+    std::cout << "    lowest note of the bass " << lowest << ", guitar plays " << deep.midi[0] << ", bass plays " << ofBass()[0] << "\n";
+}
+
+TEST ("engine", "the machine layer hears its take's strokes, releases and bends, and goes through the same amp")
+{
+    Band b;
+    auto& e = *b.engine;
+    e.setParam (ParamId::MachineLevel, 0.5f);
+    e.setParam (ParamId::MachineOctave, 1);
+    e.setParam (ParamId::MachineTone, 0.25f);
+    for (const auto* m : b.machine) CHECK (m->params[0] == 0.5f && m->params[4] == 0.5f && m->params[6] == 0.25f && m->params[1] == 0.5f);
+    e.noteOn (0, 25, 1.0f);
+    e.bend (0, 25, 100);
+    b.run (4800);
+    const auto* left = b.part[0];
+    CHECK (b.machine[0]->strokes == 1 && b.machine[0]->last.velocity == left->last.velocity && b.machine[0]->last.velocity != b.machine[1]->last.velocity);
+    CHECK (b.machine[0]->lastCents == 100.0f && b.machine[0]->bends == left->bends);
+    // Two equal tones, one from the strings and one from the machine: 6 dB more than the strings alone say.
+    const auto sum = e.partSignal (Part::GuitarLeft);
+    std::vector<float> strings (sum.strings, sum.strings + 480), chain (sum.l, sum.l + 480);
+    CHECK_NEAR ("strings and machine against the strings, dB", measure::rmsDb (chain) - measure::rmsDb (strings), 6.02, 0.1);
+    e.noteOff (0, 25);
+    b.run (4800);
+    CHECK (b.machine[0]->releases == 1 && b.machine[2]->ran == 0);
+}
+
+TEST ("engine", "pressure is a vibrato of up to 50 cents on what rings, and nothing when the hand rests")
+{
+    Band b;
+    auto& e = *b.engine;
+    e.noteOn (0, 25, 1.0f);
+    e.noteOn (0, 32, 1.0f);
+    b.run (4800);
+    auto& left = *b.part[0];
+    CHECK (left.bends == 0);
+    e.pressure (100, 1.0f);
+    b.run (48000);
+    CHECK_NEAR ("highest, cents", left.highest, 49, 1.01);
+    CHECK_NEAR ("lowest, cents", left.lowest, 0, 0.001);
+    CHECK (left.bendsOfSilence == 0);
+    e.noteOff (0, 32);
+    e.pressure (0, 0.5f);
+    b.run (24000);
+    left.highest = 0;
+    b.run (24000);
+    CHECK_NEAR ("half pressure, cents", left.highest, 24.5, 0.6);
+    e.pressure (0, 0);
+    b.run (24000);
+    const int before = left.bends;
+    b.run (24000);
+    CHECK (left.bends == before && std::abs (left.lastCents) < 0.001f && left.bendsOfSilence == 0);
+    CHECK (b.part[at (Part::Bass)]->bends == 0);
+}
+
+TEST ("engine", "pick position, volume and the strum controller do what the contract says")
+{
+    Heard heard;
+    Band b;
+    auto& e = *b.engine;
+    e.setObserver (&heard);
+    e.pickPosition (0, 0.8f);
+    e.noteOn (0, 25, 1.0f);
+    b.run (4800);
+    CHECK_NEAR ("pick position", heard.notes.front().stroke.position, 0.8, 0.05);
+
+    // Volume: in front of the amp, and the gate still hears the string itself.
+    const auto level = [&] { b.run (4800); const auto from = b.l.size() - 2400; return measure::rmsDb (measure::Signal (b.l).subspan (from)); };
+    const double full = level();
+    e.expression (0, 0.5f);
+    CHECK_NEAR ("half way down, dB", level() - full, -12.04, 0.05);
+    CHECK_NEAR ("the string itself, dB", measure::rmsDb ({ e.partSignal (Part::GuitarLeft).strings, 480 }) - full, -6.02, 0.05); // the machine doubles it
+    e.expression (0, 0);
+    CHECK (level() < -120);
+    e.expression (0, 1);
+    CHECK_NEAR ("and back, dB", level() - full, 0, 0.05);
+    CHECK (measure::clicks (b.l, 48000).empty());
+
+    // The strum controller. A pad: down when hit, up when let go. A knob: once for every movement.
+    e.allNotesOff (0);
+    b.run (4800);
+    e.setParam (ParamId::StrumMode, 1);
+    for (const int note : { 25, 32, 37 }) e.noteOn (0, note, 1.0f);
+    b.run (4800);
+    heard.notes.clear();
+    const auto strokes = [&] { std::string s; for (const auto& n : heard.notes) if (n.part == Part::GuitarLeft) s += n.stroke.up ? 'u' : 'd'; heard.notes.clear(); return s; };
+    CHECK (strokes().empty()); // held keys only finger
+    e.strumWheel (0, 1);
+    b.run (9600);
+    e.strumWheel (0, 0);
+    b.run (9600);
+    CHECK (strokes() == "ddduuu");
+    const auto sweep = [&] (float from, float to, int ms)
+    {
+        for (int i = 1; i <= 20; ++i) { e.strumWheel (0, from + (to - from) * static_cast<float> (i) / 20); b.run (48 * ms / 20); }
+        b.run (9600);
+    };
+    sweep (0, 1, 60);
+    float fast = 0;
+    for (const auto& n : heard.notes) fast = std::max (fast, n.stroke.velocity);
+    CHECK (strokes() == "ddd");
+    sweep (1, 0.4f, 900);
+    float slow = 0;
+    for (const auto& n : heard.notes) slow = std::max (slow, n.stroke.velocity);
+    CHECK (strokes() == "uuu" && slow < fast);
+    std::cout << "    velocity of a fast sweep " << fast << ", of a slow one " << slow << "\n";
+    for (int i = 0; i < 50; ++i) { e.strumWheel (0, 0.4f + 0.01f * static_cast<float> (i % 2)); b.run (480); }
+    CHECK (strokes().empty()); // a knob that trembles
+}
+
+//============================================================================== riffs
+namespace {
+const std::string riffHead = "format: 1\nname: T\ntype: riff\nbpm: 120\nmeter: 4/4\nbars: 1\ntuning: standard\nroot: C#1\n\n";
+const std::string bassHead = "format: 1\nname: T\ntype: bass\nbpm: 120\nmeter: 4/4\nbars: 1\ntuning: standard\nroot: C#1\n\n";
+}
+
+TEST ("engine", "a riff key plays what the riff player says, each take in its own way, and lets go of all of it")
+{
+    std::vector<TextError> errors;
+    const auto riff = parseRiff (riffHead + "1.1.0 9 0 d 0.9 0.5 0.6\n1.1.480 9 0 u 0.9 0.5 0.5\n1.2.0 9 5 d 0 1 0.7\n1.2.0 8 5 d 0 1 0.7\n1.3.0 9 1 d 0.3 2 0.7\n", errors);
+    for (const auto& e : errors) std::cout << "    " << describe (e, "test.riff") << "\n";
+    CHECK (riff.has_value());
+    if (! riff) return;
+
+    // The riff player by itself, with the same key at the same time, for five bars at 100 BPM.
+    struct List : PerformanceSink
+    {
+        void stroke (const Stroke& s) noexcept override { strokes.push_back (s); times.push_back (at + s.sampleOffset); }
+        void release (const Release&) noexcept override {}
+        std::int64_t at = 0;
+        std::vector<Stroke> strokes;
+        std::vector<std::int64_t> times;
+    } alone, nothing;
+    const auto program = RiffPlayer::compile (*riff, nullptr, Tuning::guitarStandard(), Tuning::bassStandard());
+    RiffPlayer player;
+    player.prepare (48000);
+    player.use (program.get());
+    player.keyDown (300, riff->root + 2, 1.0f);
+    const int length = 48000 * 12;
+    for (int done = 0; done < length; done += 512) { alone.at = done; player.process (512, 100, 0, false, 0.2f, alone, nothing); }
+
+    Heard heard;
+    Band b;
+    auto& e = *b.engine;
+    e.setObserver (&heard);
+    e.setRiff (&*riff);
+    e.setParam (ParamId::PickPosition, 0.2f);
+    e.noteOn (300, Engine::kRiffHome + 2, 1.0f);
+    std::vector<float> l (512), r (512);
+    const auto run = [&] (int samples) { for (int done = 0; done < samples; done += 512) e.process (l.data(), r.data(), 512, { 100, 0, false }); };
+    run (length);
+    std::cout << "    strokes in five bars: " << alone.strokes.size() << (alone.strokes.empty() ? " (the riff player is the stand-in)" : "") << "\n";
+    CHECK (e.riffPosition() >= 0 || alone.strokes.empty());
+    std::size_t found = 0;
+    double latest = 0;
+    for (const auto& n : heard.notes)
+    {
+        if (n.part != Part::GuitarLeft || found >= alone.strokes.size()) continue;
+        const auto& wanted = alone.strokes[found];
+        CHECK (n.stroke.string == wanted.string && n.stroke.fret == wanted.fret && n.stroke.up == wanted.up);
+        const double late = static_cast<double> (n.time - alone.times[found]) / 48.0;
+        CHECK (late >= 0);
+        latest = std::max (latest, late);
+        ++found;
+    }
+    CHECK (std::abs (static_cast<int> (found) - static_cast<int> (alone.strokes.size())) <= 2 && latest < 25);
+    CHECK (heard.count (Part::Bass) == 0);
+
+    e.noteOff (0, Engine::kRiffHome + 2);
+    run (4800);
+    CHECK (heard.rings() == 0);
+    const auto before = heard.notes.size();
+    run (48000);
+    CHECK (heard.notes.size() == before && e.riffPosition() < 0);
+
+    // With a bass line it plays that; with the lock and no line it follows the guitars.
+    const auto line = parseRiff (bassHead + "1.1.0 5 7 d 0 2 0.7\n1.3.0 5 8 d 0 2 0.7\n", errors);
+    for (const auto& e : errors) std::cout << "    " << describe (e, "test.bass") << "\n";
+    CHECK (line.has_value());
+    e.setParam (ParamId::BassLock, 1);
+    for (const bool own : { true, false })
+    {
+        heard.notes.clear();
+        e.setRiff (&*riff, own && line ? &*line : nullptr);
+        e.noteOn (0, Engine::kRiffHome, 1.0f);
+        run (48000);
+        int sevens = 0, bass = 0;
+        for (const auto& n : heard.notes) if (n.part == Part::Bass) { ++bass; sevens += n.stroke.fret == 7; }
+        CHECK (alone.strokes.empty() || (own ? sevens > 0 && bass <= 2 : bass >= 3));
+        e.noteOff (0, Engine::kRiffHome);
+        run (4800);
+        CHECK (heard.rings() == 0);
+    }
+
+    // All notes off while no riff plays must not reach the next one.
+    heard.notes.clear();
+    e.allNotesOff (400);
+    run (512);
+    e.noteOn (10, Engine::kRiffHome, 1.0f);
+    run (48000);
+    CHECK (alone.strokes.empty() || heard.count (Part::GuitarLeft) >= 3);
+    e.noteOff (0, Engine::kRiffHome);
+    run (4800);
+
+    // No riff: the keys are silent, and a key that the instrument has is always the instrument's.
+    e.setRiff (nullptr);
+    heard.notes.clear();
+    e.noteOn (0, Engine::kRiffHome, 1.0f);
+    run (4800);
+    CHECK (heard.notes.empty());
+    e.setRiff (&*riff);
+    auto deep = Tuning::guitarStandard();
+    for (auto& m : deep.midi) m -= 5;
+    e.setTuning (deep);
+    e.setParam (ParamId::BassLock, 0);
+    e.noteOn (0, 20, 1.0f);
+    run (4800);
+    CHECK (heard.count (Part::GuitarLeft) == 1 && heard.notes.front().stroke.fret == 0);
+}
+
+TEST ("engine", "the whole instrument gives the same bytes at every block size")
+{
+    std::vector<TextError> errors;
+    const auto riff = parseRiff (riffHead + "1.1.0 9 0 d 0.9 0.5 0.6\n1.1.480 9 0 u 0.9 0.5 0.5\n1.2.0 9 5 d 0 1 0.7\n1.2.0 8 5 d 0 1 0.7\n1.3.0 9 1 d 0.3 2 0.7\n", errors);
+    constexpr int kEvery = 2048, kSteps = 280; // what is not a note changes between blocks, at these places
+    const auto play = [&] (int blockSize)
+    {
+        const auto e = createEngine (Engine::Mode::Instrument);
+        e->prepare (48000, blockSize == 0 ? 700 : blockSize);
+        Impulse impulse;
+        impulse.l.assign (300, 0.0f);
+        impulse.l[0] = 1;
+        impulse.l[200] = -0.5f;
+        e->setOwnCabinet (impulse);
+        e->setRiff (&*riff);
+        Rng script (99), cuts (static_cast<std::uint64_t> (blockSize) + 1);
+        std::vector<float> l (static_cast<std::size_t> (kEvery * kSteps)), r (l.size());
+        struct Event { int time; std::function<void (int)> does; };
+        for (int step = 0; step < kSteps; ++step)
+        {
+            const auto one = [&] { return script.uniform(); };
+            const auto choice = [&] (ParamId p) { e->setParam (p, std::floor (one() * static_cast<float> (paramInfo (p).steps))); };
+            switch (static_cast<int> (one() * 12))
+            {
+                case 0: choice (ParamId::AmpModel); break;
+                case 1: choice (ParamId::CabModel); break;
+                case 2: choice (ParamId::GuitarTakes); break;
+                case 3: choice (ParamId::BassLock); break;
+                case 4: choice (ParamId::GuitarPickup); break;
+                case 5: choice (ParamId::BassAmp); choice (ParamId::BassHand); break;
+                case 6: choice (ParamId::StrumMode); break;
+                case 7: e->setParam (ParamId::MachineLevel, one()); break;
+                default: break;
+            }
+            std::vector<Event> events;
+            const auto add = [&] (auto f) { events.push_back ({ static_cast<int> (one() * kEvery), f }); };
+            const int note = 25 + static_cast<int> (one() * 30), key = static_cast<int> (one() * 24);
+            const float amount = one();
+            if (step % 2 == 0) add ([&, note, amount] (int o) { e->noteOn (o, note, amount); });
+            if (step % 3 == 0) add ([&, note] (int o) { e->noteOff (o, note); });
+            if (step % 9 == 0) add ([&, key] (int o) { e->noteOn (o, key, 1.0f); });
+            if (step % 13 == 0) add ([&, key] (int o) { for (int k = 0; k < 24; ++k) e->noteOff (o, k); (void) key; });
+            if (step % 5 == 0) add ([&, amount] (int o) { e->pressure (o, amount); });
+            if (step % 7 == 0) add ([&, amount] (int o) { e->expression (o, 0.5f + 0.5f * amount); });
+            if (step % 4 == 0) add ([&, amount] (int o) { e->strumWheel (o, amount); });
+            if (step % 11 == 0) add ([&, amount] (int o) { e->strum (o, amount < 0.5f, amount, 1.0f); });
+            if (step % 17 == 0) add ([&, amount] (int o) { e->pickPosition (o, amount); });
+            if (step % 23 == 0) add ([&] (int o) { e->allNotesOff (o); });
+            std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.time < b.time; });
+            std::size_t next = 0;
+            for (int done = 0; done < kEvery;)
+            {
+                const int n = std::min (kEvery - done, blockSize > 0 ? blockSize : 1 + static_cast<int> (cuts.uniform() * 700));
+                for (; next < events.size() && events[next].time < done + n; ++next) events[next].does (events[next].time - done);
+                const auto from = static_cast<std::size_t> (step * kEvery + done);
+                e->process (l.data() + from, r.data() + from, n, { 100, (step * kEvery + done) * 100 / (60.0 * 48000), step > 100 });
+                done += n;
+            }
+        }
+        CHECK (e->droppedEvents() == 0);
+        l.insert (l.end(), r.begin(), r.end());
+        return l;
+    };
+    const auto wanted = play (2048);
+    CHECK (measure::rmsDb (wanted) > -40);
+    for (const int size : { 64, 333, 0 })
+    {
+        const auto cut = play (size);
+        std::size_t same = 0;
+        while (same < cut.size() && std::bit_cast<std::uint32_t> (cut[same]) == std::bit_cast<std::uint32_t> (wanted[same])) ++same;
+        CHECK_NEAR ((size > 0 ? "blocks of " + std::to_string (size) : std::string ("blocks of random sizes")) + ", samples that differ from the first difference on",
+                    static_cast<double> (cut.size() - same), 0, 0);
+    }
 }

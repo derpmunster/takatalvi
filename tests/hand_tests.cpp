@@ -2,6 +2,8 @@
 #include <tkt/Hand.h>
 #include <tkt/Rng.h>
 #include <algorithm>
+#include <utility>
+#include <vector>
 
 using namespace tkt;
 
@@ -189,4 +191,115 @@ TEST ("hand", "a note's own palm and picking place, and nothing when it says not
     CHECK (play (1, 0).palm == 1.0f && play (-1, 0).palm == 0.0f && play (-1, 0).art == Articulation::Open);
     CHECK (play (0.5f, 0).palm > usual.palm && play (-0.5f, 0).palm < usual.palm);
     CHECK (play (0, 1).position == 1.0f && play (0, -1).position == 0.0f && play (0, 0.5f).position > 0.2f);
+}
+
+namespace {
+std::vector<int> notes (const Recorder& r, const Tuning& t = Tuning::guitarStandard())
+{
+    std::vector<int> v;
+    for (const auto& s : r.strokes) v.push_back (t.midi[s.string] + s.fret);
+    return v;
+}
+}
+
+TEST ("hand", "with nothing held a strum plays a power chord on the last root, at first the lowest string")
+{
+    Hand h; Recorder r;
+    h.prepare (48000);
+    h.strum (0, false, 1.0f, 1.0f, 0.2f, r);
+    CHECK ((notes (r) == std::vector<int> { 25, 32, 37 }));
+    h.endStrum (100, r);
+    CHECK (r.sounding() == 0);
+
+    // The root is the lowest note of what was held last, and stays when the keys are let go.
+    for (const int n : { 41, 29, 36 }) h.noteOn (0, n, 1.0f, r);
+    for (const int n : { 41, 29, 36 }) h.noteOff (0, n, r);
+    r.strokes.clear();
+    h.noteOn (0, Hand::kStrumDown, 1.0f, r);
+    CHECK ((notes (r) == std::vector<int> { 29, 36, 41 }));
+    h.noteOff (0, Hand::kStrumDown, r); // the key holds what it struck
+    CHECK (r.sounding() == 0);
+
+    // In every tuning, on every root that the instrument has: the root first, then only fifths and octaves of it.
+    for (const auto& t : { Tuning::guitarStandard(), Tuning::guitarDrop() })
+    {
+        Hand g;
+        g.prepare (48000);
+        g.setTuning (t);
+        int least = 9;
+        for (int root = t.midi[0]; root <= t.midi[8] + kMaxFret; ++root)
+        {
+            Recorder c;
+            g.noteOn (0, root, 1.0f, c);
+            g.noteOff (0, root, c);
+            c.strokes.clear();
+            g.strum (0, false, 1.0f, 1.0f, 0.2f, c);
+            const auto played = notes (c, t);
+            CHECK (! played.empty() && played[0] == root);
+            for (const int n : played) CHECK (n == root || n == root + 7 || n == root + 12);
+            if (root < 70) least = std::min (least, static_cast<int> (played.size()));
+            g.endStrum (0, c);
+            CHECK (c.sounding() == 0);
+        }
+        CHECK_NEAR ("fewest strings of a power chord up to A#4", least, 3, 0);
+    }
+}
+
+TEST ("hand", "in strum mode keys only finger, with their own touch, and a strum strikes what is held in its direction")
+{
+    Hand h; Recorder r;
+    h.prepare (48000);
+    h.setStrumMode (true);
+    h.noteOn (0, 25, 1.0f, r, { 200, 1.0f, 0, 0 });
+    h.noteOn (0, 32, 1.0f, r, { 201, 0, 0, 40 });
+    h.noteOn (0, 37, 1.0f, r);
+    CHECK (r.strokes.empty());
+    h.strum (0, false, 0.5f, 0.8f, 0.2f, r);
+    CHECK ((notes (r) == std::vector<int> { 25, 32, 37 }));
+    CHECK (r.strokes[0].art == Articulation::PalmMute && r.strokes[0].palm == 1.0f && r.strokes[1].palm == 0.0f);
+    CHECK (r.bends.size() == 1 && r.bends[0].cents == 40.0f);
+    CHECK (r.strokes[0].sampleOffset < r.strokes[1].sampleOffset && ! r.strokes[0].up);
+    r.strokes.clear();
+    h.strum (0, true, 0.5f, 0.8f, 0.2f, r);
+    CHECK ((notes (r) == std::vector<int> { 37, 32, 25 }) && r.strokes[0].up);
+    h.endStrum (0, r); // held keys keep their notes
+    CHECK (r.sounding() == 3);
+    h.noteOff (0, 200, r);
+    h.noteOff (0, 201, r);
+    h.noteOff (0, 37, r);
+    CHECK (r.sounding() == 0);
+}
+
+TEST ("hand", "a key struck over a power chord that the hand played by itself takes the hand back")
+{
+    Hand h; Recorder r;
+    h.prepare (48000);
+    h.strum (0, false, 1.0f, 1.0f, 0.2f, r);
+    CHECK (r.sounding() == 3);
+    h.noteOn (0, 45, 1.0f, r);
+    CHECK (r.sounding() == 1);
+    h.noteOff (0, 45, r);
+    CHECK (r.sounding() == 0);
+}
+
+TEST ("hand", "a bass that follows plays one note at a time, in its own octave")
+{
+    Hand h; Recorder r;
+    const auto bass = Tuning::bassStandard();
+    h.prepare (48000);
+    h.setTuning (bass);
+    Stroke how;
+    for (const auto& [asked, wanted] : { std::pair { 25, 25 }, { 23, 23 }, { 16, 28 }, { 3, 27 }, { 40, 40 }, { 88, 64 } })
+    {
+        r.strokes.clear();
+        const int string = h.follow (how, asked, r);
+        CHECK (string >= 0 && notes (r, bass) == std::vector<int> { wanted });
+        CHECK (r.sounding() == 1);
+        h.advance (24000);
+    }
+    // A slide stays on its string.
+    how.art = Articulation::Open;
+    const int string = h.follow (how, 30, r);
+    how.art = Articulation::Slide;
+    CHECK (h.follow (how, 35, r) == string);
 }

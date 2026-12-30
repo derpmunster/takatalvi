@@ -9,14 +9,21 @@ namespace tkt {
 /** One place in a chain that several models can take: the amp, the cabinet. One of them runs. During the 20 ms of a
     change two do, and a wish that comes meanwhile waits until it is over, so that the last one wins.
 
-    A model that has not run knows nothing of the notes that ring. It starts from silence, and is let in slowly
-    enough that its filters have settled before it is heard. nullptr is a model too: it leaves the sound alone. */
+    A model that has not run knows nothing of the notes that ring. It starts from silence and runs for 8 ms before
+    it is let in, so that its filters have settled. What an amp remembers for longer, how hard it was played, is not
+    there yet: a note that rings meanwhile comes out a little louder at first, as after a stroke. It must not start
+    from where it stopped, because a gate inside it may have shut then, and would stay shut.
+    nullptr is a model too: it leaves the sound alone. */
 class KindSwitch
 {
 public:
-    static constexpr double kSeconds = 0.020;
+    static constexpr double kSeconds = 0.020, kUnheard = 0.008;
 
-    void prepare (double sampleRate) noexcept { length_ = std::max (1, static_cast<int> (std::lround (kSeconds * sampleRate))); }
+    void prepare (double sampleRate) noexcept
+    {
+        length_ = std::max (2, static_cast<int> (std::lround (kSeconds * sampleRate)));
+        unheard_ = static_cast<int> (std::lround (kUnheard * sampleRate));
+    }
     /** Fades from the next process() on. */
     void choose (Processor* p) noexcept { wanted_ = p; }
     /** At once. For when nobody listens. */
@@ -77,7 +84,9 @@ private:
             // Two models of one amp add up to more than two that sound apart. How alike they are is seen on the
             // way, and says how much to add so that the power stays level.
             const auto alike = aa_ * bb_ > 1e-16 ? static_cast<float> (std::clamp (ab_ / std::sqrt (aa_ * bb_), -0.5, 1.0)) : 1.0f;
-            const float in = 0.5f - 0.5f * std::cos (std::numbers::pi_v<float> * static_cast<float> (at_ + i + 1) / static_cast<float> (length_ + 1));
+            const int along = at_ + i + 1 - unheard_;
+            if (along <= 0) continue;
+            const float in = 0.5f - 0.5f * std::cos (std::numbers::pi_v<float> * static_cast<float> (along) / static_cast<float> (length_ + 1 - unheard_));
             const float out = 1.0f - in;
             const float even = 1.0f / std::sqrt (in * in + out * out + 2.0f * alike * in * out);
             l[i] = even * (out * l[i] + in * newL[i]);
@@ -87,7 +96,7 @@ private:
 
     Processor *now_ = nullptr, *next_ = nullptr, *wanted_ = nullptr;
     int at_ = -1;                       ///< samples into the change, or -1
-    int length_ = 960;
+    int length_ = 960, unheard_ = 384;
     double ab_ = 0, aa_ = 0, bb_ = 0;
 };
 

@@ -21,6 +21,15 @@ std::vector<float> Preset::pedalDefaults()
     return v;
 }
 
+/** "0 (Tight), 1 (Thick) or 2 (Clear)" */
+static std::string choicesOf (const ParamInfo& info)
+{
+    std::string s;
+    for (int i = 0; i < info.steps; ++i)
+        s += (i == 0 ? "" : i + 1 == info.steps ? " or " : ", ") + std::to_string (i) + " (" + std::string (info.choices[static_cast<std::size_t> (i)]) + ")";
+    return s;
+}
+
 std::optional<Preset> parsePreset (std::string_view text, std::vector<TextError>& errors)
 {
     const auto before = errors.size();
@@ -47,7 +56,9 @@ std::optional<Preset> parsePreset (std::string_view text, std::vector<TextError>
         else if (const auto* info = findParam (key))
         {
             const auto n = text::number (value);
-            if (! n || *n < info->min || *n > info->max)
+            if (info->steps > 0 && (! n || *n < 0 || *n >= info->steps || *n != std::floor (*n)))
+                error ("'" + k + "' must be " + choicesOf (*info) + ", not '" + v + "'");
+            else if (! n || *n < info->min || *n > info->max)
                 error ("'" + k + "' must be " + std::to_string (info->min) + " to " + std::to_string (info->max) + ", not '" + v + "'");
             else
                 preset.values[static_cast<std::size_t> (info->param)] = static_cast<float> (*n);

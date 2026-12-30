@@ -488,16 +488,27 @@ void Engine::setTakes (bool four) noexcept
     applyLevels();
 }
 
-/** Two more players come in. What the others let ring stays theirs. */
+/** Two more players come in with the stroke at `time`. They have heard none of what was played without them. */
+void Engine::join (std::int64_t time) noexcept
+{
+    if (joinAt_ == kNever)
+    {
+        ++joins_;
+        for (std::size_t take = 2; take < kGuitars.size(); ++take)
+            part (kGuitars[take]).take.reset (seedOfJoin (take));
+    }
+    joinAt_ = std::min (joinAt_, time);
+}
+
+/** They play from here on. What the others let ring stays theirs. */
 void Engine::startInner() noexcept
 {
     joinAt_ = kNever;
     four_ = true;
-    ++joins_;
     for (std::size_t take = 2; take < kGuitars.size(); ++take)
     {
         auto& p = part (kGuitars[take]);
-        silence (p, derive (seed_, 1000 + 2 * static_cast<std::uint64_t> (joins_) + take));
+        silence (p, derive (seedOfJoin (take), 0));
         p.volume = part (Part::GuitarLeft).volume;
         p.chain.amp->reset();
         p.chain.cabinet->reset();
@@ -507,6 +518,8 @@ void Engine::startInner() noexcept
     innerBoard_->reset();
     applyLevels();
 }
+
+std::uint64_t Engine::seedOfJoin (std::size_t take) const noexcept { return derive (seed_, 1000 + 2 * static_cast<std::uint64_t> (joins_) + take); }
 
 /** What has come to its sample. */
 void Engine::applyDue() noexcept
@@ -519,7 +532,14 @@ void Engine::applyDue() noexcept
     {
         leaveAt_ = kNever;
         four_ = false;
-        for (const auto p : { Part::GuitarInnerLeft, Part::GuitarInnerRight }) part (p).queue.clear();
+        for (const auto which : { Part::GuitarInnerLeft, Part::GuitarInnerRight })
+        {
+            auto& p = part (which);
+            p.queue.clear();
+            for (std::size_t s = 0; s < p.rings.size(); ++s)
+                if (std::exchange (p.rings[s], false) && observer_ != nullptr)
+                    observer_->released (which, clock_, { 0, static_cast<std::uint8_t> (s) });
+        }
     }
 }
 
@@ -560,7 +580,7 @@ void Engine::renderStrings (std::size_t index, int offset, int n) noexcept
     static constexpr std::array<double, kNumParts> vibratoHz { 5.4, 5.7, 5.2, 5.5, 5.3 }; // no two hands shake alike
     auto& p = parts_[index];
     auto* machine = p.chain.models.machine.get();
-    const float pressure = index == static_cast<std::size_t> (Part::Bass) && lock_.string < 0 ? 0.0f : pressure_;
+    const float pressure = index == static_cast<std::size_t> (Part::Bass) && choice (ParamId::BassLock) == 0 ? 0.0f : pressure_;
     const bool shakes = pressure > 0 || p.vibrato.on;
     int done = 0;
     while (done < n)

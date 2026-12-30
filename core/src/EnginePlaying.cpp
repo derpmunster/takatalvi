@@ -51,7 +51,8 @@ void Engine::act (const Action& a) noexcept
             hand_.noteOff (offset, a.key, guitars_);
             break;
         case What::AllOff:
-            riff_.allKeysUp (static_cast<int> (std::max (a.time, riffTo_) - riffTo_));
+            // A riff player that does not run would keep this to itself, and stop the next riff with it.
+            if (riffRuns_) riff_.allKeysUp (static_cast<int> (std::max (a.time, riffTo_) - riffTo_));
             riffKeyCount_ = 0;
             hand_.allNotesOff (offset, guitars_);
             bassHand_.allNotesOff (offset, bass_);
@@ -322,7 +323,7 @@ void Engine::Fan::stroke (const Stroke& s) noexcept
 {
     const auto time = engine.clock_ + std::max (0, s.sampleOffset);
     if (! bass && ! engine.four_ && engine.innerBoard_ != nullptr && engine.choice (ParamId::GuitarTakes) == 1)
-        engine.joinAt_ = std::min (engine.joinAt_, time);
+        engine.join (time);
     engine.everyListener (bass, [&] (PartState& p)
     {
         EventQueue::Event e;

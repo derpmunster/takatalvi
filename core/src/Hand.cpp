@@ -228,29 +228,52 @@ void Hand::allNotesOff (int offset, PerformanceSink& sink) noexcept
         let (offset, s, sink);
 }
 
-/** The last root, its fifth and its octave, on strings that lie side by side as far as the tuning lets them. */
+/** The last root, its fifth and its octave, on strings that lie side by side as far as the tuning lets them: where
+    all three fit, and there as low on the neck as they go. */
 void Hand::fingerPowerChord() noexcept
 {
     const int root = root_ >= 0 && chooseString (root_, true) >= 0 ? root_ : tuning_.midi[0];
-    int string = chooseString (root, true), low = 0, high = 0;
-    for (const int above : { 0, 7, 12 })
-        for (int s = string; s >= 0 && s < tuning_.strings; ++s)
+    std::array<int, kMaxStrings> best {};
+    int most = 0, bestReach = 0, bestLow = 0;
+    for (int from = 0; from < tuning_.strings; ++from)
+    {
+        std::array<int, kMaxStrings> frets {};
+        frets.fill (-1);
+        int string = from, low = 0, high = 0, count = 0;
+        for (const int above : { 0, 7, 12 })
         {
-            const int fret = root + above - tuning_.midi[static_cast<std::size_t> (s)];
-            if (fret < 0 || fret > kMaxFret)
-                continue;
-            if (fret > 0 && low > 0 && (fret > low + kMaxStretch || fret < high - kMaxStretch))
-                continue;
-            if (fret > 0)
+            for (int s = string; s < tuning_.strings; ++s)
             {
-                low = low > 0 ? std::min (low, fret) : fret;
-                high = std::max (high, fret);
+                const int fret = root + above - tuning_.midi[static_cast<std::size_t> (s)];
+                if (fret < 0 || fret > kMaxFret)
+                    continue;
+                if (fret > 0 && low > 0 && (fret > low + kMaxStretch || fret < high - kMaxStretch))
+                    continue;
+                if (fret > 0)
+                {
+                    low = low > 0 ? std::min (low, fret) : fret;
+                    high = std::max (high, fret);
+                }
+                frets[static_cast<std::size_t> (s)] = fret;
+                string = s + 1;
+                ++count;
+                break;
             }
-            strings_[static_cast<std::size_t> (s)] = { fret, -1, false, true };
-            string = s + 1;
-            break;
+            if (count == 0)
+                break; // no place for the root from here on
         }
-    anchor_ = low;
+        const int reach = *std::max_element (frets.begin(), frets.end());
+        if (count > most || (count == most && count > 0 && reach < bestReach))
+        {
+            best = frets;
+            most = count;
+            bestReach = reach;
+            bestLow = low;
+        }
+    }
+    for (std::size_t s = 0; s < best.size() && most > 0; ++s)
+        if (best[s] >= 0) strings_[s] = { best[s], -1, false, true };
+    anchor_ = bestLow;
 }
 
 bool Hand::ringsAlone() const noexcept
