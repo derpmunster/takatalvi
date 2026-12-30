@@ -1189,3 +1189,15 @@ TEST ("views", "presets and macros at every size, for a person to look at")
         }
     }
 }
+
+TEST ("views", "every preset that comes along in the window, for a person to look at")
+{
+    Room r (isInstrument ? ui::Window::View::Play : ui::Window::View::Mix);
+    if (isInstrument) r.window.play()->showMacros (true);
+    for (int i = 0; i < r.p.presets().count(); ++i)
+    {
+        CHECK (r.p.presets().choose (i) && r.p.presets().chosen() == i);
+        r.messages();
+        picture (r.window, kind + "-preset-" + r.p.presets().chosenName().toLowerCase().toStdString());
+    }
+}

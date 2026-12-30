@@ -281,7 +281,7 @@ private:
                 newest_ = newest_ == 0 ? parts_ - 1 : newest_ - 1;
                 start_ = now - 2 * block_;
             }
-            const auto due = (steps_.size() * (place + kGrid) + block_ - 1) / block_;
+            const auto due = static_cast<std::size_t> ((steps_.size() * (place + kGrid) + block_ - 1) / block_);
             for (; done_ < std::min (due, steps_.size()); ++done_) step (steps_[done_], past);
         }
         D2 at (std::uint64_t now) const noexcept
