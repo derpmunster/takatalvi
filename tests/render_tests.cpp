@@ -180,6 +180,27 @@ TEST ("render", "a part played alone is the part as it plays in the band")
     CHECK (measure::rmsDb (b.strings[0]) <= measure::kFloorDb);
 }
 
+TEST ("render", "a macro of a preset sounds like its parameters, also when it is turned in the middle")
+{
+    std::vector<TextError> errors;
+    const auto with = parsePreset ("format: 1\nname: A\namp_drive: 0.5\nped_napa_1_low: 0.5\nboard: napa.1 |\nmacro 1: Weight 0.5 | amp_drive 0.5 | ped_napa_1_low -1\n", errors);
+    const auto turned = parsePreset ("format: 1\nname: B\namp_drive: 0.75\nped_napa_1_low: 0\nboard: napa.1 |\n", errors);
+    CHECK (with && turned && errors.empty());
+    if (! with || ! turned) return;
+    const auto e = createEngine (Engine::Mode::Instrument);
+    const auto play = [&] (const Preset& p, float macro, double at)
+    {
+        RenderSettings s;
+        if (at >= 0) s.turns.push_back ({ at, findParam ("macro_1"), -1, macro });
+        return render (*e, guitarOnly(), p, s).output.channels;
+    };
+    auto from = *with;
+    from.values[static_cast<std::size_t> (ParamId::Macro1)] = 1;
+    CHECK (play (from, 0, -1) == play (*turned, 0, -1));
+    const auto later = play (*with, 1, 1.0), still = play (*with, 0, -1);
+    CHECK (later != still && std::equal (still[0].begin(), still[0].begin() + 40000, later[0].begin()));
+}
+
 TEST ("render", "parts that do not fit together are refused with a reason")
 {
     const auto riff = readRiff ("neutral.riff"), bass = readRiff ("neutral-bass.riff");

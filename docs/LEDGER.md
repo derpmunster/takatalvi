@@ -95,3 +95,17 @@ What to listen for: Routa, sudden silence between chugs. Paine, full chugs with 
 
 - The random events found a real hang: a strum key over a string that the window had let ring. Fixed, with its own test.
 - Lightly muted notes need a harder stroke as MIDI, up to 0.8 dB. Slides on higher strings may be picked again.
+
+## 2026-12-30: presets and the keys of the bass, measured only
+
+| | Result |
+| --- | --- |
+| The first preset against the defaults, whole render | the same bytes |
+| Two macros turned against their parameters turned by hand, 100 blocks | 1.2e-7 apart |
+| 300 random choices of presets and macros while it plays: allocations / loudest sample | 0 / 0.84 (effect 0.99) |
+| A preset saved, read and played by another plugin | the same bytes |
+| 96 storms of 10,000 events with `keys_play` changing | nothing hangs |
+| Window opened and closed 100 times on the stand-in FL Studio, before presets | 0 KB kept |
+
+- **The Mac's window test** was wrong, not the window: macOS sent the real pointer's place in the middle of the test's drag. With that pointer parked and its messages left out, 20 of 20 runs pass on a Mac, and `main` is green on both systems.
+- The test that a controller learns failed once on a busy computer. It waited a fixed 40 ms for a clock that a thread of JUCE's drives. It now waits until the clock has come.

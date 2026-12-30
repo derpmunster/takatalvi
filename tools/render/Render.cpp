@@ -31,14 +31,44 @@ static std::optional<double> median (std::vector<double> v)
     return v.size() % 2 ? v[m] : 0.5 * (v[m - 1] + v[m]);
 }
 
-static void applyPreset (Engine& engine, const Preset& preset)
+namespace {
+/** Every knob where the preset or a hand has put it, and what the macros add, as the plugin does it. */
+class Knobs
 {
-    for (const auto& info : paramTable())
-        engine.setParam (info.param, preset.values[static_cast<std::size_t> (info.param)]);
-    for (std::size_t i = 0; i < preset.pedals.size(); ++i)
-        engine.setPedalParam (static_cast<int> (i), preset.pedals[i]);
+public:
+    explicit Knobs (const Preset& p) : values_ (p.values), pedals_ (p.pedals), macros_ (p.macros), more_ (values_.size()), morePedals_ (pedals_.size()) {}
+    void set (ParamId id, float v) { values_[static_cast<std::size_t> (id)] = v; }
+    void turn (const Turn& t)
+    {
+        if (t.param != nullptr) set (t.param->param, t.value);
+        else                    pedals_[static_cast<std::size_t> (t.pedal)] = t.value;
+    }
+    void pass (Engine& engine)
+    {
+        MacroTable::Places places;
+        for (int i = 0; i < kNumMacros; ++i) places[static_cast<std::size_t> (i)] = values_[static_cast<std::size_t> (macroParam (i))];
+        macros_.add (places, more_.data(), morePedals_.data());
+        for (const auto& info : paramTable()) engine.setParam (info.param, now (info.param));
+        for (std::size_t i = 0; i < pedals_.size(); ++i)
+            engine.setPedalParam (static_cast<int> (i), std::clamp (pedals_[i] + morePedals_[i], 0.0f, pedalParams()[i].max()));
+    }
+    float now (ParamId id) const { return values_[static_cast<std::size_t> (id)] + more_[static_cast<std::size_t> (id)]; }
+
+private:
+    std::array<float, kNumParams> values_;
+    std::vector<float> pedals_;
+    MacroTable macros_;
+    std::vector<float> more_, morePedals_;
+};
+}
+
+static Knobs applyPreset (Engine& engine, const Preset& preset)
+{
+    Knobs knobs (preset);
+    knobs.pass (engine);
     engine.setBoard (BoardKind::Guitar, preset.board);
     engine.setBoard (BoardKind::Bass, preset.bassBoard);
+    return knobs;
 }
 
 static std::vector<float> monoOf (const Audio& a)
@@ -131,15 +161,16 @@ struct Recorder final : PerformanceObserver
 
 Rendered render (Engine& engine, const Session& session, const Preset& preset, const RenderSettings& s)
 {
-    applyPreset (engine, preset);
+    auto knobs = applyPreset (engine, preset);
     if (s.cabinet) engine.setOwnCabinet (*s.cabinet);
-    if (session.bass) engine.setParam (ParamId::BassLock, 0);
+    if (session.bass) knobs.set (ParamId::BassLock, 0);
+    knobs.pass (engine);
     if (session.guitar) engine.setTuning (session.guitar->tuning);
     if (session.bass) engine.setBassTuning (session.bass->tuning);
     engine.prepare (s.rate, s.block);
     engine.reset (s.seed);
 
-    const float place = preset.values[static_cast<std::size_t> (ParamId::PickPosition)];
+    const float place = std::clamp (knobs.now (ParamId::PickPosition), 0.0f, 1.0f);
     const auto guitar = session.guitar ? scheduleRiff (*session.guitar, s.rate, place) : std::vector<TimedEvent> {};
     const auto bass = session.bass ? scheduleRiff (*session.bass, s.rate, place) : std::vector<TimedEvent> {};
 
@@ -188,8 +219,10 @@ Rendered render (Engine& engine, const Session& session, const Preset& preset, c
         for (; reorder != s.reorders.end() && due (reorder->seconds) <= at; ++reorder)
             engine.setBoard (reorder->board, reorder->order);
         for (; turn != s.turns.end() && due (turn->seconds) <= at; ++turn)
-            if (turn->param != nullptr) engine.setParam (turn->param->param, turn->value);
-            else                        engine.setPedalParam (turn->pedal, turn->value);
+        {
+            knobs.turn (*turn);
+            knobs.pass (engine);
+        }
         auto n = std::min (total - at, block); // the moves come at the same sample whatever the block size
         if (reorder != s.reorders.end()) n = std::min (n, due (reorder->seconds) - at);
         if (turn != s.turns.end()) n = std::min (n, due (turn->seconds) - at);
