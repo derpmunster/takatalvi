@@ -238,3 +238,11 @@ What was changed, measured. Nobody has heard it yet.
 | Slides, over 9 kHz | the first version of the new slide clicked, -58.5 dBFS, louder than a pick stroke. The test found it: the fret's damping went in steps. Now -75.8 |
 | Tests changed | halfway through a bend 143 cents is expected instead of 100, and touch moves a note 25 to 60 cents instead of 12 to 40, both from the recordings. The machine layer is compared with the string over three turns instead of one, with the same limit |
 | Default render of Murtuma with its bass | the same samples as before |
+
+### Listening page, round four (2026-12-31)
+
+All 15 items of the round are "good", without a word: Suo, Mursu, Kelo, Rakka, Palo, Järkäle, Vaara, Hiisi, Jääsaha, Kuura, all presets in a mix, Kajastus, Terä, Huurre and the Kiskot solo.
+
+The stand-in FL Studio failed once on Windows: "Mod Y is the picking position" compared one stroke near the bridge with one near the neck, 18.6 and 18.2 % of the sound high up, where the run before had 22.6 and 17.2. The strokes are different every time. It compares eight of each now, with the same limit, and also says which way round they have to be.
+
+Another check of the same host failed once on Linux: the pitch of the bass's lowest note, through a driven amp. In 180 tries one reading was 26 cents off and one 19, the rest within 7. It takes the middle one of three readings now, with the same limit of 20 cents: in 240 tries one was 17 off, the rest within 6.

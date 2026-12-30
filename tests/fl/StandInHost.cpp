@@ -16,6 +16,7 @@
 #include "measure/Measure.h"
 #include <fp_plugclass.h>
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -489,9 +490,24 @@ void testNotes()
         const auto open = play (100, 0, -1, 0), tight = play (100, 0, 1, 0);
         say ("Mod X: the last 0.2 s of a note lie ", tail (*open), " dB under its start when open, ", tail (*centre), " as played, ", tail (*tight), " when tight");
         check (tail (*tight) < tail (*open) - 6, "Mod X is the palm");
-        const auto bridge = play (128, 0, 0, -1), neck = play (128, 0, 0, 1);
-        say ("Mod Y: ", 100 * bright (bridge->left), " % lies high at the bridge, ", 100 * bright (neck->left), " % at the neck");
-        check (std::abs (db (bright (bridge->left), bright (neck->left))) > 1, "Mod Y is the picking position");
+        // No two strokes land in the same place, and once on Windows one of each was 0.1 dB apart. So eight of each are compared.
+        const auto struck = [] (float modY)
+        {
+            Channel c;
+            double sum = 0;
+            for (int i = 0; i < 8; ++i)
+            {
+                auto& v = c.on (40, 128, 0, 0, modY);
+                c.run (0.4);
+                sum += bright (c.last (0.35)) / 8;
+                c.off (v);
+                c.run (0.2);
+            }
+            return sum;
+        };
+        const double bridge = struck (-1), neck = struck (1);
+        say ("Mod Y: ", 100 * bridge, " % lies high at the bridge, ", 100 * neck, " % at the neck");
+        check (db (bridge, neck) > 1, "Mod Y is the picking position");
         const double fine = cents (play (128, 0, 0, 0, 45.4f)->last (0.4), 45.4), plain = cents (play (128, 0, 0, 0, 45)->last (0.4), 45);
         say ("fine pitch: 40 cents up is ", 40 + fine - plain, " up");
         check (std::abs (fine - plain) < 8, "a note's own fine pitch");
@@ -593,7 +609,11 @@ void testNotes()
         c.choose ("Keys play", "Bass");
         auto& low = c.on (23, 128);
         c.run (1.5); // the driven amp hides the pitch of the first half second
-        const double off = cents (c.last (0.5), 23);
+        // Half a second holds only 15 turns of this note through a driven amp, and one reading in ninety is 20 cents beside: so the middle one of three.
+        std::array<double, 3> offs {};
+        for (auto& o : offs) { o = cents (c.last (0.5), 23); c.run (0.25); }
+        std::sort (offs.begin(), offs.end());
+        const double off = offs[1];
         c.off (low);
         c.run (0.8);
         const double silence = rms (c.last (0.1));
