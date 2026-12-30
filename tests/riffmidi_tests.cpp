@@ -420,7 +420,7 @@ TEST ("riffmidi", "whatever is written, every note comes once, at its time, and 
             const int beat = pick (2 * beats);
             const double room = 2 * beats - beat - 0.75, length = std::min (0.01 + 3 * static_cast<double> (dice.uniform()), room);
             events += std::to_string (1 + beat / beats) + "." + std::to_string (1 + beat % beats) + "." + std::to_string (240 * pick (4)) + " " + std::to_string (1 + pick (9)) + " "
-                    + std::to_string (pick (3) == 0 ? 0 : base + pick (6)) + (pick (2) ? " u " : " d ") + std::to_string (pick (2) * dice.uniform()) + " " + std::to_string (std::max (0.01, length)) + " "
+                    + std::to_string (pick (3) == 0 ? 0 : base + pick (6)) + (pick (2) ? " u " : " d ") + std::to_string (pick (2) ? dice.uniform() : 0.0f) + " " + std::to_string (std::max (0.01, length)) + " "
                     + std::to_string (dice.uniform()) + " " + arts[pick (static_cast<int> (std::size (arts)))] + "\n";
         }
         std::vector<TextError> errors;

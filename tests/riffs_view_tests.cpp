@@ -396,6 +396,17 @@ TEST ("views", "every control can learn a controller, shows that it waits, and f
     CHECK (! model.getChildComponent (0)->keyPressed (enter) && model.getChildComponent (0)->keyPressed (escape));
     CHECK (ties.learning().isEmpty() && ui::learningControl (drive) == nullptr && model.getNumChildComponents() == 0 && ties.ties().empty());
 
+    // Nothing waits where nobody sees it.
+    for (const bool closes : { false, true })
+    {
+        choose (menuOf (drive), "Learn controller");
+        CHECK (ui::learningControl (r.window) == &drive);
+        if (closes) r.window.setVisible (false); else r.window.show (ui::Window::View::Pedals);
+        CHECK (ties.learning().isEmpty() && ui::learningControl (r.window) == nullptr && drive.getNumChildComponents() == 0);
+        r.window.setVisible (true);
+        r.window.show (ui::Window::View::Mix);
+    }
+
     // A controller moves: it is tied, and the mark is gone.
     choose (menuOf (drive), "Learn controller");
     r.run (1, { cc (21, 90) });
@@ -941,6 +952,14 @@ TEST ("views", "a riff that plays draws only what moves, and the same as if it d
         best = juce::jmin (best, juce::Time::getMillisecondCounterHiRes() - start);
     }
     std::cout << "    the whole Mix view at 200 %: " << best << " ms\n";
+}
+
+TEST ("views", "the window's own letters have every sign of the tab, so that no other font stands in")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    for (const bool heavy : { false, true })
+        for (const juce::juce_wchar c : juce::String::fromUTF8 ("0123456789<>[]#-/.,:\xc2\xb7\xc2\xbc\xc2\xbd\xc2\xbe\xe2\x80\xa6"))
+            if (! ui::font (14, heavy).getTypefacePtr()->getNominalGlyphForCodepoint (c)) { std::cout << "    no " << juce::String::charToString (c) << "\n"; CHECK (false); }
 }
 
 TEST ("views", "the Riffs view at every size, for a person to look at")

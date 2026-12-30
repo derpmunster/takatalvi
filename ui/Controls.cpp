@@ -20,7 +20,8 @@ namespace {
 
 const juce::Identifier controllersProperty { "controllers" };
 
-/** Lies on the control that waits for its controller, and says so. Gone when the waiting is over. */
+/** Lies on the control that waits for its controller, and says so. Gone when the waiting is over, which is also when
+    nobody can see it any more. */
 class WaitingMark final : public juce::Component
 {
 public:
@@ -31,6 +32,8 @@ public:
         setTitle ("Waits for a controller");
         setDescription ("Move a controller, or press Escape");
     }
+    /** From when it is in its place. */
+    void watch() { watch_ = std::make_unique<Watch> (*this); }
 
     void paint (juce::Graphics& g) override
     {
@@ -55,9 +58,25 @@ public:
     void parentSizeChanged() override { setBounds (getParentComponent()->getLocalBounds()); }
 
 private:
+    struct Watch final : juce::ComponentMovementWatcher
+    {
+        explicit Watch (WaitingMark& m) : ComponentMovementWatcher (&m), mark (m) {}
+        void componentMovedOrResized (bool, bool) override {}
+        void componentPeerChanged() override {}
+        void componentVisibilityChanged() override {}
+        void componentVisibilityChanged (juce::Component&) override
+        {
+            for (const juce::Component* c = &mark; c != nullptr; c = c->getParentComponent())
+                if (! c->isVisible()) { mark.end(); return; }
+        }
+        using ComponentMovementWatcher::componentMovedOrResized;
+        WaitingMark& mark;
+    };
+
     void end() { const auto f = giveUp_; f(); } // which deletes this
 
     const std::function<void()> giveUp_;
+    std::unique_ptr<Watch> watch_;
 };
 
 /** What a parent holds for the controls in it: the controllers, and which control waits for one. */
@@ -86,6 +105,7 @@ public:
         mark_ = std::make_unique<WaitingMark> ([this] { stop(); });
         control.addAndMakeVisible (*mark_);
         mark_->setBounds (control.getLocalBounds());
+        mark_->watch();
         if (mark_->isShowing()) mark_->grabKeyboardFocus();
         juce::AccessibilityHandler::postAnnouncement (parameter.getName (64) + " waits for a controller. Move one, or press Escape", juce::AccessibilityHandler::AnnouncementPriority::high);
     }
