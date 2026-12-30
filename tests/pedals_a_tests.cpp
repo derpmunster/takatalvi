@@ -14,7 +14,7 @@ using namespace tkt::bench;
 
 namespace {
 
-constexpr std::array kMine { PedalType::Routa, PedalType::Paine, PedalType::Isku, PedalType::Pakkanen, PedalType::Ahjo, PedalType::Halla };
+constexpr std::array kMine { PedalType::Routa, PedalType::Paine, PedalType::Isku, PedalType::Pakkanen, PedalType::Ahjo, PedalType::Halla, PedalType::Railo };
 
 struct Case { PedalType type; int mode; };
 std::vector<Case> cases()
@@ -128,19 +128,21 @@ TEST ("pedals_a", "no latency, and the output does not depend on the blocks")
 TEST ("pedals_a", "the same sound at every rate")
 {
     for (const auto& c : cases())
-    {
-        std::vector<double> reference;
-        double worst = 0;
-        for (const int rate : { 48000, 44100, 88200, 96000, 192000 })
+        for (const bool up : { false, true })
         {
-            const auto x = drawnRiff (rate);
-            const auto bands = thirds (pedal (c.type, with (c), { x, x }, x, rate).l, rate);
-            if (reference.empty()) { reference = bands; continue; }
-            for (std::size_t i = 0; i < bands.size(); ++i)
-                if (std::abs (bands[i] - reference[i]) > std::abs (worst)) worst = bands[i] - reference[i];
+            if (up && c.type != PedalType::Railo) continue; // Railo's octave above is off by default
+            std::vector<double> reference;
+            double worst = 0;
+            for (const int rate : { 48000, 44100, 88200, 96000, 192000 })
+            {
+                const auto x = drawnRiff (rate);
+                const auto bands = thirds (pedal (c.type, with (c, up ? Knobs { { knobOf (c.type, "up"), 0.6f } } : Knobs {}), { x, x }, x, rate).l, rate);
+                if (reference.empty()) { reference = bands; continue; }
+                for (std::size_t i = 0; i < bands.size(); ++i)
+                    if (std::abs (bands[i] - reference[i]) > std::abs (worst)) worst = bands[i] - reference[i];
+            }
+            CHECK_NEAR (nameOf (c) + (up ? " with the octave above" : "") + ", worst third octave at 44.1 to 192 kHz, dB", worst, 0, 0.5);
         }
-        CHECK_NEAR (nameOf (c) + ", worst third octave at 44.1 to 192 kHz, dB", worst, 0, 0.5);
-    }
 }
 
 TEST ("pedals_a", "no click when a knob or the mode moves")
@@ -246,6 +248,7 @@ TEST ("pedals_a", "a 5 kHz tone at full drive has its false tones 60 dB down")
     for (const auto& c : cases())
         for (const int rate : { 44100, 48000, 96000 })
         {
+            if (c.type == PedalType::Railo) continue; // half and double the tone are meant there: it has its own test
             const double hz = measure::aliasTestFrequency (5000, rate);
             const auto x = sine (hz, 0.25, 1.0 + static_cast<double> (measure::kAliasLength) / rate, rate);
             // Every pedal at the setting that bends the wave most.
@@ -423,4 +426,92 @@ TEST ("pedals_a", "Halla holds a note up, then chokes it, and is silent in rests
     const auto torn = pedal (PedalType::Halla, { { knobOf (PedalType::Halla, "tear"), 1.0f } }, { x, x }, x, 48000).l;
     const auto whole = pedal (PedalType::Halla, { { knobOf (PedalType::Halla, "tear"), 0.0f } }, { x, x }, x, 48000).l;
     CHECK (fall (torn, 0.2, 0.8) < fall (whole, 0.2, 0.8) - 15);
+}
+
+namespace {
+/** What is not within 3 Hz of a multiple of these tones, against everything between 15 Hz and 2.4 kHz, from 0.15 to 1.15 s after a note at 0.2 s. */
+double besideTheLines (const Buffer& x, std::initializer_list<double> tones)
+{
+    std::vector<std::complex<double>> f (1 << 18);
+    for (std::size_t i = 0; i < 48000; ++i) f[i] = static_cast<double> (x[at (0.35, 48000) + i]) * (0.5 - 0.5 * std::cos (2 * std::numbers::pi * static_cast<double> (i) / 48000));
+    measure::fft (f);
+    double all = 0, beside = 0;
+    const double step = 48000.0 / static_cast<double> (f.size());
+    for (auto k = static_cast<std::size_t> (15 / step); static_cast<double> (k) * step < 2400; ++k)
+    {
+        const double hz = static_cast<double> (k) * step, power = std::norm (f[k]);
+        all += power;
+        if (std::none_of (tones.begin(), tones.end(), [hz] (double tone) { return std::abs (hz - tone * std::round (hz / tone)) < 3; })) beside += power;
+    }
+    return 10 * std::log10 (beside / all);
+}
+}
+
+TEST ("pedals_a", "Railo's octaves are octaves, on a palm-muted C#1 and on power chords")
+{
+    const int down = knobOf (PedalType::Railo, "down"), up = knobOf (PedalType::Railo, "up"), dry = knobOf (PedalType::Railo, "dry"), tone = knobOf (PedalType::Railo, "tone");
+    const auto note = [] (int string, int fret, float palm) { return Note { 0.2, string, fret, palm, 0.8f }; };
+    struct Played { const char* name; std::vector<Note> notes; double root; };
+    for (const auto& [name, notes, root] : { Played { "C#1", { note (0, 0, 0) }, 34.65 }, { "palm-muted C#1", { note (0, 0, 0.7f) }, 34.65 }, { "E2", { note (3, 0, 0) }, 82.41 },
+                                             { "C#1 and G#1", { note (0, 0, 0), note (1, 2, 0) }, 34.65 }, { "E2 and B2", { note (3, 0, 0), note (4, 2, 0) }, 82.41 } })
+    {
+        // Of a fifth the root and the fifth meet at half the root, and their octaves at a quarter of it below and at the root above.
+        const bool chord = notes.size() > 1;
+        const auto x = strings (notes, 1.8, 48000);
+        const auto play = [&x] (Knobs knobs) { return pedal (PedalType::Railo, knobs, { x, x }, x, 48000).l; };
+        const auto low = play ({ { down, 1.0f }, { up, 0.0f }, { dry, 0.0f }, { tone, 1.0f } }), high = play ({ { down, 0.0f }, { up, 1.0f }, { dry, 0.0f }, { tone, 1.0f } });
+        const double fifth = 1.4983 * root; // tempered
+        const auto beside = [&] (const Buffer& b, double times) { return chord ? besideTheLines (b, { times * root, times * fifth }) : besideTheLines (b, { times * root }); };
+        const double in = beside (x, 1), below = beside (low, 0.5), above = beside (high, 2);
+        std::cout << "    " << name << ", beside the lines: in " << in << ", octave below " << below << ", above " << above << " dB\n";
+        CHECK (below < std::max (in + 6, -30.0));
+        CHECK (above < std::max (in + 6, -30.0));
+        CHECK_NEAR (std::string (name) + ", level of the octave above, dB", rms (high, 0.35, 1.35) - rms (x, 0.35, 1.35), 0, 1.5);
+        CHECK (rms (low, 0.35, 1.35) > rms (x, 0.35, 1.35) - 3); // what falls under 28 Hz is taken out
+    }
+}
+
+TEST ("pedals_a", "Railo's octaves come with the stroke and go with the hand")
+{
+    std::vector<Note> notes;
+    for (int i = 0; i < 8; ++i) notes.push_back ({ 0.5 * i, 0, 0, 0.7f, 0.85f, 0.5 * i + 0.3 });
+    const auto x = strings (notes, 4, 48000);
+    const auto mean = [] (const Buffer& b, double from, double to) { double sum = 0; for (int i = 2; i < 8; ++i) sum += rms (b, 0.5 * i + from, 0.5 * i + to) / 6; return sum; };
+    for (const bool above : { false, true })
+    {
+        const auto y = pedal (PedalType::Railo, { { 0, above ? 0.0f : 1.0f }, { 1, above ? 1.0f : 0.0f }, { 2, 0.0f }, { 3, 1.0f } }, { x, x }, x, 48000).l;
+        const double start = mean (y, 0, 0.015) - mean (x, 0, 0.015), end = mean (y, 0.4, 0.45) - mean (y, 0, 0.1);
+        std::cout << "    octave " << (above ? "above" : "below") << ": first 15 ms against the string " << start << " dB, 0.1 s after the hand " << end << " dB\n";
+        CHECK (start > -3);
+        CHECK (end < -50);
+    }
+}
+
+TEST ("pedals_a", "Railo makes half and double a tone, and nothing else")
+{
+    for (const int rate : { 44100, 48000, 96000 })
+        for (const double hz : { 69.3, 220.0, 440.0, 1318.5, 5000.0, 9000.0, 16000.0, 20000.0 })
+        {
+            const auto x = sine (hz, 0.25, 2.5, rate);
+            const auto y = pedal (PedalType::Railo, { { 0, 1.0f }, { 1, 1.0f }, { 2, 1.0f }, { 3, 1.0f } }, { x, x }, x, rate).l;
+            std::vector<std::complex<double>> f (1 << 16);
+            for (std::size_t i = 0; i < f.size(); ++i)
+            {
+                const double w = 2 * std::numbers::pi * static_cast<double> (i) / static_cast<double> (f.size());
+                f[i] = static_cast<double> (y[static_cast<std::size_t> (rate) + i]) * (0.42 - 0.5 * std::cos (w) + 0.08 * std::cos (2 * w));
+            }
+            measure::fft (f);
+            // The highest note is 1319 Hz. Above that the period can't be told, and each jump leaves its marks around the lines.
+            const double close = hz < 2000 ? 12 : 400;
+            double most = 0, own = 0, at = 0;
+            for (std::size_t k = 8; k < f.size() / 2; ++k)
+            {
+                const double here = static_cast<double> (k) * rate / static_cast<double> (f.size()), power = std::norm (f[k]);
+                if (std::abs (here - hz) < close) own = std::max (own, power);
+                else if (std::abs (here - hz / 2) > close && std::abs (here - 2 * hz) > close && power > most) { most = power; at = here; }
+            }
+            const double worst = 10 * std::log10 (most / own);
+            std::cout << "    " << hz << " Hz at " << rate << ": worst " << worst << " dB at " << at << " Hz\n";
+            CHECK (worst < (at > 11000 ? -20 : hz < 2000 ? -45 : -60)); // what the reading adds of the very top stays there
+        }
 }
