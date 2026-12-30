@@ -1,4 +1,5 @@
 #include "Test.h"
+#include <InstrumentPicture.h>
 #include <PluginProcessor.h>
 #include <Window.h>
 #include <algorithm>
@@ -1425,6 +1426,27 @@ TEST ("playview", "what a picture costs, still and with nine strings that swing"
                   << " ms; nine strings that swing " << all << " ms a picture, at most " << most << " ms\n";
         CHECK (all < 16.0 * 4); // 60 a second with room to spare, also on a slow machine that does other things
     }
+}
+
+TEST ("playview", "the skull alone, for the icon and the installer")
+{
+    // installer/pictures.py makes the program's icon and the installer's pictures from it.
+    const ui::InstrumentPicture skull { ui::Instrument::of (InstrumentKind::Rhythm) };
+    const auto all = skull.bounds().expanded (3);
+    constexpr float scale = 4;
+    juce::Image image (juce::Image::ARGB, juce::roundToInt (all.getWidth() * scale), juce::roundToInt (all.getHeight() * scale), true, juce::SoftwareImageType());
+    {
+        juce::Graphics g (image);
+        g.addTransform (juce::AffineTransform::translation (-all.getX(), -all.getY()).scaled (scale));
+        skull.draw (g);
+    }
+    CHECK (image.getPixelAt (1, 1).isTransparent() && ! image.getPixelAt (image.getWidth() / 2, image.getHeight() / 2).isTransparent());
+    if (folder() == juce::File()) return;
+    folder().createDirectory();
+    const auto file = folder().getChildFile ("skull-alone.png");
+    file.deleteFile();
+    juce::FileOutputStream out (file);
+    CHECK (juce::PNGImageFormat().writeImageToStream (image, out));
 }
 
 TEST ("playview", "pictures of all six instruments, still and sounding")

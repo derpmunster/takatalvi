@@ -59,6 +59,7 @@ function(tkt_add_plugin target)
         PRODUCT_NAME "${arg_PRODUCT}"
         PLUGIN_NAME "${arg_PRODUCT}"
         DESCRIPTION "${arg_PRODUCT}"
+        ICON_BIG "${PROJECT_SOURCE_DIR}/installer/windows/pictures/takatalvi.png"
         COMPANY_NAME "${TKT_COMPANY_NAME}"
         BUNDLE_ID "${arg_BUNDLE}"
         PLUGIN_MANUFACTURER_CODE ${TKT_MANUFACTURER_CODE}
