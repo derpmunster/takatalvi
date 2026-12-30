@@ -1,9 +1,11 @@
 #include "Board.h"
+#include "KindSwitch.h"
 #include <tkt/DenormalGuard.h>
 #include <tkt/Engine.h>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 namespace tkt {
 
@@ -18,25 +20,50 @@ static std::uint64_t derive (std::uint64_t seed, std::uint64_t index) noexcept
     return z ^ (z >> 31u);
 }
 
-static std::vector<Processor*> present (std::initializer_list<Processor*> all)
+/** The guitars by take, and of a board's lanes: first the two that always play, then the inner two. */
+static constexpr std::array<Part, 4> kGuitars { Part::GuitarLeft, Part::GuitarRight, Part::GuitarInnerLeft, Part::GuitarInnerRight };
+
+Engine::Chain::Chain() : amp (std::make_unique<KindSwitch>()), cabinet (std::make_unique<KindSwitch>()) {}
+Engine::Chain::Chain (GuitarChain m) : Chain() { models = std::move (m); }
+Engine::Chain::~Chain() = default;
+Engine::Chain::Chain (Chain&&) noexcept = default;
+Engine::Chain& Engine::Chain::operator= (Chain&&) noexcept = default;
+
+int Engine::Chain::latency() const noexcept
 {
-    std::vector<Processor*> out;
-    for (auto* p : all)
-        if (p != nullptr) out.push_back (p);
-    return out;
+    const auto of = [] (const Kinds& kinds)
+    {
+        int most = 0;
+        for (const auto& p : kinds.models) most = std::max (most, p->latencySamples());
+        return most;
+    };
+    return (models.gate != nullptr ? models.gate->latencySamples() : 0) + of (models.amp) + of (models.cabinet);
 }
 
-Engine::Engine (Models m) : mode_ (Mode::Instrument), models_ (std::move (m)), pedals_ (std::make_unique<PedalValues>()),
-                             boards_ { std::make_unique<Board> (2, *pedals_), std::make_unique<Board> (1, *pedals_) }, parts_ (kNumParts)
+void Engine::Chain::process (float* l, float* r, int n, const Context& context, float* spareL, float* spareR) noexcept
 {
-    part (Part::GuitarLeft).strings = std::move (models_.guitarLeft);
-    part (Part::GuitarRight).strings = std::move (models_.guitarRight);
-    part (Part::Bass).strings = std::move (models_.bass);
-    const auto& l = models_.left;
-    const auto& r = models_.right;
-    part (Part::GuitarLeft).chain = present ({ l.gate.get(), l.amp.get(), l.cabinet.get() });
-    part (Part::GuitarRight).chain = present ({ r.gate.get(), r.amp.get(), r.cabinet.get() });
-    part (Part::Bass).chain = present ({ models_.bassRig.get() });
+    if (models.gate != nullptr) models.gate->process (l, r, n, context);
+    amp->process (l, r, n, context, spareL, spareR);
+    cabinet->process (l, r, n, context, spareL, spareR);
+}
+
+Engine::Engine (Models m) : mode_ (Mode::Instrument), master_ (std::move (m.master)), pedals_ (std::make_unique<PedalValues>()),
+                            boards_ { std::make_unique<Board> (2, *pedals_), std::make_unique<Board> (1, *pedals_) }, parts_ (kNumParts)
+{
+    const auto fill = [this] (Part p, std::unique_ptr<StringInstrument>& strings, GuitarChain&& chain)
+    {
+        part (p).strings = std::move (strings);
+        part (p).chain = Chain (std::move (chain));
+    };
+    fill (Part::GuitarLeft, m.guitarLeft, std::move (m.left));
+    fill (Part::GuitarRight, m.guitarRight, std::move (m.right));
+    fill (Part::Bass, m.bass, { nullptr, std::move (m.bassRig), nullptr });
+    if (m.guitarInnerLeft != nullptr && m.guitarInnerRight != nullptr)
+    {
+        fill (Part::GuitarInnerLeft, m.guitarInnerLeft, std::move (m.innerLeft));
+        fill (Part::GuitarInnerRight, m.guitarInnerRight, std::move (m.innerRight));
+        innerBoard_ = std::make_unique<Board> (2, *pedals_);
+    }
 
     for (const auto& info : paramTable())
         params_[static_cast<std::size_t> (info.param)] = info.def;
@@ -45,20 +72,25 @@ Engine::Engine (Models m) : mode_ (Mode::Instrument), models_ (std::move (m)), p
 }
 
 Engine::Engine (GuitarChain chain) : mode_ (Mode::Effect), pedals_ (std::make_unique<PedalValues>()),
-                                     boards_ { std::make_unique<Board> (1, *pedals_), std::make_unique<Board> (1, *pedals_) }
+                                     boards_ { std::make_unique<Board> (1, *pedals_), std::make_unique<Board> (1, *pedals_) }, effect_ (std::move (chain))
 {
-    models_.left = std::move (chain);
     for (const auto& info : paramTable())
         params_[static_cast<std::size_t> (info.param)] = info.def;
 }
 
 Engine::~Engine() = default;
 
-std::vector<Processor*> Engine::processors() const
+template <typename Function> void Engine::everyGuitar (Function&& f) noexcept
 {
-    const auto& m = models_;
-    return present ({ m.left.gate.get(), m.left.amp.get(), m.left.cabinet.get(),
-                      m.right.gate.get(), m.right.amp.get(), m.right.cabinet.get(), m.bassRig.get(), m.master.get() });
+    for (std::size_t take = 0; take < kGuitars.size() && ! parts_.empty(); ++take)
+        if (auto& p = part (kGuitars[take]); p.strings != nullptr) f (p, take);
+}
+
+/** `plays` is false for the inner takes while there are two. */
+template <typename Function> void Engine::everyChain (Function&& f) noexcept
+{
+    if (mode_ == Mode::Effect) f (effect_, std::size_t { 0 }, true);
+    else everyGuitar ([&] (PartState& p, std::size_t take) { f (p.chain, take, take < 2 || four_); });
 }
 
 void Engine::prepare (double sampleRate, int maxBlock)
@@ -66,96 +98,251 @@ void Engine::prepare (double sampleRate, int maxBlock)
     sampleRate_ = sampleRate;
     maxBlock_ = std::max (1, maxBlock);
     rampSteps_ = std::max (1, static_cast<int> (0.02 * sampleRate));
+    vibratoStep_ = std::max (1, static_cast<int> (std::lround (0.004 * sampleRate)));
     const auto size = static_cast<std::size_t> (maxBlock_);
-    for (auto* v : { &clean_, &rigL_, &rigR_, &rigClean_ }) v->assign (size, 0.0f);
+    for (auto* v : { &clean_, &rigL_, &rigR_, &rigClean_, &spareL_, &spareR_ }) v->assign (size, 0.0f);
 
     hand_.prepare (sampleRate);
     bassHand_.prepare (sampleRate);
-    for (auto* p : processors())
-        p->prepare (sampleRate, maxBlock_);
-
-    const auto latencyOf = [] (const std::vector<Processor*>& chain)
+    riff_.prepare (sampleRate);
+    chooseKinds (true); // nothing fades any more, so that a new cabinet need not wait
+    takeNews();
+    const auto prepareChain = [&] (Chain& c)
     {
-        int sum = 0;
-        for (const auto* p : chain) sum += p->latencySamples();
-        return sum;
+        c.every ([&] (Processor& p) { p.prepare (sampleRate, maxBlock_); });
+        for (auto* s : { c.amp.get(), c.cabinet.get() }) s->prepare (sampleRate);
+        // Every cabinet is one model for good (Models.h, parameter 2), and the switch goes from one to the other.
+        const auto& cabinets = c.models.cabinet.models;
+        for (std::size_t i = 0; i < cabinets.size() && cabinets.size() > 1; ++i)
+            cabinets[i]->setParam (2, static_cast<float> (i) / 2.0f);
     };
+    if (own_ != nullptr)
+        for (auto& p : own_->takes) p->prepare (sampleRate, maxBlock_);
 
     if (mode_ == Mode::Effect)
     {
-        const auto& c = models_.left;
-        partLatency_ = latency_ = latencyOf (present ({ c.gate.get(), c.amp.get(), c.cabinet.get() }));
+        prepareChain (effect_);
+        partLatency_ = latency_ = effect_.latency();
     }
     else
     {
+        if (master_ != nullptr) master_->prepare (sampleRate, maxBlock_);
         partLatency_ = 0;
-        for (const auto& p : parts_)
-            partLatency_ = std::max (partLatency_, latencyOf (p.chain));
-        latency_ = partLatency_ + (models_.master != nullptr ? models_.master->latencySamples() : 0);
+        for (auto& p : parts_)
+        {
+            prepareChain (p.chain);
+            partLatency_ = std::max (partLatency_, p.chain.latency());
+        }
+        latency_ = partLatency_ + (master_ != nullptr ? master_->latencySamples() : 0);
 
         for (auto& p : parts_)
         {
-            p.strings->prepare (sampleRate, maxBlock_);
+            for (auto* v : { &p.clean, &p.layer, &p.l, &p.r }) v->assign (size, 0.0f);
             p.take.prepare (sampleRate);
-            p.clean.assign (size, 0.0f);
-            p.l.assign (size, 0.0f);
-            p.r.assign (size, 0.0f);
-            p.delay.assign (static_cast<std::size_t> (partLatency_ - latencyOf (p.chain)), 0.0f);
+            p.delay.assign (static_cast<std::size_t> (partLatency_ - p.chain.latency()), 0.0f);
+            if (p.strings != nullptr) p.strings->prepare (sampleRate, maxBlock_);
+            if (auto* machine = p.chain.models.machine.get()) machine->prepare (sampleRate, maxBlock_);
         }
     }
 
     for (auto& b : boards_) b->prepare (sampleRate, maxBlock_);
+    if (innerBoard_ != nullptr) innerBoard_->prepare (sampleRate, maxBlock_);
     for (const auto& info : paramTable())
         applyParam (info.param);
     reset (1);
 }
 
-void Engine::setBoard (BoardKind kind, const BoardOrder& order) { boardOf (kind).setOrder (order); }
+//============================================================================== from outside the audio thread
+void Engine::setBoard (BoardKind kind, const BoardOrder& order)
+{
+    boardOf (kind).setOrder (order);
+    if (kind == BoardKind::Guitar && innerBoard_ != nullptr)
+    {
+        auto before = order; // the pedals behind the amp are one set for all takes
+        before.count = before.beforeAmp;
+        innerBoard_->setOrder (before);
+    }
+}
 BoardOrder Engine::board (BoardKind kind) const { return boardOf (kind).order(); }
-void Engine::collect() { for (auto& b : boards_) b->collect(); }
-bool Engine::isChanging() const noexcept { return boards_[0]->isChanging() || boards_[1]->isChanging(); }
-void Engine::setPedalFactory (PedalFactory f) { for (auto& b : boards_) b->setFactory (f); }
+
+void Engine::setPedalFactory (PedalFactory f)
+{
+    for (auto& b : boards_) b->setFactory (f);
+    if (innerBoard_ != nullptr) innerBoard_->setFactory (f);
+}
+
+void Engine::setOwnCabinet (const Impulse& impulse)
+{
+    OwnCabinets set;
+    const std::size_t takes = impulse.l.empty() ? 0 : mode_ == Mode::Effect ? 1 : innerBoard_ != nullptr ? 4 : 2;
+    for (std::size_t i = 0; i < takes; ++i)
+    {
+        set.takes.push_back (makeOwnCabinet_ (impulse));
+        if (maxBlock_ > 0) set.takes.back()->prepare (sampleRate_, maxBlock_);
+    }
+    ownCabinets_.give (std::move (set));
+}
+
+void Engine::setRiff (const Riff* guitar, const Riff* bass, const Tuning& tuning, const Tuning& ofBass)
+{
+    RiffSet set;
+    if (guitar != nullptr) set = { RiffPlayer::compile (*guitar, bass, tuning, ofBass), guitar->root, bass != nullptr };
+    riffs_.give (std::move (set));
+}
+
+void Engine::collect()
+{
+    for (auto& b : boards_) b->collect();
+    if (innerBoard_ != nullptr) innerBoard_->collect();
+    ownCabinets_.collect();
+    riffs_.collect();
+}
+
+//============================================================================== what comes from there
+void Engine::takeNews() noexcept
+{
+    retireCabinet();
+    if (ownBefore_ == nullptr)
+        if (auto* set = ownCabinets_.take())
+        {
+            ownBefore_ = std::exchange (own_, set);
+            chooseKinds (false);
+            retireCabinet(); // at once if nobody listens to it
+        }
+
+    if (riffBefore_ == nullptr)
+        if (auto* set = riffs_.take())
+        {
+            riffBefore_ = std::exchange (riffNow_, set);
+            riff_.use (set->program.get());
+            if (set->program == nullptr)
+            {
+                riff_.allKeysUp (0);
+                riffKeyCount_ = 0;
+            }
+            else if (riffBefore_ != nullptr && riffBefore_->root != set->root)
+                for (int i = 0; i < riffKeyCount_; ++i) // the same keys are other notes now
+                {
+                    const auto& k = riffKeys_[static_cast<std::size_t> (i)];
+                    riff_.keyUp (0, riffBefore_->root + k.key - kRiffHome);
+                    riff_.keyDown (0, set->root + k.key - kRiffHome, k.velocity);
+                }
+            riffRuns_ = true; // until it has let go of what sounded
+        }
+}
+
+/** Marks the user's cabinet before this one as done when no take fades from it any more. */
+void Engine::retireCabinet() noexcept
+{
+    if (ownBefore_ == nullptr)
+        return;
+    bool used = false;
+    everyChain ([&] (Chain& c, std::size_t, bool)
+    {
+        for (const auto& p : ownBefore_->takes) used = used || c.cabinet->uses (p.get());
+    });
+    if (! used)
+        Handover<OwnCabinets>::finish (std::exchange (ownBefore_, nullptr));
+}
+
+void Engine::chooseKinds (bool atOnce) noexcept
+{
+    everyChain ([&] (Chain& c, std::size_t take, bool plays)
+    {
+        const int cabinet = choice (ParamId::CabModel);
+        const bool own = cabinet == kOwnCabinet && own_ != nullptr && take < own_->takes.size();
+        c.amp->choose (c.models.amp.at (choice (ParamId::AmpModel)));
+        c.cabinet->choose (own ? own_->takes[take].get() : c.models.cabinet.at (cabinet));
+        if (atOnce || ! plays)
+            for (auto* s : { c.amp.get(), c.cabinet.get() }) s->snap();
+    });
+    if (mode_ == Mode::Effect)
+        return;
+    auto& rig = part (Part::Bass).chain;
+    rig.amp->choose (rig.models.amp.at (choice (ParamId::BassAmp)));
+    if (atOnce) rig.amp->snap();
+}
+
+bool Engine::isChanging() const noexcept
+{
+    const auto fades = [] (const Chain& c) { return c.amp->isChanging() || c.cabinet->isChanging(); };
+    bool any = boards_[0]->isChanging() || boards_[1]->isChanging() || (four_ && innerBoard_->isChanging()) || fades (effect_);
+    for (std::size_t i = 0; i < parts_.size(); ++i)
+        any = any || ((i < 3 || four_) && fades (parts_[i].chain));
+    return any;
+}
 
 void Engine::reset (std::uint64_t seed) noexcept
 {
+    seed_ = seed;
     clock_ = 0;
-    dropped_ = 0;
+    dropped_ = joins_ = 0;
+    changeCount_ = waitingCount_ = riffKeyCount_ = 0;
+    pressure_ = 0;
+    lock_ = {};
+    strumWheel_ = {};
     hand_.reset();
+    hand_.setPickPosition (value (ParamId::PickPosition));
     bassHand_.reset();
+
+    takeNews();
+    riff_.reset();
+    if (riffNow_ != nullptr) riff_.use (riffNow_->program.get());
+    riffRuns_ = riffNow_ != nullptr; // for one block, in which it lets go of the riff before
+    riffTo_ = 0;
+
+    joinAt_ = leaveAt_ = kNever;
+    four_ = innerBoard_ != nullptr && choice (ParamId::GuitarTakes) == 1;
+    applyLevels();
 
     std::uint64_t index = 0;
     for (auto& p : parts_)
     {
+        const auto ofStrings = derive (seed, index++), ofTake = derive (seed, index++);
+        p.take.reset (ofTake);
         p.queue.clear();
-        p.strings->reset (derive (seed, index++));
-        p.take.reset (derive (seed, index++));
-        std::fill (p.delay.begin(), p.delay.end(), 0.0f);
-        p.delayAt = 0;
+        if (p.strings != nullptr) silence (p, ofStrings);
         for (auto* ramp : { &p.left, &p.right, &p.panLeft, &p.panRight }) ramp->snap();
     }
     for (auto& ramp : rigLevel_) ramp.snap();
     for (auto& b : boards_) b->reset();
+    if (innerBoard_ != nullptr) innerBoard_->reset();
 
-    const auto& m = models_;
-    for (auto* p : { m.left.gate.get(), m.left.amp.get(), m.left.cabinet.get(), m.right.gate.get(), m.right.amp.get(),
-                     m.right.cabinet.get(), m.bassRig.get(), m.master.get() })
-        if (p != nullptr) p->reset();
+    chooseKinds (true);
+    everyChain ([] (Chain& c, std::size_t, bool) { c.amp->reset(); c.cabinet->reset(); if (c.models.gate != nullptr) c.models.gate->reset(); });
+    if (mode_ == Mode::Instrument) part (Part::Bass).chain.amp->reset();
+    retireCabinet();
+    if (master_ != nullptr) master_->reset();
     inputGain_.snap();
     outputGain_.snap();
 }
 
+/** Nothing rings. What waits to be played stays. */
+void Engine::silence (PartState& p, std::uint64_t seed) noexcept
+{
+    p.strings->reset (seed);
+    if (auto* machine = p.chain.models.machine.get()) machine->reset (derive (seed, 1));
+    std::fill (p.delay.begin(), p.delay.end(), 0.0f);
+    p.delayAt = 0;
+    p.vibrato = {};
+    p.rings = {};
+    p.volume = {};
+}
+
 void Engine::setTuning (const Tuning& t) noexcept
 {
+    tuning_ = t;
     hand_.setTuning (t);
-    if (mode_ == Mode::Instrument)
+    everyGuitar ([&] (PartState& p, std::size_t)
     {
-        part (Part::GuitarLeft).strings->setTuning (t);
-        part (Part::GuitarRight).strings->setTuning (t);
-    }
+        p.strings->setTuning (t);
+        if (auto* machine = p.chain.models.machine.get()) machine->setTuning (t);
+    });
 }
 
 void Engine::setBassTuning (const Tuning& t) noexcept
 {
+    bassTuning_ = t;
     bassHand_.setTuning (t);
     if (mode_ == Mode::Instrument)
         part (Part::Bass).strings->setTuning (t);
@@ -166,6 +353,7 @@ void Engine::setParam (ParamId p, float value) noexcept
 {
     const auto& info = paramInfo (p);
     value = std::clamp (value, info.min, info.max);
+    if (info.steps > 0) value = std::round (value);
     auto& stored = params_[static_cast<std::size_t> (p)];
     if (stored == value)
         return;
@@ -184,25 +372,29 @@ void Engine::setPedalParam (int index, float value) noexcept
         if (pedals_->isOn (pedal) == on) return;
         pedals_->on (pedal).store (on, std::memory_order_relaxed);
         for (auto& b : boards_) b->switched (pedal, on);
+        if (innerBoard_ != nullptr) innerBoard_->switched (pedal, on);
         return;
     }
     const float normalised = std::clamp (value / p.max(), 0.0f, 1.0f);
     if (pedals_->get (pedal, p.knob) == normalised) return;
     pedals_->at (pedal, p.knob).store (normalised, std::memory_order_relaxed);
     for (auto& b : boards_) b->valueChanged (pedal, p.knob, normalised);
+    if (innerBoard_ != nullptr) innerBoard_->valueChanged (pedal, p.knob, normalised);
 }
 
 void Engine::applyParam (ParamId p) noexcept
 {
     const float value = params_[static_cast<std::size_t> (p)];
-    const auto set = [value] (const std::unique_ptr<Processor>& model, int index)
+    // Also to the models that do not run: they start with what the knobs say.
+    const auto set = [value] (const Kinds& kinds, int index) { for (const auto& model : kinds.models) model->setParam (index, value); };
+    const auto gate = [&] (int i) { everyChain ([&] (Chain& c, std::size_t, bool) { if (c.models.gate != nullptr) c.models.gate->setParam (i, value); }); };
+    const auto amp = [&] (int i) { everyChain ([&] (Chain& c, std::size_t, bool) { set (c.models.amp, i); }); };
+    const auto cabinet = [&] (int i) { everyChain ([&] (Chain& c, std::size_t, bool) { set (c.models.cabinet, i); }); };
+    const auto rig = [&] (int i) { if (mode_ == Mode::Instrument) set (part (Part::Bass).chain.models.amp, i); };
+    const auto machine = [&] (int i, float v)
     {
-        if (model != nullptr) model->setParam (index, value);
+        everyGuitar ([&] (PartState& g, std::size_t) { if (auto* m = g.chain.models.machine.get()) m->setParam (i, v); });
     };
-    const auto& m = models_;
-    const auto gate = [&] (int i) { set (m.left.gate, i); set (m.right.gate, i); };
-    const auto amp = [&] (int i) { set (m.left.amp, i); set (m.right.amp, i); };
-    const auto cabinet = [&] (int i) { set (m.left.cabinet, i); set (m.right.cabinet, i); };
 
     // The numbers are the ones listed in Models.h.
     switch (p)
@@ -221,14 +413,29 @@ void Engine::applyParam (ParamId p) noexcept
         case ParamId::AmpLevel:      amp (5); break;
         case ParamId::CabPosition:   cabinet (0); break;
         case ParamId::CabDistance:   cabinet (1); break;
-        case ParamId::BassDrive:     set (m.bassRig, 0); break;
-        case ParamId::BassLow:       set (m.bassRig, 1); break;
-        case ParamId::BassHigh:      set (m.bassRig, 2); break;
-        case ParamId::BassTone:      set (m.bassRig, 3); break;
-        case ParamId::MasterAmount:  set (m.master, 0); break;
+        case ParamId::BassDrive:     rig (0); break;
+        case ParamId::BassLow:       rig (1); break;
+        case ParamId::BassHigh:      rig (2); break;
+        case ParamId::BassTone:      rig (3); break;
+        case ParamId::MasterAmount:  if (master_ != nullptr) master_->setParam (0, value); break;
         case ParamId::GuitarLevel:
         case ParamId::GuitarWidth:
         case ParamId::BassLevel:     applyLevels(); break;
+        case ParamId::GuitarPickup:  everyGuitar ([&] (PartState& g, std::size_t) { g.strings->setKind (choice (p)); }); break;
+        case ParamId::BassHand:      if (mode_ == Mode::Instrument) part (Part::Bass).strings->setKind (choice (p)); break;
+        case ParamId::AmpModel:
+        case ParamId::CabModel:
+        case ParamId::BassAmp:       chooseKinds (false); break;
+        case ParamId::GuitarTakes:   setTakes (choice (p) == 1); break;
+        case ParamId::StrumMode:     hand_.setStrumMode (choice (p) == 1); break;
+        case ParamId::BassLock:      if (choice (p) == 0) letBassGo (0); break;
+        case ParamId::MachineLevel:  machine (0, value); break;
+        case ParamId::MachineSine:   machine (1, value); break;
+        case ParamId::MachineSaw:    machine (2, value); break;
+        case ParamId::MachineNoise:  machine (3, value); break;
+        case ParamId::MachineOctave: machine (4, value / 2.0f); break;
+        case ParamId::MachineDecay:  machine (5, value); break;
+        case ParamId::MachineTone:   machine (6, value); break;
         case ParamId::Count:         break;
     }
 }
@@ -237,96 +444,129 @@ void Engine::applyLevels() noexcept
 {
     if (mode_ == Mode::Effect)
         return;
-    // Equal power: a part in the middle is 3 dB down on each side.
-    const auto aim = [this] (Part p, float db, float pan) // pan is -1 left to 1 right
+    // Equal power: a part in the middle is 3 dB down on each side. `share` is what one of several takes gets.
+    const auto aim = [this] (Part p, float db, float pan, float share) // pan is -1 left to 1 right
     {
         const float angle = (pan + 1.0f) * std::numbers::pi_v<float> / 4.0f;
         const float level = fromDb (db);
-        part (p).left.aim (pan >= 1.0f ? 0.0f : level * std::cos (angle), rampSteps_);
-        part (p).right.aim (pan <= -1.0f ? 0.0f : level * std::sin (angle), rampSteps_);
-        part (p).panLeft.aim (pan >= 1.0f ? 0.0f : std::cos (angle), rampSteps_);
-        part (p).panRight.aim (pan <= -1.0f ? 0.0f : std::sin (angle), rampSteps_);
-        rigLevel_[p == Part::Bass ? 1 : 0].aim (level, rampSteps_);
+        part (p).left.aim (pan >= 1.0f ? 0.0f : share * level * std::cos (angle), rampSteps_);
+        part (p).right.aim (pan <= -1.0f ? 0.0f : share * level * std::sin (angle), rampSteps_);
+        part (p).panLeft.aim (pan >= 1.0f ? 0.0f : share * std::cos (angle), rampSteps_);
+        part (p).panRight.aim (pan <= -1.0f ? 0.0f : share * std::sin (angle), rampSteps_);
+        if (p == Part::GuitarLeft || p == Part::Bass) rigLevel_[p == Part::Bass ? 1 : 0].aim (level, rampSteps_);
     };
-    const auto value = [this] (ParamId p) { return params_[static_cast<std::size_t> (p)]; };
-    aim (Part::GuitarLeft, value (ParamId::GuitarLevel), -value (ParamId::GuitarWidth));
-    aim (Part::GuitarRight, value (ParamId::GuitarLevel), value (ParamId::GuitarWidth));
-    aim (Part::Bass, value (ParamId::BassLevel), 0.0f);
+    // Four performances together are as loud as two when each is 3 dB softer.
+    const bool four = four_ && leaveAt_ == kNever;
+    const float share = four ? 1.0f / std::numbers::sqrt2_v<float> : 1.0f, inner = four ? share : 0.0f;
+    const float level = value (ParamId::GuitarLevel), width = value (ParamId::GuitarWidth);
+    aim (Part::GuitarLeft, level, -width, share);
+    aim (Part::GuitarRight, level, width, share);
+    aim (Part::GuitarInnerLeft, level, -kInnerWidth * width, inner);
+    aim (Part::GuitarInnerRight, level, kInnerWidth * width, inner);
+    aim (Part::Bass, value (ParamId::BassLevel), 0.0f, 1.0f);
 }
 
-//==============================================================================
-void Engine::noteOn (int offset, int note, float velocity, const NoteTouch& touch) noexcept { hand_.noteOn (offset, note, velocity, guitars_, touch); }
-void Engine::noteOff (int offset, int id) noexcept { hand_.noteOff (offset, id, guitars_); }
-void Engine::bend (int offset, int id, float cents) noexcept { hand_.bend (offset, id, cents, guitars_); }
-void Engine::sustain (int offset, bool down) noexcept { hand_.sustain (offset, down, guitars_); }
-void Engine::perform (const Stroke& s) noexcept { hand_.perform (s, guitars_); }
-void Engine::perform (const Release& r) noexcept { hand_.perform (r, guitars_); }
-void Engine::performBass (const Stroke& s) noexcept { bassHand_.perform (s, bass_); }
-void Engine::performBass (const Release& r) noexcept { bassHand_.perform (r, bass_); }
-
-void Engine::allNotesOff (int offset) noexcept
+//============================================================================== takes
+void Engine::setTakes (bool four) noexcept
 {
-    hand_.allNotesOff (offset, guitars_);
-    bassHand_.allNotesOff (offset, bass_);
-}
-
-void Engine::strum (int offset, bool up, float speed, float velocity) noexcept
-{
-    hand_.strum (offset, up, speed, velocity, params_[static_cast<std::size_t> (ParamId::PickPosition)], guitars_);
-}
-
-void Engine::Fan::stroke (const Stroke& s) noexcept
-{
-    for (int i = first; i < last && i < static_cast<int> (engine.parts_.size()); ++i)
+    if (innerBoard_ == nullptr)
+        return;
+    if (four)
     {
-        auto& p = engine.parts_[static_cast<std::size_t> (i)];
-        EventQueue::Event e;
-        e.time = engine.clock_ + std::max (0, s.sampleOffset);
-        e.stroke = p.take.stroke (e.time, s);
-        p.queue.cancelReleasesAfter (e.time, s.string);
-        if (! p.queue.push (e))
-            ++engine.dropped_;
+        if (leaveAt_ == kNever)
+            return; // they play, or they join with the next stroke
+        leaveAt_ = kNever;
+    }
+    else
+    {
+        joinAt_ = kNever;
+        if (! four_)
+            for (const auto p : { Part::GuitarInnerLeft, Part::GuitarInnerRight }) part (p).queue.clear();
+        else if (leaveAt_ == kNever)
+            leaveAt_ = clock_ + rampSteps_;
+    }
+    applyLevels();
+}
+
+/** Two more players come in. What the others let ring stays theirs. */
+void Engine::startInner() noexcept
+{
+    joinAt_ = kNever;
+    four_ = true;
+    ++joins_;
+    for (std::size_t take = 2; take < kGuitars.size(); ++take)
+    {
+        auto& p = part (kGuitars[take]);
+        silence (p, derive (seed_, 1000 + 2 * static_cast<std::uint64_t> (joins_) + take));
+        p.volume = part (Part::GuitarLeft).volume;
+        p.chain.amp->reset();
+        p.chain.cabinet->reset();
+        if (p.chain.models.gate != nullptr) p.chain.models.gate->reset();
+        for (auto* ramp : { &p.left, &p.right, &p.panLeft, &p.panRight }) { ramp->aim (0.0f, 1); ramp->snap(); }
+    }
+    innerBoard_->reset();
+    applyLevels();
+}
+
+/** What has come to its sample. */
+void Engine::applyDue() noexcept
+{
+    while (changeCount_ > 0 && changes_[0].time <= clock_)
+        nextChange();
+    if (joinAt_ <= clock_)
+        startInner();
+    if (leaveAt_ <= clock_)
+    {
+        leaveAt_ = kNever;
+        four_ = false;
+        for (const auto p : { Part::GuitarInnerLeft, Part::GuitarInnerRight }) part (p).queue.clear();
     }
 }
 
-void Engine::Fan::release (const Release& r) noexcept
+std::int64_t Engine::nextDue() const noexcept
 {
-    for (int i = first; i < last && i < static_cast<int> (engine.parts_.size()); ++i)
-    {
-        auto& p = engine.parts_[static_cast<std::size_t> (i)];
-        EventQueue::Event e;
-        e.time = p.take.release (engine.clock_ + std::max (0, r.sampleOffset), r.string);
-        e.isRelease = true;
-        e.release = r;
-        p.queue.cancelStrokesAfter (e.time, r.string);
-        if (! p.queue.push (e))
-            ++engine.dropped_;
-    }
+    return std::min ({ joinAt_, leaveAt_, changeCount_ > 0 ? changes_[0].time : kNever });
 }
 
-void Engine::Fan::bend (const Bend& b) noexcept
+//============================================================================== sound
+/** One step of the vibrato: a finger that pushes the string up and lets it come back. */
+void Engine::shake (PartState& p, float pressure, double hertz) noexcept
 {
-    for (int i = first; i < last && i < static_cast<int> (engine.parts_.size()); ++i)
+    auto& v = p.vibrato;
+    v.on = true;
+    v.depth += 0.12f * (50.0f * pressure - v.depth); // 30 ms, so that the finger does not jump
+    if (pressure <= 0 && v.depth < 0.1f)
+        v = {};
+    else
     {
-        auto& p = engine.parts_[static_cast<std::size_t> (i)];
-        EventQueue::Event e;
-        e.time = p.take.release (engine.clock_ + std::max (0, b.sampleOffset), b.string); // as late as its note
-        e.isBend = true;
-        e.bend = b;
-        if (! p.queue.push (e))
-            ++engine.dropped_;
+        v.turn += hertz * vibratoStep_ / sampleRate_;
+        v.turn -= std::floor (v.turn);
+        v.cents = v.depth * (0.5f - 0.5f * static_cast<float> (std::cos (2.0 * std::numbers::pi * v.turn)));
     }
+    for (std::size_t s = 0; s < p.rings.size(); ++s)
+        if (p.rings[s]) bendString (p, static_cast<int> (s));
 }
 
-//==============================================================================
+void Engine::bendString (PartState& p, int string) noexcept
+{
+    const float cents = p.bent[static_cast<std::size_t> (string)] + p.vibrato.cents;
+    p.strings->bend (string, cents);
+    if (auto* machine = p.chain.models.machine.get()) machine->bend (string, cents);
+}
+
 /** `offset` is where this run begins in the buffers that partSignal() shows. */
 void Engine::renderStrings (std::size_t index, int offset, int n) noexcept
 {
+    static constexpr std::array<double, kNumParts> vibratoHz { 5.4, 5.7, 5.2, 5.5, 5.3 }; // no two hands shake alike
     auto& p = parts_[index];
+    auto* machine = p.chain.models.machine.get();
+    const float pressure = index == static_cast<std::size_t> (Part::Bass) && lock_.string < 0 ? 0.0f : pressure_;
+    const bool shakes = pressure > 0 || p.vibrato.on;
     int done = 0;
     while (done < n)
     {
-        while (! p.queue.empty() && p.queue.front().time <= clock_ + done)
+        const auto now = clock_ + done;
+        while (! p.queue.empty() && p.queue.front().time <= now)
         {
             auto e = p.queue.front();
             p.queue.popFront();
@@ -334,23 +574,38 @@ void Engine::renderStrings (std::size_t index, int offset, int n) noexcept
             e.release.sampleOffset = 0;
             if (e.isRelease)
             {
+                p.rings[e.release.string] = false;
                 p.strings->release (e.release);
-                if (observer_ != nullptr) observer_->released (static_cast<Part> (index), clock_ + done, e.release);
+                if (machine != nullptr) machine->release (e.release);
+                if (observer_ != nullptr) observer_->released (static_cast<Part> (index), now, e.release);
             }
             else if (e.isBend)
-                p.strings->bend (e.bend.string, e.bend.cents);
+            {
+                p.bent[e.bend.string] = e.bend.cents;
+                bendString (p, e.bend.string);
+            }
             else
             {
+                p.rings[e.stroke.string] = true;
+                p.bent[e.stroke.string] = e.stroke.bendCents;
                 p.strings->stroke (e.stroke);
-                if (observer_ != nullptr) observer_->played (static_cast<Part> (index), clock_ + done, e.stroke);
+                if (machine != nullptr) machine->stroke (e.stroke);
+                if (observer_ != nullptr) observer_->played (static_cast<Part> (index), now, e.stroke);
             }
         }
 
         int run = n - done;
         if (! p.queue.empty())
-            run = static_cast<int> (std::min<std::int64_t> (run, p.queue.front().time - clock_ - done));
+            run = static_cast<int> (std::min<std::int64_t> (run, p.queue.front().time - now));
+        if (shakes)
+        {
+            const int since = static_cast<int> (now % vibratoStep_);
+            if (since == 0) shake (p, pressure, vibratoHz[index]);
+            run = std::min (run, vibratoStep_ - since);
+        }
 
         p.strings->process (p.clean.data() + offset + done, run);
+        if (machine != nullptr) machine->process (p.layer.data() + offset + done, run);
         done += run;
     }
 }
@@ -366,11 +621,20 @@ void Engine::process (float* l, float* r, int n, const Transport& transport) noe
     context.bpm = transport.bpm;
     context.playing = transport.playing;
 
+    takeNews();
+    const auto start = clock_;
     for (int done = 0, inPart = 0; done < n;)
     {
         if (inPart == maxBlock_) inPart = 0;
         int run = std::min (n - done, maxBlock_ - inPart);
         for (const auto& b : boards_) run = b->longestRun (run);
+        if (four_) run = innerBoard_->longestRun (run);
+        if (mode_ == Mode::Instrument)
+        {
+            if (riffRuns_ || waitingCount_ > 0) playHands (clock_ + run, transport, start);
+            applyDue();
+            run = static_cast<int> (std::min<std::int64_t> (run, nextDue() - clock_));
+        }
         context.beat = transport.beat + (transport.playing ? done * transport.bpm / (60.0 * sampleRate_) : 0.0);
         context.clean = clean_.data();
 
@@ -389,32 +653,41 @@ void Engine::process (float* l, float* r, int n, const Transport& transport) noe
         hand_.advance (run);
         bassHand_.advance (run);
     }
+    riffTo_ = clock_;
 }
 
 /** The parts that share a board, added to l and r. */
-void Engine::processRig (BoardKind kind, std::size_t first, std::size_t last, float* l, float* r, int offset, int n, const Context& context) noexcept
+void Engine::processRig (BoardKind kind, float* l, float* r, int offset, int n, const Context& context) noexcept
 {
+    const bool isBass = kind == BoardKind::Bass;
+    const std::size_t takes = isBass ? 1 : four_ ? 4 : 2;
     auto& board = boardOf (kind);
     board.begin();
+    if (takes == 4) innerBoard_->begin();
     const bool after = board.hasAfter();
     auto own = context;
     float *rigL = rigL_.data(), *rigR = rigR_.data(), *rigClean = rigClean_.data();
     if (after)
         for (auto* v : { rigL, rigR, rigClean }) std::fill_n (v, n, 0.0f);
 
-    for (auto index = first; index < last; ++index)
+    for (std::size_t take = 0; take < takes; ++take)
     {
-        auto& p = parts_[index];
-        renderStrings (index, offset, n);
+        const auto which = isBass ? Part::Bass : kGuitars[take];
+        auto& p = part (which);
+        renderStrings (static_cast<std::size_t> (which), offset, n);
         float *partL = p.l.data() + offset, *partR = p.r.data() + offset;
         const float* clean = p.clean.data() + offset;
         std::copy_n (clean, n, partL);
-        std::copy_n (clean, n, partR);
+        if (p.chain.models.machine != nullptr)
+            for (int i = 0; i < n; ++i) partL[i] += p.layer[static_cast<std::size_t> (offset + i)];
+        if (p.volume.left > 0 || p.volume.value != 1.0f)
+            for (int i = 0; i < n; ++i) partL[i] *= p.volume.next();
+        std::copy_n (partL, n, partR);
 
         own.clean = clean;
-        board.before (static_cast<int> (index - first), partL, partR, n, own);
-        for (auto* model : p.chain)
-            model->process (partL, partR, n, own);
+        if (take < 2) board.before (static_cast<int> (take), partL, partR, n, own);
+        else          innerBoard_->before (static_cast<int> (take) - 2, partL, partR, n, own);
+        p.chain.process (partL, partR, n, own, spareL_.data(), spareR_.data());
 
         for (int i = 0; i < n; ++i)
         {
@@ -431,7 +704,7 @@ void Engine::processRig (BoardKind kind, std::size_t first, std::size_t last, fl
             {
                 rigL[i] += v * panLeft;
                 rigR[i] += v * panRight;
-                rigClean[i] += clean[i];
+                if (take < 2) rigClean[i] += clean[i]; // the first two speak for all, so nothing jumps when two more come
             }
             else
             {
@@ -446,7 +719,7 @@ void Engine::processRig (BoardKind kind, std::size_t first, std::size_t last, fl
     // and echoes go down with it.
     if (after)
     {
-        const float share = 1.0f / static_cast<float> (last - first);
+        const float share = isBass ? 1.0f : 0.5f;
         for (int i = 0; i < n; ++i) rigClean[i] *= share;
         own.clean = rigClean;
         board.after (rigL, rigR, n, own);
@@ -460,6 +733,7 @@ void Engine::processRig (BoardKind kind, std::size_t first, std::size_t last, fl
         r[i] += g * rigR[i];
     }
     board.end (n);
+    if (takes == 4) innerBoard_->end (n);
 }
 
 void Engine::processInstrument (float* l, float* r, int offset, int n, Context context) noexcept
@@ -467,12 +741,15 @@ void Engine::processInstrument (float* l, float* r, int offset, int n, Context c
     std::fill_n (l, n, 0.0f);
     std::fill_n (r, n, 0.0f);
     std::fill_n (clean_.data(), n, 0.0f);
+    if (! four_)
+        for (const auto which : { Part::GuitarInnerLeft, Part::GuitarInnerRight })
+            for (auto* v : { &part (which).clean, &part (which).l, &part (which).r }) std::fill_n (v->data() + offset, n, 0.0f);
 
-    processRig (BoardKind::Guitar, 0, 2, l, r, offset, n, context);
-    processRig (BoardKind::Bass, 2, 3, l, r, offset, n, context);
+    processRig (BoardKind::Guitar, l, r, offset, n, context);
+    processRig (BoardKind::Bass, l, r, offset, n, context);
 
-    if (models_.master != nullptr)
-        models_.master->process (l, r, n, context);
+    if (master_ != nullptr)
+        master_->process (l, r, n, context);
 }
 
 void Engine::processEffect (float* l, float* r, int n, Context context) noexcept
@@ -487,9 +764,7 @@ void Engine::processEffect (float* l, float* r, int n, Context context) noexcept
     auto& board = boardOf (BoardKind::Guitar);
     board.begin();
     board.before (0, l, r, n, context);
-    const auto& c = models_.left;
-    for (auto* p : { c.gate.get(), c.amp.get(), c.cabinet.get() })
-        if (p != nullptr) p->process (l, r, n, context);
+    effect_.process (l, r, n, context, spareL_.data(), spareR_.data());
     board.after (l, r, n, context);
     board.end (n);
 }

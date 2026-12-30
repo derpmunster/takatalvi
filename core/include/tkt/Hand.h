@@ -30,7 +30,8 @@ public:
     void setTuning (const Tuning&) noexcept;
     void setPalmDepth (float depth) noexcept { palmDepth_ = depth; }
     void setPickPosition (float position) noexcept { position_ = position; }
-    /** On: held keys only finger the chord, and strum() strikes it. */
+    float pickPosition() const noexcept { return position_; }
+    /** On: held keys only finger the chord, and strum() strikes it. A note's touch is kept for the strike. */
     void setStrumMode (bool on) noexcept { strumMode_ = on; }
 
     void noteOn (int offset, int note, float velocity, PerformanceSink&, const NoteTouch& = {}) noexcept;
@@ -49,14 +50,24 @@ public:
     void allNotesOff (int offset, PerformanceSink&) noexcept;
 
     /** Keys above the guitar's range, passed to noteOn and noteOff like any other. While an articulation
-        key is held, every note is played that way. The two strum keys strike the held chord.
+        key is held, every note is played that way. The two strum keys strike the held chord. If nothing is
+        held, they strike a power chord, which rings for as long as the strum key is down.
         PERMANENT from the first public release: saved MIDI refers to them. */
     static constexpr int kFirstSwitch = 96;   ///< then Articulation's own order: open, mute, dead, ... scrape
     static constexpr int kStrumDown = 106, kStrumUp = 107;
     static constexpr int kLastSwitch = 119;
 
-    /** Strikes every string that has a held note. `speed` 0 is slow and 1 is fast. */
-    void strum (int offset, bool up, float speed, float velocity, float position, PerformanceSink&) noexcept;
+    /** Strikes every string that has a held note, or a power chord on the last root if there is none: the lowest
+        note that was held last, at first the lowest string. `speed` 0 is slow and 1 is fast. `palm` below 0
+        leaves the mute to the mod wheel. */
+    void strum (int offset, bool up, float speed, float velocity, float position, PerformanceSink&, float palm = -1.0f) noexcept;
+    /** Lets go of a power chord that a strum struck by itself. Before that it rings until another note comes. */
+    void endStrum (int offset, PerformanceSink&) noexcept;
+
+    /** One note at a time, for a bass that follows a guitar: lets go of what sounds and strikes `note` where it
+        lies best, with strokes up and down of its own. A note under the instrument comes octaves higher, and
+        one over it octaves lower. Returns the string, or -1. */
+    int follow (const Stroke& how, int note, PerformanceSink&) noexcept;
 
     /** A stroke whose string and fret are already chosen: a riff, or a click on the picture. */
     void perform (const Stroke&, PerformanceSink&) noexcept;
@@ -73,9 +84,15 @@ private:
         int fret = -1;   ///< -1 when nothing is held
         int note = -1;   ///< the id of the note that holds it, or -1
         bool pedal = false; ///< only the sustain pedal keeps it ringing
+        bool alone = false; ///< part of a power chord that a strum struck without any key
+        float palm = 0, position = 0, cents = 0; ///< the note's own touch, for when it is struck again
     };
 
-    int chooseString (int note) const noexcept;
+    /** `alone`: as if nothing else were held. */
+    int chooseString (int note, bool alone = false) const noexcept;
+    bool nextUp (std::int64_t now) noexcept;
+    void fingerPowerChord() noexcept;
+    bool ringsAlone() const noexcept;
     void makeReach (int offset, int string, int fret, PerformanceSink&) noexcept;
     void let (int offset, int string, PerformanceSink&) noexcept;
 
@@ -84,6 +101,8 @@ private:
     double sampleRate_ = 48000.0;
     std::int64_t clock_ = 0, lastPick_ = 0;
     bool havePicked_ = false, lastUp_ = false, strumMode_ = false, pedal_ = false;
+    int strumId_ = -1;          ///< the strum key that struck it, or -1
+    int root_ = -1;             ///< the lowest note held when a key last came down, or -1
     int switch_ = -1;           ///< the articulation key held down, or -1
     int switchId_ = -1;         ///< and the id it came with
     int anchor_ = 0;            ///< lowest fret of the last fretted position

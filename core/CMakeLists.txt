@@ -4,6 +4,7 @@ add_library(takatalvi_core STATIC
     src/Board.cpp
     src/BoardText.cpp
     src/Engine.cpp
+    src/EnginePlaying.cpp
     src/Factory.cpp
     src/Hand.cpp
     src/Params.cpp

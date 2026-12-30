@@ -119,5 +119,7 @@ TEST ("text", "parameter IDs are unique and still the published ones")
     for (const auto& p : paramTable()) all += std::string (p.id) + " ";
     CHECK (all == "output_gain input_gain amp_drive palm_depth pick_position "
                   "gate_threshold gate_release amp_low amp_mid amp_high amp_tight amp_level cab_position cab_distance "
-                  "guitar_level guitar_width bass_level bass_drive bass_low bass_high bass_tone master_amount "); // add at the end, never change
+                  "guitar_level guitar_width bass_level bass_drive bass_low bass_high bass_tone master_amount "
+                  "guitar_pickup guitar_takes amp_model cab_model strum_mode bass_hand bass_amp bass_lock "
+                  "machine_level machine_sine machine_saw machine_noise machine_octave machine_decay machine_tone "); // add at the end, never change
 }

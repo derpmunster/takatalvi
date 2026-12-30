@@ -121,7 +121,7 @@ struct Late : Processor
 };
 
 /** A click of 1 on every stroke, so that times can be read off. */
-struct Impulse : StringInstrument
+struct Clicks : StringInstrument
 {
     void prepare (double, int) override {}
     void reset (std::uint64_t) noexcept override { next = 0; }
@@ -140,9 +140,9 @@ struct Impulse : StringInstrument
 TEST ("engine", "parts with different latencies stay together, and are late by what is reported")
 {
     Engine::Models m;
-    m.guitarLeft = std::make_unique<Impulse>();
-    m.guitarRight = std::make_unique<Impulse>();
-    m.bass = std::make_unique<Impulse>();
+    m.guitarLeft = std::make_unique<Clicks>();
+    m.guitarRight = std::make_unique<Clicks>();
+    m.bass = std::make_unique<Clicks>();
     m.left.cabinet = std::make_unique<Late> (100);
     m.right.cabinet = std::make_unique<Late> (100);
     m.bassRig = std::make_unique<Late> (30);
