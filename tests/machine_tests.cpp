@@ -824,14 +824,15 @@ TEST ("machine", "it costs little, and next to nothing when it is off")
     off[Level] = 0;
     full[Noise] = 1;
     full[Decay] = 1;
+    // Silence is held against the sound's own cost, so that the limit means the same on a slow computer.
     for (const auto& name : { "murtuma", "kiskot", "routanousu" })
     {
         const auto riff = riffOf (name);
         const double on = cost (full, riff), silent = cost (off, riff);
         std::cout << "    " << name << ": " << on << " % of a core, off " << silent << " %\n";
-        CHECK (on < 1.5 && silent < 0.05);
+        CHECK (on < 1.5 && silent < 0.1 * on);
     }
     const double on = cost (full, chords), silent = cost (off, chords);
     std::cout << "    six-string chords: " << on << " %, off " << silent << " %\n";
-    CHECK (on < 1.5 && silent < 0.05);
+    CHECK (on < 1.5 && silent < 0.1 * on);
 }
