@@ -45,6 +45,8 @@ if(TKT_BUILD_PLUGINS)
         target_compile_definitions(${plugin}UiTests PRIVATE $<TARGET_PROPERTY:${plugin},COMPILE_DEFINITIONS>)
         add_test(NAME ui_${plugin} COMMAND ${plugin}UiTests ui)
     endforeach()
+    target_sources(TakatalviUiTests PRIVATE play_view_tests.cpp) # the effect has nothing to play
+    add_test(NAME playview COMMAND TakatalviUiTests playview)
 endif()
 
 # The native FL Studio plugins in a stand-in FL Studio, and the same notes through the VST3.
