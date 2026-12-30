@@ -73,7 +73,7 @@ private:
         body_.go (around (Body, 15) / 8.686, samples);
         lowShare_.go (std::min (1.0, 2 - 2 * knob (Focus)), samples); // focus: only the thump at 0, all of it in the middle, only the pick at 1
         highShare_.go (std::min (1.0, 2 * knob (Focus)), samples);
-        trim_.go (fromDb (-std::max (0.0, around (Strike, 1.5))), samples); // as loud as before, only harder
+        trim_.go (fromDb (-std::max (0.0, around (Strike, 0.8))), samples); // as loud as before, only harder
     }
 
     DriveCeiling ceiling_;

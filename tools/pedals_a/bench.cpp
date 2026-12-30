@@ -8,6 +8,7 @@
 #include "Play.h"
 #include "measure/Wav.h"
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <iostream>
 using namespace tkt;

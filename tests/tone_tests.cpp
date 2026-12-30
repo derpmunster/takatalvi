@@ -7,6 +7,7 @@
 #include <tkt/Rng.h>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 using namespace tkt;
 

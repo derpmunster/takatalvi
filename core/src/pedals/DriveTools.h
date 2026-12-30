@@ -176,24 +176,33 @@ private:
 
 /** Keeps a boost from making new peaks. Loud samples are lifted less the nearer they come to the highest one of
     the last second, on the curve g u / (1 + (g - 1) u): slope g at the bottom, 1 at the top, and a straight line
-    without a boost, so a pedal that boosts nothing changes nothing. */
+    without a boost, so a pedal that boosts nothing changes nothing.
+    The curve lets go of a peak over half a millisecond, and the gain never jumps: a gain that follows every
+    sample squares the wave off where it crosses zero, and behind the cabinet that is a digital tick on every hard
+    stroke. The price is that a new stroke may come out about 1 dB over the highest peak before the curve has it. */
 struct DriveCeiling
 {
-    void prepare (double rate) noexcept { fall_ = std::exp (-1.0 / rate); }
-    void reset() noexcept { peak_ = 0; }
+    void prepare (double rate) noexcept
+    {
+        fall_ = std::exp (-1.0 / rate);
+        letGo_ = std::exp (-1.0 / (0.0005 * rate));
+        glide_ = 1 - std::exp (-1.0 / (0.00005 * rate));
+    }
+    void reset() noexcept { peak_ = top_ = 0; now_ = 1; }
     /** `size`: the louder channel of what comes in, and `shaped` the same after filters with a gain of 1 or less,
         if there are any. Returns the gain to use in the place of `gain`. `room` is how far over the highest
         peak it may go, 1 or more. */
     double operator() (double size, double shaped, double gain, double room) noexcept
     {
         peak_ = std::max (size, peak_ * fall_);
-        if (gain <= 1 || peak_ < 1.0e-9) return gain;
-        return gain / (1 + (gain - 1) * std::max (size, shaped) / (room * peak_));
+        top_ = std::max (std::max (size, shaped), top_ * letGo_);
+        const double wanted = gain <= 1 || peak_ < 1.0e-9 ? gain : gain / (1 + (gain - 1) * top_ / (room * peak_));
+        return now_ += (wanted - now_) * glide_;
     }
     double operator() (double size, double gain, double room) noexcept { return (*this) (size, size, gain, room); }
 
 private:
-    double fall_ = 1, peak_ = 0;
+    double fall_ = 1, letGo_ = 0, glide_ = 1, peak_ = 0, top_ = 0, now_ = 1;
 };
 
 /** The knobs and the mode of one pedal: checked, smoothed, and at the defaults of the table. */

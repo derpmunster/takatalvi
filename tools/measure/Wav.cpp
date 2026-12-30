@@ -1,4 +1,5 @@
 #include "Wav.h"
+#include <algorithm>
 #include <bit>
 #include <cstdint>
 #include <cstring>

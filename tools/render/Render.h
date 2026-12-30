@@ -6,6 +6,7 @@
 #include <tkt/PresetText.h>
 #include <tkt/RiffText.h>
 #include <array>
+#include <stdexcept>
 #include <string>
 
 namespace tkt {

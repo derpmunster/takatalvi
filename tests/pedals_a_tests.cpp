@@ -6,8 +6,11 @@
 #include "measure/Measure.h"
 #include "pedals_a/Play.h"
 #include <array>
+#include <complex>
 #include <ctime>
 #include <limits>
+#include <numbers>
+#include <tuple>
 
 using namespace tkt;
 using namespace tkt::bench;
@@ -327,7 +330,7 @@ TEST ("pedals_a", "Paine evens the playing out, keeps the pick, and at no blend 
     CHECK_NEAR ("change of the highest peak, dB", measure::samplePeakDb (y) - measure::samplePeakDb (x), 0, 1);
 }
 
-TEST ("pedals_a", "Isku in the middle is a wire, and at its default hits harder without higher peaks")
+TEST ("pedals_a", "Isku in the middle is a wire, and at its default hits harder without much higher peaks")
 {
     CHECK (pedal (PedalType::Isku, { { 0, 0.5f }, { 1, 0.5f } }, { guitar(), guitar() }, guitar(), 48000).l == guitar());
 
@@ -344,11 +347,41 @@ TEST ("pedals_a", "Isku in the middle is a wire, and at its default hits harder 
         const double hit = mean (y, 0, 0.02) - mean (*x, 0, 0.02), rest = mean (y, 0.1, 0.4) - mean (*x, 0.1, 0.4);
         std::cout << "    " << where << "first 20 ms " << hit << " dB, 0.1 to 0.4 s " << rest << " dB\n";
         CHECK (hit - rest > 2);
-        CHECK_NEAR (where + "change of the highest peak, dB", measure::samplePeakDb (y) - measure::samplePeakDb (*x), 0, 0.8);
+        CHECK_NEAR (where + "change of the highest peak, dB", measure::samplePeakDb (y) - measure::samplePeakDb (*x), 0, x == &clean ? 0.8 : 1.5); // see DriveCeiling
         CHECK (change (*x, { { 0, 0.0f } }, 0, 0.02) < -12);             // softer
         CHECK_NEAR (where + "softer strokes keep their tail, dB", change (*x, { { 0, 0.0f } }, 0.1, 0.4), 0, 0.1);
         CHECK (change (*x, { { 0, 0.5f }, { 1, 1.0f } }, 0.3, 0.45) > 8); // a longer body
         CHECK (change (*x, { { 0, 0.5f }, { 1, 0.0f } }, 0.3, 0.45) < -12); // and a shorter one
+    }
+}
+
+TEST ("pedals_a", "Paine and Isku do not tick on hard strokes behind the cabinet")
+{
+    // The cabinet lets next to nothing through up there, so what is there is the pedal's own doing.
+    const auto over12kHz = [] (const Buffer& x)
+    {
+        std::vector<std::complex<double>> f (measure::nextPowerOfTwo (2 * x.size()));
+        std::copy (x.begin(), x.end(), f.begin());
+        measure::fft (f);
+        for (std::size_t k = 0; k < f.size(); ++k)
+        {
+            const double hz = 48000.0 * static_cast<double> (std::min (k, f.size() - k)) / static_cast<double> (f.size());
+            f[k] = std::conj (f[k]) * std::clamp ((hz - 11000) / 1000, 0.0, 1.0);
+        }
+        measure::fft (f); // of the conjugate: the way back
+        double most = 0;
+        for (const auto& v : f) most = std::max (most, std::abs (v.real()) / static_cast<double> (f.size()));
+        return 20 * std::log10 (most + 1.0e-12);
+    };
+    const double top = measure::samplePeakDb (behindTheAmp().l);
+    std::cout << "    without a pedal: " << over12kHz (behindTheAmp().l) - top << " dB\n";
+    using T = PedalType;
+    for (const auto& [type, knobs, name] : { std::tuple<T, Knobs, const char*> { T::Paine, {}, "Paine" }, { T::Paine, { { 0, 1.0f }, { 3, 1.0f } }, "Paine, all of it" },
+                                             { T::Isku, {}, "Isku" }, { T::Isku, { { 0, 1.0f } }, "Isku, hardest strike" }, { T::Isku, { { 1, 1.0f } }, "Isku, longest body" } })
+    {
+        const double ticks = over12kHz (pedal (type, knobs, behindTheAmp(), guitar(), 48000).l) - top;
+        std::cout << "    " << name << ": the highest over 12 kHz " << ticks << " dB under the peak\n";
+        CHECK (ticks < (knobs.empty() ? -40 : -30));
     }
 }
 

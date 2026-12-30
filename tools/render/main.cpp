@@ -2,6 +2,7 @@
 #include "measure/Json.h"
 #include <tkt/BoardText.h>
 #include <tkt/Models.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>

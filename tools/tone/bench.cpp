@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <ctime>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 using namespace tkt;
 

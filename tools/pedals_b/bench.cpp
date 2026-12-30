@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <new>
+#include <tuple>
 using namespace tkt;
 using namespace tkt::lab;
 
