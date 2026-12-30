@@ -99,6 +99,7 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 | `bass_hand` | pick, finger, slap | 0 |
 | `bass_amp` | clean, driven | 1 |
 | `bass_lock` | off, on | 0 |
+| `keys_play` | guitars, bass | 0 |
 | `machine_level`, `_sine`, `_saw`, `_noise`, `_octave`, `_decay`, `_tone` | 0 to 1; `_octave` down, as played, up | 0, 0.5, 0.5, 0.2, 0, 0.5, 0.5 |
 
 `amp_model` and `cab_model` are in the effect too. `ParamInfo` gets `steps` (0 for a knob) and the names of the choices.
@@ -130,3 +131,5 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 **The mouse on the strings.** The string that the button goes down on is struck alone. Once the hand crosses another, it is a strum of the chord, once for each direction, and again after a turn or a rest of 0.15 s. A click beside the strings damps what the window struck. What is let go rings until 2 s after its stroke, or as long as it was held if that is longer, and the pedal holds it. What keys, riffs or a controller take over is theirs. A fret above 24 means "as fingered, or open". On a bass the mouse plays the bass; the keys play the guitar.
 
 **A riff as MIDI** (`RiffMidi.h`). Guitar and bass are two files of one track each. Played back into the instrument, pitches, techniques and places are those of the riff player. Notes cannot say: the string, where a pitch lies on several; the direction of a stroke; a palm mute together with a technique; two techniques in one chord. Natural harmonics go out as plain notes at the pitch that sounds.
+
+**Who plays the keys.** `keys_play` (guitars, bass; default guitars) says whom every key, wheel, pedal, strum and controller plays, in all formats and in FL Studio's piano roll. With the bass, a bass hand plays one note at a time or what the hand can hold, with the bass's own tuning and reach, and the guitars rest. A change lets go of everything that is held, and what rings dies as after a key that is let go. The riff keys play riffs as before. `bass_lock` does nothing while the bass is played. The instrument on screen follows this parameter, and picking one on screen sets it.
