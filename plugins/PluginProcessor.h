@@ -3,6 +3,7 @@
 #include "Controllers.h"
 #include "OwnCabinet.h"
 #include "Playing.h"
+#include "Presets.h"
 #include "Riffs.h"
 #include "WindowHands.h"
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -57,9 +58,10 @@ public:
     ControllerModel& controllers() noexcept { return controllers_; }
     Riffs& riffs() noexcept { return riffs_; }
     OwnCabinet& ownCabinet() noexcept { return ownCabinet_; }
+    Presets& presets() noexcept { return presets_; }
     WindowHands& hands() noexcept { return hands_; }
     Playing& playing() noexcept { return playing_; }
-    ui::Parts parts() noexcept { return { isInstrument ? &playing_ : nullptr, isInstrument ? &riffs_ : nullptr, &ownCabinet_, &controllers_ }; }
+    ui::Parts parts() noexcept { return { isInstrument ? &playing_ : nullptr, isInstrument ? &riffs_ : nullptr, &ownCabinet_, &controllers_, &presets_ }; }
 
 private:
     static constexpr auto mode = tkt::Engine::Mode::TKT_ENGINE_MODE;
@@ -80,6 +82,7 @@ private:
     std::array<juce::AudioParameterChoice*, tkt::kNumParams> choices_ {};
     std::vector<juce::AudioProcessorParameter*> pedals_;                // as in tkt::pedalParams()
     Boards boards_;
+    Presets presets_;
     Riffs riffs_;
     OwnCabinet ownCabinet_;
     Controllers controllers_;

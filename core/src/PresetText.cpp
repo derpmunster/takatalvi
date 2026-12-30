@@ -1,6 +1,7 @@
 #include <tkt/BoardText.h>
 #include <tkt/PresetText.h>
 #include <tkt/TextUtil.h>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <set>
@@ -55,6 +56,14 @@ std::optional<Preset> parsePreset (std::string_view text, std::vector<TextError>
         if (! seen.insert (key).second) error ("'" + k + "' is given twice");
         else if (key == "format") { if (value != "1") error ("format '" + v + "' is not supported; this version reads format 1"); }
         else if (key == "name") preset.name = v;
+        else if (key == "group") preset.group = v;
+        else if (key == "use") preset.use = v;
+        else if (const auto macro = macroNumber (key))
+        {
+            std::string why;
+            if (auto m = parseMacro (value, why)) preset.macros[static_cast<std::size_t> (*macro)] = std::move (*m);
+            else error (k + ": " + why);
+        }
         else if (const auto* info = findParam (key))
         {
             const auto n = text::number (value);
@@ -92,8 +101,41 @@ std::optional<Preset> parsePreset (std::string_view text, std::vector<TextError>
         if (seen.count (key) == 0)
             errors.push_back ({ 0, "the preset has no '" + std::string (key) + "'" });
 
+    for (int i = 0; i < kNumMacros; ++i)
+        if (seen.count (paramInfo (macroParam (i)).id) == 0)
+            if (const auto& m = preset.macros[static_cast<std::size_t> (i)]; ! m.name.empty())
+                preset.values[static_cast<std::size_t> (macroParam (i))] = m.rest;
+
     if (errors.size() != before) return {};
     return preset;
+}
+
+std::string writePreset (const Preset& p)
+{
+    const auto oneLine = [] (std::string s) // and no part of it a comment
+    {
+        std::replace_if (s.begin(), s.end(), [] (char c) { return c == '\n' || c == '\r' || c == '#'; }, ' ');
+        return std::string (text::trim (s));
+    };
+    std::string out = "format: 1\nname: " + oneLine (p.name) + "\n";
+    if (! p.group.empty()) out += "group: " + oneLine (p.group) + "\n";
+    if (! p.use.empty()) out += "use: " + oneLine (p.use) + "\n";
+
+    for (const auto& info : paramTable())
+    {
+        const float v = p.values[static_cast<std::size_t> (info.param)];
+        const int macro = macroOf (info.param);
+        const float otherwise = macro >= 0 && ! p.macros[static_cast<std::size_t> (macro)].name.empty() ? p.macros[static_cast<std::size_t> (macro)].rest : info.def;
+        if (v != otherwise) out += std::string (info.id) + ": " + text::plain (v) + "\n";
+    }
+    const auto& pedals = pedalParams();
+    for (std::size_t i = 0; i < pedals.size(); ++i)
+        if (p.pedals[i] != pedals[i].def) out += pedals[i].id + ": " + text::plain (p.pedals[i]) + "\n";
+    if (p.board.count > 0) out += "board: " + boardText (p.board) + "\n";
+    if (p.bassBoard.count > 0) out += "bass_board: " + boardText (p.bassBoard) + "\n";
+    for (std::size_t i = 0; i < p.macros.size(); ++i)
+        if (! p.macros[i].name.empty()) out += "macro " + std::to_string (i + 1) + ": " + macroText (p.macros[i]) + "\n";
+    return out;
 }
 
 } // namespace tkt

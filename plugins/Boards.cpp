@@ -23,23 +23,38 @@ bool Boards::setOrder (BoardKind kind, const tkt::BoardOrder& wanted)
 {
     if (! hasBoard (kind) || ! tkt::isValid (wanted))
         return false;
+    auto next = orders();
+    next[at (kind)] = tkt::tidy (wanted);
+    auto& other = next[at (kind == BoardKind::Guitar ? BoardKind::Bass : BoardKind::Guitar)];
+    for (int i = 0; i < wanted.count; ++i)
+        other = tkt::without (other, wanted.pedals[static_cast<std::size_t> (i)]);
+    change (next);
+    return true;
+}
+
+void Boards::setOrders (const tkt::BoardOrder& guitar, const tkt::BoardOrder& bass)
+{
+    if (! tkt::isValid (guitar) || ! tkt::isValid (bass))
+        return;
+    Orders next { tkt::tidy (guitar), hasBass_ ? tkt::tidy (bass) : tkt::BoardOrder {} };
+    for (int i = 0; i < guitar.count; ++i)
+        next[1] = tkt::without (next[1], guitar.pedals[static_cast<std::size_t> (i)]);
+    change (next);
+}
+
+/** As one step of undo. */
+void Boards::change (const Orders& next)
+{
     {
         const std::scoped_lock l (lock_);
-        auto next = orders_;
-        next[at (kind)] = tkt::tidy (wanted);
-        auto& other = next[at (kind == BoardKind::Guitar ? BoardKind::Bass : BoardKind::Guitar)];
-        for (int i = 0; i < wanted.count; ++i)
-            other = tkt::without (other, wanted.pedals[static_cast<std::size_t> (i)]);
         if (next == orders_)
-            return true;
-
+            return;
         if (undo_.size() == maxSteps) undo_.erase (undo_.begin());
         undo_.push_back (orders_);
         redo_.clear();
         play (next);
     }
     tellEveryone();
-    return true;
 }
 
 void Boards::step (std::vector<Orders>& from, std::vector<Orders>& to)

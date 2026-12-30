@@ -33,12 +33,13 @@ if(TKT_BUILD_PLUGINS)
     foreach(plugin Takatalvi TakatalviFX)
         # The JUCE modules are already compiled into the plugin's library. The test only borrows the
         # include paths and settings they were compiled with, so that both see the same JUCE.
-        add_executable(${plugin}Tests AllocationCounter.cpp main.cpp plugin_tests.cpp)
+        add_executable(${plugin}Tests AllocationCounter.cpp main.cpp plugin_tests.cpp preset_tests.cpp)
         target_link_libraries(${plugin}Tests PRIVATE ${plugin})
         target_include_directories(${plugin}Tests PRIVATE
             "${PROJECT_SOURCE_DIR}/plugins" $<TARGET_PROPERTY:${plugin},INCLUDE_DIRECTORIES>)
         target_compile_definitions(${plugin}Tests PRIVATE $<TARGET_PROPERTY:${plugin},COMPILE_DEFINITIONS>)
         add_test(NAME plugin_${plugin} COMMAND ${plugin}Tests plugin)
+        add_test(NAME presets_${plugin} COMMAND ${plugin}Tests presets)
 
         add_executable(${plugin}UiTests main.cpp riffs_view_tests.cpp ui_tests.cpp)
         target_link_libraries(${plugin}UiTests PRIVATE ${plugin} tkt_flags)

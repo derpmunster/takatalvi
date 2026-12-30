@@ -13,6 +13,7 @@ enum class ParamId
     GuitarPickup, GuitarTakes, AmpModel, CabModel, StrumMode, BassHand, BassAmp, BassLock,
     MachineLevel, MachineSine, MachineSaw, MachineNoise, MachineOctave, MachineDecay, MachineTone,
     KeysPlay,
+    Macro1, Macro2, Macro3, Macro4, Macro5, Macro6, Macro7, Macro8,
     Count
 };
 

@@ -48,6 +48,15 @@ static constexpr std::array<ParamInfo, kNumParams> table { {
     { ParamId::MachineDecay, "machine_decay", "Machine decay", "",     0.0f,  1.0f, 0.5f, true,  false, 0, {}, 3 },
     { ParamId::MachineTone,  "machine_tone",  "Machine tone",  "",     0.0f,  1.0f, 0.5f, true,  false, 0, {}, 3 },
     { ParamId::KeysPlay,     "keys_play",     "Keys play",     "",     0.0f,  1.0f, 0.0f, true,  false, 2, { "Guitars", "Bass" }, 3 },
+    // What the eight knobs of a preset do is in Macros.h. The engine itself does not know them.
+    { ParamId::Macro1,       "macro_1",       "Macro 1",       "",     0.0f,  1.0f, 0.5f, true,  true, 0, {}, 4 },
+    { ParamId::Macro2,       "macro_2",       "Macro 2",       "",     0.0f,  1.0f, 0.5f, true,  true, 0, {}, 4 },
+    { ParamId::Macro3,       "macro_3",       "Macro 3",       "",     0.0f,  1.0f, 0.5f, true,  true, 0, {}, 4 },
+    { ParamId::Macro4,       "macro_4",       "Macro 4",       "",     0.0f,  1.0f, 0.5f, true,  true, 0, {}, 4 },
+    { ParamId::Macro5,       "macro_5",       "Macro 5",       "",     0.0f,  1.0f, 0.5f, true,  true, 0, {}, 4 },
+    { ParamId::Macro6,       "macro_6",       "Macro 6",       "",     0.0f,  1.0f, 0.5f, true,  true, 0, {}, 4 },
+    { ParamId::Macro7,       "macro_7",       "Macro 7",       "",     0.0f,  1.0f, 0.5f, true,  true, 0, {}, 4 },
+    { ParamId::Macro8,       "macro_8",       "Macro 8",       "",     0.0f,  1.0f, 0.5f, true,  true, 0, {}, 4 },
 } };
 
 const std::array<ParamInfo, kNumParams>& paramTable() noexcept { return table; }

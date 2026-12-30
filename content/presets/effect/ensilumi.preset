@@ -1,0 +1,13 @@
+# What a new track begins with. Its sound is exactly the plugin's own defaults, and every macro rests in the middle.
+format: 1
+name: Ensilumi
+group: effect
+use: A place to begin with a real guitar: the industrial amp and nothing on the board.
+macro 1: Drive 0.5 | amp_drive 0.8
+macro 2: Tight 0.5 | amp_tight 1
+macro 3: Low 0.5 | amp_low 1
+macro 4: Middle 0.5 | amp_mid 1
+macro 5: High 0.5 | amp_high 1
+macro 6: Distance 0.5 | cab_distance 0.5
+macro 7: Mic 0.5 | cab_position 0.6
+macro 8: Gate 0.5 | gate_threshold 1

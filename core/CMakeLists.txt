@@ -8,6 +8,7 @@ add_library(takatalvi_core STATIC
     src/EnginePlaying.cpp
     src/Factory.cpp
     src/Hand.cpp
+    src/Macros.cpp
     src/Params.cpp
     src/PedalParams.cpp
     src/PlaceholderString.cpp

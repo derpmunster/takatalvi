@@ -17,6 +17,8 @@ std::vector<std::string_view> lines (std::string_view);
     does, and works on macOS 11, where std::from_chars for double does not exist. */
 std::optional<double> number (std::string_view) noexcept;
 std::optional<int> integer (std::string_view) noexcept;
+/** The other way round: the shortest text that number() reads back as the same float, such as 0.4, -24 or 0. */
+std::string plain (float);
 /** C4 is 60. Accepts sharps and flats: C#1, Bb0. */
 std::optional<int> note (std::string_view) noexcept;
 

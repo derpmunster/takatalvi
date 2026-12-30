@@ -1,4 +1,6 @@
 #include <tkt/TextUtil.h>
+#include <locale>
+#include <sstream>
 
 namespace tkt::text {
 
@@ -91,6 +93,22 @@ std::optional<int> note (std::string_view s) noexcept
     const auto octave = integer (s);
     if (! octave || *octave > 8) return {};
     return n + 12 * (*octave + 1);
+}
+
+std::string plain (float v)
+{
+    std::string s;
+    for (int places = 0; places <= 12; ++places)
+    {
+        std::ostringstream out;
+        out.imbue (std::locale::classic()); // with a point, whatever the computer's language
+        out.setf (std::ios::fixed);
+        out.precision (places);
+        out << v;
+        s = out.str();
+        if (static_cast<float> (number (s).value_or (1e9)) == v) break;
+    }
+    return s == "-0" ? "0" : s;
 }
 
 } // namespace tkt::text

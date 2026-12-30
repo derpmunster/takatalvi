@@ -3,6 +3,7 @@
 #include "ControllerModel.h"
 #include <juce_events/juce_events.h>
 #include <tkt/Engine.h>
+#include <tkt/Macros.h>
 #include <tkt/RiffText.h>
 #include <array>
 
@@ -69,6 +70,37 @@ public:
     virtual juce::String name() const = 0;
 };
 
+/** Whole sounds, each with eight macros. Sends a change message when another one is chosen, or the list is another. */
+class PresetModel : public juce::ChangeBroadcaster
+{
+public:
+    struct Entry
+    {
+        juce::String name, group, use; ///< the group is "own" for the user's
+        bool own = false;
+    };
+
+    ~PresetModel() override = default;
+    virtual int count() const = 0;
+    virtual const Entry& entry (int) const = 0;
+    virtual int chosen() const = 0;               ///< -1 if it is not there any more
+    virtual juce::String chosenName() const = 0;  ///< also then
+    virtual bool choose (int) = 0;
+    /** To what was there before the last choice, with everything that had been turned, and there and back again. */
+    virtual bool canGoBack() const = 0;
+    virtual void goBack() = 0;
+    /** What the eight knobs do now. One without a name does nothing. */
+    virtual tkt::Macros macros() const = 0;
+
+    /** The user's own of this name. */
+    virtual bool exists (const juce::String& name) const = 0;
+    /** What is set now becomes one of the user's own, in the place of another of that name. Gives back what went wrong,
+        or nothing. */
+    virtual juce::String save (const juce::String& name, const juce::String& use) = 0;
+    virtual juce::File folder() const = 0;        ///< of the user's own, which may not be there yet
+    virtual void refresh() = 0;                   ///< looks into the folder again
+};
+
 /** What a plugin has. What it has not is nullptr: the effect has no strings and no riffs. */
 struct Parts
 {
@@ -76,6 +108,7 @@ struct Parts
     RiffModel* riffs = nullptr;
     CabinetModel* cabinet = nullptr;
     ControllerModel* controllers = nullptr;
+    PresetModel* presets = nullptr;
 };
 
 } // namespace ui

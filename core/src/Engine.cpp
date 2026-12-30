@@ -438,6 +438,8 @@ void Engine::applyParam (ParamId p) noexcept
         case ParamId::MachineOctave: machine (4, value / 2.0f); break;
         case ParamId::MachineDecay:  machine (5, value); break;
         case ParamId::MachineTone:   machine (6, value); break;
+        case ParamId::Macro1: case ParamId::Macro2: case ParamId::Macro3: case ParamId::Macro4: // whoever stands before
+        case ParamId::Macro5: case ParamId::Macro6: case ParamId::Macro7: case ParamId::Macro8: // the engine adds them up
         case ParamId::Count:         break;
     }
 }

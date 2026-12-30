@@ -21,6 +21,8 @@ public:
     bool hasBoard (tkt::BoardKind k) const override { return k == tkt::BoardKind::Guitar || hasBass_; }
     tkt::BoardOrder order (tkt::BoardKind) const override;
     bool setOrder (tkt::BoardKind, const tkt::BoardOrder&) override;
+    /** Both at once, as one step of undo. What stands on both stays on the guitar's. */
+    void setOrders (const tkt::BoardOrder& guitar, const tkt::BoardOrder& bass);
     bool canUndo() const override;
     bool canRedo() const override;
     void undo() override { step (undo_, redo_); }
@@ -37,6 +39,8 @@ private:
     using Orders = std::array<tkt::BoardOrder, 2>; // by BoardKind
     static constexpr const char* names[] { "board", "bass_board" };
 
+    Orders orders() const { const std::scoped_lock l (lock_); return orders_; }
+    void change (const Orders&);
     void play (const Orders&);
     void step (std::vector<Orders>& from, std::vector<Orders>& to);
     void tellEveryone();

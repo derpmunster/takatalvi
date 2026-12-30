@@ -16,7 +16,14 @@ file(GLOB tkt_riffs CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/riffs/*.rif
 file(GLOB tkt_bass_lines CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/bass/*.riff")
 juce_add_binary_data(tkt_riff_data NAMESPACE RiffData HEADER_NAME RiffData.h SOURCES ${tkt_riffs})
 juce_add_binary_data(tkt_bass_line_data NAMESPACE BassLineData HEADER_NAME BassLineData.h SOURCES ${tkt_bass_lines})
-set_target_properties(tkt_riff_data tkt_bass_line_data PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# The presets of each plugin.
+foreach(kind Instrument Effect)
+    string(TOLOWER ${kind} folder)
+    file(GLOB presets CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/presets/${folder}/*.preset")
+    juce_add_binary_data(tkt_${folder}_preset_data NAMESPACE ${kind}PresetData HEADER_NAME ${kind}PresetData.h SOURCES ${presets})
+endforeach()
+set_target_properties(tkt_riff_data tkt_bass_line_data tkt_instrument_preset_data tkt_effect_preset_data PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # The native FL Studio version, <target>_FL. FL finds a plugin by its folder: <Product>/<Product>_x64.dll,
 # or .dylib on a Mac, where the same name serves Apple Silicon too.
@@ -79,6 +86,8 @@ function(tkt_add_plugin target)
         Playing.h
         PluginProcessor.cpp
         PluginProcessor.h
+        Presets.cpp
+        Presets.h
         Riffs.cpp
         Riffs.h
         WindowHands.h
@@ -95,7 +104,7 @@ function(tkt_add_plugin target)
         target_compile_options(${target} PRIVATE -ffp-contract=off)
     endif()
     target_link_libraries(${target}
-        PRIVATE takatalvi_core tkt_ui_fonts tkt_riff_data tkt_bass_line_data juce::juce_audio_utils
+        PRIVATE takatalvi_core tkt_ui_fonts tkt_riff_data tkt_bass_line_data tkt_instrument_preset_data tkt_effect_preset_data juce::juce_audio_utils
         PUBLIC juce::juce_recommended_config_flags)
 
     if(TKT_BUILD_FL)

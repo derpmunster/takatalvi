@@ -2,8 +2,11 @@
 #include <tkt/ControllerText.h>
 #include "measure/Wav.h"
 #include <tkt/BoardText.h>
+#include <tkt/PedalParams.h>
 #include <tkt/PresetText.h>
 #include <tkt/RiffText.h>
+#include <tkt/Rng.h>
+#include <algorithm>
 #include <set>
 
 using namespace tkt;
@@ -101,6 +104,64 @@ TEST ("text", "presets read boards and pedals")
     for (const auto& e : errors) std::cout << "    " << describe (e, "bad.preset") << "\n";
 }
 
+TEST ("text", "the macros of a preset are named, rest somewhere, and add to knobs only")
+{
+    std::vector<TextError> errors;
+    const std::string head = "format: 1\nname: A\n";
+    const auto p = parsePreset (head + "group: rhythm\nuse: Low chugs\namp_low: 0.45\nmacro 1: Weight 0.4 | amp_low 0.5 | ped_napa_1_mud -0.3 | guitar_level 6\nmacro 8: Air 0 | cab_distance 0.8\nmacro_8: 0.25\n", errors);
+    CHECK (p.has_value() && errors.empty());
+    if (! p) return;
+    CHECK (p->group == "rhythm" && p->use == "Low chugs" && p->macros[0].name == "Weight" && p->macros[0].targets.size() == 3 && p->macros[1] == Macro {});
+    const auto value = [&] (ParamId id) { return p->values[static_cast<std::size_t> (id)]; };
+    CHECK (value (ParamId::Macro1) == 0.4f && value (ParamId::Macro2) == 0.5f && value (ParamId::Macro8) == 0.25f && value (ParamId::AmpLow) == 0.45f);
+
+    const MacroTable table (p->macros);
+    std::vector<float> params (kNumParams, 9.0f), pedals (pedalParams().size(), 9.0f);
+    const auto added = [&] (ParamId id) { return params[static_cast<std::size_t> (id)]; };
+    table.add ({ 0.4f, 1, 1, 1, 1, 1, 1, 0 }, params.data(), pedals.data());
+    CHECK (std::all_of (params.begin(), params.end(), [] (float v) { return v == 0; }) && std::all_of (pedals.begin(), pedals.end(), [] (float v) { return v == 0; }));
+    table.add ({ 1, 0, 0, 0, 0, 0, 0, 0.5f }, params.data(), pedals.data());
+    CHECK_NEAR ("weight, all the way up: low", added (ParamId::AmpLow), 0.3, 1e-6);
+    CHECK_NEAR ("guitars", added (ParamId::GuitarLevel), 3.6, 1e-6);
+    CHECK_NEAR ("mud", pedals[static_cast<std::size_t> (findPedalParam ("ped_napa_1_mud"))], -0.18, 1e-6);
+    CHECK_NEAR ("air, half way up: distance", added (ParamId::CabDistance), 0.4, 1e-6);
+
+    for (const auto* wrong : { "macro 9: A 0.5 | amp_low 1", "macro 1: A | amp_low 1", "macro 1: A 2 | amp_low 1", "macro 1: A 0.5", "macro 1: A 0.5 | amp_low", "macro 1: A 0.5 | amp_low 1.5",
+                               "macro 1: A 0.5 | amp_model 1", "macro 1: A 0.5 | ped_routa_1_on 1", "macro 1: A 0.5 | macro_2 1", "macro 1: A 0.5 | amp_low 1 | amp_low 1", "macro 1: Much too long 0.5 | amp_low 1", "macro 1: A 0.5 | nothing 1" })
+    {
+        errors.clear();
+        CHECK (! parsePreset (head + wrong + "\n", errors) && errors.size() == 1 && errors[0].line == 3);
+        if (! errors.empty()) std::cout << "    " << describe (errors[0], "bad.preset") << "\n";
+    }
+}
+
+TEST ("text", "a preset that is written reads back the same to the last bit")
+{
+    Rng rng (7);
+    const auto any = [&] { return rng.uniform(); };
+    int longest = 0;
+    for (int round = 0; round < 50; ++round)
+    {
+        Preset p;
+        p.name = "Round " + std::to_string (round);
+        p.use = "To see # nothing get lost";
+        for (const auto& info : paramTable())
+            if (any() < 0.5f) p.values[static_cast<std::size_t> (info.param)] = info.steps > 0 ? static_cast<float> (static_cast<int> (any() * 0.999f * static_cast<float> (info.steps))) : info.min + any() * (info.max - info.min);
+        for (std::size_t i = 0; i < p.pedals.size(); ++i)
+            if (const auto& info = pedalParams()[i]; any() < 0.5f) p.pedals[i] = info.steps > 0 ? static_cast<float> (static_cast<int> (any() * 0.999f * static_cast<float> (info.steps))) : any();
+        std::string why;
+        p.board = parseBoard ("routa.1 ahjo.2 | kaiku.1", why).value();
+        p.macros[2] = { "Two words", any(), { { "amp_drive", any() - 1.0f }, { "ped_ahjo_2_gain", 0.0001f + 0.9f * any() } } };
+        const auto text = writePreset (p);
+        longest = std::max (longest, static_cast<int> (text.size()));
+        std::vector<TextError> errors;
+        const auto back = parsePreset (text, errors);
+        CHECK (back && back->values == p.values && back->pedals == p.pedals && back->board == p.board && back->bassBoard == p.bassBoard && back->macros == p.macros && back->name == p.name && back->use == "To see   nothing get lost");
+        for (const auto& e : errors) std::cout << "    " << describe (e, "round.preset") << "\n";
+    }
+    std::cout << "    " << longest << " bytes at the most, " << writePreset ({}).size() << " for nothing but defaults\n";
+}
+
 TEST ("text", "choices in a preset are whole numbers from 0, and their names stand in the error")
 {
     std::vector<TextError> errors;
@@ -171,5 +232,5 @@ TEST ("text", "parameter IDs are unique and still the published ones")
                   "guitar_level guitar_width bass_level bass_drive bass_low bass_high bass_tone master_amount "
                   "guitar_pickup guitar_takes amp_model cab_model strum_mode bass_hand bass_amp bass_lock "
                   "machine_level machine_sine machine_saw machine_noise machine_octave machine_decay machine_tone "
-                  "keys_play "); // add at the end, never change
+                  "keys_play macro_1 macro_2 macro_3 macro_4 macro_5 macro_6 macro_7 macro_8 "); // add at the end, never change
 }

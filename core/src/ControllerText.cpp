@@ -3,9 +3,7 @@
 #include <tkt/PedalParams.h>
 #include <tkt/TextUtil.h>
 #include <algorithm>
-#include <locale>
 #include <set>
-#include <sstream>
 #include <utility>
 
 namespace tkt {
@@ -26,20 +24,6 @@ ControllerTie tieFor (int controller, std::string_view id)
 {
     const auto range = parameterRange (id).value_or (ParameterRange {});
     return { controller, std::string (id), range.min, range.max };
-}
-
-/** With a point, whatever the computer's language. */
-static std::string plain (float v)
-{
-    std::ostringstream out;
-    out.imbue (std::locale::classic());
-    out.setf (std::ios::fixed);
-    out.precision (4);
-    out << v;
-    auto s = out.str();
-    while (s.back() == '0') s.pop_back();
-    if (s.back() == '.') s.pop_back();
-    return s == "-0" ? "0" : s;
 }
 
 std::optional<ControllerMap> parseControllers (std::string_view text, std::vector<TextError>& errors)
@@ -89,7 +73,7 @@ std::optional<ControllerMap> parseControllers (std::string_view text, std::vecto
             const auto n = text::number (right[i]);
             if (! n || *n < range->min || *n > range->max)
             {
-                error ("'" + id + "' goes from " + plain (range->min) + " to " + plain (range->max) + ", not to '" + std::string (right[i]) + "'");
+                error ("'" + id + "' goes from " + text::plain (range->min) + " to " + text::plain (range->max) + ", not to '" + std::string (right[i]) + "'");
                 good = false;
             }
             else (i == 1 ? tie.from : tie.to) = static_cast<float> (*n);
@@ -115,7 +99,7 @@ std::string writeControllers (const ControllerMap& map)
     for (const auto& t : ties)
     {
         out += "cc " + std::to_string (t.controller) + ": " + t.parameter;
-        if (t != tieFor (t.controller, t.parameter)) out += " " + plain (t.from) + " " + plain (t.to);
+        if (t != tieFor (t.controller, t.parameter)) out += " " + text::plain (t.from) + " " + text::plain (t.to);
         out += "\n";
     }
     return out;

@@ -63,6 +63,7 @@ PluginProcessor::PluginProcessor()
       keeper_ (*engine_),
       parameters_ (*this, nullptr, "takatalvi", createLayout (isInstrument)),
       boards_ (keeper_, *this, parameters_, isInstrument),
+      presets_ (*this, parameters_, boards_, isInstrument),
       riffs_ (keeper_, *this, hands_, isInstrument),
       ownCabinet_ (keeper_, *this),
       controllers_ (*this, parameters_, isInstrument),
@@ -81,18 +82,20 @@ PluginProcessor::PluginProcessor()
         pedals_.push_back (parameters_.getParameter (text (p.id)));
 }
 
-/** To the engine, which passes over what has not changed. */
+/** To the engine, which passes over what has not changed and keeps each in its range. The macros add to them on the way. */
 void PluginProcessor::passParameters() noexcept
 {
+    presets_.follow();
+    const auto& more = presets_.toParams();
     for (const auto& p : tkt::paramTable())
     {
-        if (const auto* knob = knobs_[static_cast<std::size_t> (p.param)])          engine_->setParam (p.param, knob->get());
+        if (const auto* knob = knobs_[static_cast<std::size_t> (p.param)])          engine_->setParam (p.param, knob->get() + more[static_cast<std::size_t> (p.param)]);
         else if (const auto* choice = choices_[static_cast<std::size_t> (p.param)]) engine_->setParam (p.param, static_cast<float> (choice->getIndex()));
     }
 
     const auto& all = tkt::pedalParams();
     for (std::size_t i = 0; i < pedals_.size(); ++i)
-        engine_->setPedalParam (static_cast<int> (i), pedals_[i]->getValue() * all[i].max());
+        engine_->setPedalParam (static_cast<int> (i), juce::jlimit (0.0f, all[i].max(), pedals_[i]->getValue() * all[i].max() + presets_.toPedals()[i]));
 }
 
 void PluginProcessor::prepareToPlay (double sampleRate, int maxBlock)
@@ -258,6 +261,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& block)
     state.setProperty ("format", 1, nullptr);
     state.setProperty ("seed", static_cast<juce::int64> (seed_.load()), nullptr);
     boards_.save (state);
+    presets_.save (state);
     riffs_.save (state);
     if (isInstrument) playing_.save (state);
     ownCabinet_.save (state);
@@ -278,6 +282,7 @@ void PluginProcessor::setStateInformation (const void* data, int size)
     controllers_.load (state);
     parameters_.replaceState (state);
     boards_.load (state);
+    presets_.load (state);
     riffs_.load (state);
     if (isInstrument) playing_.load (state);
     ownCabinet_.open (state);
