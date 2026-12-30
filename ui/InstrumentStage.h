@@ -135,6 +135,7 @@ private:
     std::array<std::unique_ptr<InstrumentPicture>, kNumInstruments> pictures_;
     juce::Image image_;             ///< all that never moves, in the screen's own pixels
     float imageScale_ = 0;
+    juce::Point<float> imageShift_; ///< of the stage against the screen's pixels, less than one
     Strings strings_;
     std::array<bool, tkt::kMaxStrings> labelLit_ {};
     float k_ = 1, ox_ = 0, oy_ = 0; ///< from millimetres to here

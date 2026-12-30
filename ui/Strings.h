@@ -21,8 +21,12 @@ public:
 
     /** Where this string has to be drawn again since the last time this was asked, or nothing. */
     juce::Rectangle<float> takeChange (int string);
+    /** What never moves, and belongs under them: a thin line of night keeps each string off the wood. */
+    void drawBed (juce::Graphics&) const;
+    /** Where the screen has its own pixels: how many to a millimetre, and where (0, 0) lies between them. */
+    struct Pixels { float perMm = 1; juce::Point<float> zero; };
     /** `area` is what will be drawn: strings that are not in it are passed over. */
-    void draw (juce::Graphics&, juce::Rectangle<float> area) const;
+    void draw (juce::Graphics&, juce::Rectangle<float> area, const Pixels&) const;
 
     bool isLit (int string) const noexcept { return at (string).rings; }
     bool isMoving (int string) const noexcept { return at (string).swing > 0; }
@@ -36,6 +40,7 @@ private:
     {
         std::uint32_t strokes = 0;
         bool rings = false, known = false, changed = true;
+        bool whole = true;                      ///< and not only where it swings
         int fret = 0;
         float palm = 0, bend = 0, bendTo = 0;   ///< cents
         float swing = 0, tau = 1, phase = 0, glow = 0;
@@ -48,8 +53,10 @@ private:
     String& at (int s) noexcept { return strings_[static_cast<std::size_t> (s)]; }
     const String& at (int s) const noexcept { return strings_[static_cast<std::size_t> (s)]; }
     float push (int string) const noexcept;
-    juce::Rectangle<float> extent (int string) const;
-    void drawString (juce::Graphics&, int string) const;
+    float reach (int string) const noexcept;
+    juce::Rectangle<float> extent (int string, float from = -8.0f) const;
+    void drawString (juce::Graphics&, int string, const Pixels&) const;
+    void drawSwing (juce::Graphics&, int string, juce::Point<float> from, juce::Point<float> to, juce::Colour, const Pixels&) const;
     void drawFinger (juce::Graphics&, int string) const;
 
     const Instrument* instrument_ = nullptr;

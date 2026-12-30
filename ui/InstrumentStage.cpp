@@ -232,6 +232,7 @@ void InstrumentStage::drawStill (juce::Graphics& g) const
         const juce::Graphics::ScopedSaveState state (g);
         g.addTransform (juce::AffineTransform::scale (k_).translated (ox_, oy_));
         pictures_[static_cast<std::size_t> (instrument_->kind)]->draw (g);
+        strings_.drawBed (g);
     }
     for (const int n : { 3, 5, 7, 9, 12, 15, 17, 19, 21 })
     {
@@ -257,25 +258,32 @@ void InstrumentStage::paint (juce::Graphics& g)
     auto& picture = pictures_[static_cast<std::size_t> (instrument_->kind)];
     if (picture == nullptr) picture = std::make_unique<InstrumentPicture> (*instrument_);
 
-    // Hundreds of lines, drawn once for each size of the window.
+    // Where this lies on the screen, in its pixels. In a window of any size that is seldom at a whole one.
     const float scale = g.getInternalContext().getPhysicalPixelScaleFactor();
-    const int w = juce::roundToInt (std::ceil (static_cast<float> (getWidth()) * scale)), h = juce::roundToInt (std::ceil (static_cast<float> (getHeight()) * scale));
-    if (image_.getWidth() != w || image_.getHeight() != h || ! juce::exactlyEqual (scale, imageScale_))
+    const auto* top = getTopLevelComponent();
+    const P corner = top->getLocalPoint (this, P()), beside = top->getLocalPoint (this, P (100, 0));
+    const P origin = corner * (scale * 100.0f / juce::jmax (1.0f, beside.x - corner.x)), whole { std::round (origin.x), std::round (origin.y) }, shift = origin - whole;
+
+    // Hundreds of lines, drawn once for each size of the window, on the pixels on which they will be seen.
+    const int w = juce::jmax (1, juce::roundToInt (std::ceil (static_cast<float> (getWidth()) * scale + shift.x))), h = juce::jmax (1, juce::roundToInt (std::ceil (static_cast<float> (getHeight()) * scale + shift.y)));
+    if (image_.getWidth() != w || image_.getHeight() != h || ! juce::approximatelyEqual (scale, imageScale_) || shift.getDistanceFrom (imageShift_) > 0.05f)
     {
-        image_ = juce::Image (juce::Image::RGB, juce::jmax (1, w), juce::jmax (1, h), true);
+        image_ = juce::Image (juce::Image::RGB, w, h, true);
         imageScale_ = scale;
+        imageShift_ = shift;
         juce::Graphics own (image_);
-        own.addTransform (juce::AffineTransform::scale (scale));
+        own.fillAll (colours::night);
+        own.addTransform (juce::AffineTransform::scale (scale).translated (shift));
         drawStill (own);
     }
     g.setOpacity (1.0f);
-    g.drawImageTransformed (image_, juce::AffineTransform::scale (1.0f / scale));
+    g.drawImageTransformed (image_, juce::AffineTransform::translation (-shift).scaled (1.0f / scale));
 
     const auto clip = g.getClipBounds().toFloat();
     {
         const juce::Graphics::ScopedSaveState state (g);
         g.addTransform (juce::AffineTransform::scale (k_).translated (ox_, oy_));
-        strings_.draw (g, juce::Rectangle<float> (fromScreen (clip.getTopLeft()), fromScreen (clip.getBottomRight())));
+        strings_.draw (g, juce::Rectangle<float> (fromScreen (clip.getTopLeft()), fromScreen (clip.getBottomRight())), { scale * k_, origin + P (ox_, oy_) * scale });
         if (isMuted()) // the palm waits before the bridge
         {
             juce::Path hand;
