@@ -131,6 +131,8 @@ double lateness (const Sound& out, const Song& song, double beats, double from)
     for (int i = 0; i < 3; ++i)
         for (int k = 0; k < 3; ++k)
             if (k != i) { const double f = m[k][i] / m[i][i]; for (int c = 0; c < 4; ++c) m[k][c] -= f * m[i][c]; }
+    // What stands still is not on time.
+    if (std::hypot (m[2][3] / m[2][2], m[1][3] / m[1][1]) < 0.03 * m[0][3] / m[0][0]) return 1e9;
     return std::atan2 (m[2][3] / m[2][2], m[1][3] / m[1][1]) / (2 * std::numbers::pi) * beats * 60000 / (pace / static_cast<double> (n));
 }
 
@@ -515,7 +517,7 @@ TEST ("pedals_b", "Tuisku: every step starts on the beat, and a slice comes back
         expected.parts[1] = { 2, 4, 120, 120 };
         auto flat = silence (8, 48000);
         std::fill (flat.l.begin(), flat.l.end(), 0.1f);
-        CHECK_NEAR ("stopped: tremolo late by ms", lateness (through (*pedal (PedalType::Tuisku, 48000), flat, stops.run()), expected, 0.25, 0), 0, 1);
+        CHECK_NEAR ("stopped: tremolo late by ms", lateness (through (*pedal (PedalType::Tuisku, 48000), flat, stops.run()), expected, 0.25, 2), 0, 1);
     }
     // Depth at nothing leaves the sound alone, and fully up the gate is silent between the steps.
     const auto& in = riff().after;
@@ -691,7 +693,7 @@ TEST ("pedals_b", "Usva: a dense dark room without a ring, and a sound that stan
     enum { Size, Decay, Tone, Delay, Blend };
     // One click in a room that is heard alone: how long, how dense, and whether one tone outlives the others
     struct Room { double size, decay, dense; };
-    for (const auto& room : { Room { 0, 0, 0.03 }, { 0.45, 0.4, 0.05 }, { 1, 0.4, 0.2 }, { 1, 0.7, 0.15 } })
+    for (const auto& room : { Room { 0, 0, 0.014 }, { 0.45, 0.4, 0.05 }, { 1, 0.4, 0.2 }, { 1, 0.7, 0.11 } })
     {
         const double wanted = 0.2 * std::exp2 (6.6 * room.decay), length = 1.4 * wanted + 0.3;
         const std::string name = "size " + std::to_string (room.size).substr (0, 4) + ", decay " + std::to_string (room.decay).substr (0, 4) + ": ";
@@ -709,7 +711,7 @@ TEST ("pedals_b", "Usva: a dense dark room without a ring, and a sound that stan
             if (room.decay > 0) CHECK_NEAR (name + "and at 2 to 4 kHz, share of that", fallTime (x, rate, 2000, 4000) / wanted, 0.55, 0.15);
             CHECK_NEAR (name + "ms until it is as dense as noise", 1000 * denseAfter (x, rate), 0, 1000 * room.dense);
             std::cout << "    " << name << "strongest tone " << ring << " dB over its neighbours, in noise " << plain << "\n";
-            CHECK (ring < plain + 4);
+            CHECK (ring < plain + 2);
         }
         for (const double x : falls) CHECK_NEAR (name + "the same fall at every rate, share", x / falls[0], 1, 0.1);
     }
@@ -744,6 +746,16 @@ TEST ("pedals_b", "Usva: a dense dark room without a ring, and a sound that stan
         auto again = longer;
         for (auto i = at (10, 48000); i < at (14, 48000); ++i) again.l[i] = again.r[i] = again.clean[i] = in.l[i - at (10, 48000)];
         const auto held = through (*pedal (PedalType::Usva, 48000, { { Blend, 1 } }, 1), again);
-        CHECK_NEAR ("and what is played later does not get in, dB", level (held, 20, 22) - level (caught, 20, 22), 0, 0.01);
+        CHECK_NEAR ("and what is played later does not get in, dB", level (held, 20, 22) - level (caught, 20, 22), 0, 0.001);
+
+        // Three minutes on. A small loss is made up for by the slow levelling at first, so a short wait does not show it.
+        auto p = pedal (PedalType::Usva, 48000, { { Blend, 1 } }, 1);
+        Sound second = longer;
+        for (auto* x : { &second.l, &second.r, &second.clean }) x->resize (48000 * 10);
+        const double soon = level (through (*p, second), 8, 10);
+        const auto nothing = silence (10, 48000);
+        Sound late;
+        for (int k = 0; k < 18; ++k) late = through (*p, nothing);
+        CHECK_NEAR ("frozen for three minutes, change in dB", level (late, 8, 10) - soon, 0, 1);
     }
 }
