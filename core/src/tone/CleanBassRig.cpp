@@ -33,6 +33,7 @@ public:
         low_.clear(); high_.clear(); level_.clear(); even_.clear(); couple_.clear(); warm_.clear();
         for (auto* b : { &air_, &body_, &string_, &end1_, &end2_ }) b->clear();
     }
+    void hurry (bool on) noexcept { for (auto* f : { &level_, &even_ }) f->hurry (on); }
     void tune (Knobs<4>& k, int samples) noexcept
     {
         if (k.turned (Drive))

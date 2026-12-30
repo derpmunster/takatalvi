@@ -67,6 +67,7 @@ private:
         static constexpr std::array<double, N> kDefaults
         void prepare (double rate, double fineRate)
         void clear() noexcept
+        void hurry (bool) noexcept                      see Processor
         void tune (Knobs<N>&, int samples) noexcept     to where the knobs are, in so many fine samples
         double open (float clean) noexcept              its gate, once for each sample of the host
         D2 step (D2) noexcept                           one fine sample */
@@ -89,6 +90,7 @@ public:
         circuit_.clear();
         circuit_.tune (knobs_, 0);
     }
+    void hurry (bool on) noexcept override { circuit_.hurry (on); }
     void setParam (int index, float normalised) noexcept override { knobs_.set (index, normalised); }
     void process (float* l, float* r, int n, const Context& context) noexcept override
     {

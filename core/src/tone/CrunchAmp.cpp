@@ -35,6 +35,7 @@ public:
         for (auto* c : { &clip1_, &clip2_, &power_ }) c->clear();
         touch_.clear(); bias_.clear(); sag_.clear();
     }
+    void hurry (bool on) noexcept { for (auto* f : { &touch_, &bias_, &sag_ }) f->hurry (on); }
     void tune (Knobs<6>& k, int samples) noexcept
     {
         if (k.turned (Drive))

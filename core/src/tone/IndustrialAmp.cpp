@@ -50,6 +50,7 @@ public:
         for (auto* f : { &bias_, &starve_, &sag_, &touch_ }) f->clear();
     }
 
+    void hurry (bool on) noexcept override { front_.hurry (on); for (auto* f : { &lowLevel_, &bias_, &starve_, &sag_, &touch_ }) f->hurry (on); }
     void setParam (int index, float normalised) noexcept override
     {
         if (index < 0 || index >= static_cast<int> (param_.size())) return;

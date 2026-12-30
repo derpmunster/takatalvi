@@ -29,6 +29,10 @@ public:
     /** Fixed after prepare(). */
     virtual int latencySamples() const noexcept = 0;
 
+    /** True while it runs unheard before it is let into a sound that rings already: what it remembers of how hard
+        it is played should be found in a few milliseconds. reset() does not change this. */
+    virtual void hurry (bool) noexcept {}
+
     /** Becomes the exact twin of `other`: filters, envelopes, delay lines, smoothed parameters and all. After it
         both give the same output for the same input. `other` is of the same class and had the same prepare().
         Called on the audio thread, so it may not allocate. False if it cannot, and then nothing has changed.

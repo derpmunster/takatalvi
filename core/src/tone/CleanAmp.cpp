@@ -28,6 +28,7 @@ public:
         for (auto* b : { &tight_, &air_, &scoop_, &top_, &bass_, &body_, &edge_, &transformer_ }) b->clear();
         couple_.clear(); sag_.clear(); warm_.clear(); power_.clear();
     }
+    void hurry (bool on) noexcept { sag_.hurry (on); }
     void tune (Knobs<6>& k, int samples) noexcept
     {
         if (k.turned (Drive))

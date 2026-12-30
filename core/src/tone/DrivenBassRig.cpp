@@ -46,6 +46,7 @@ public:
         couple_.clear(); clip1_.clear(); clip2_.clear(); front_.clear();
         tune (0);
     }
+    void hurry (bool on) noexcept override { front_.hurry (on); for (auto* f : { &level_, &touch_, &bias_ }) f->hurry (on); }
     void setParam (int index, float normalised) noexcept override
     {
         if (index < 0 || index >= static_cast<int> (param_.size())) return;

@@ -1,6 +1,7 @@
 #include "Play.h"
 #include "Test.h"
 #include "measure/Measure.h"
+#include <tkt/BoardText.h>
 #include <algorithm>
 #include <bit>
 #include <deque>
@@ -386,6 +387,50 @@ TEST ("engine", "amp, cabinet and bass amp change in 20 ms: no click, no gap, no
         CHECK (first < -23.01 + 0.05 && last > -29.03 - 0.05);
         CHECK (! e.isChanging() || (run (0, second / 20), ! e.isChanging()));
     }
+}
+
+TEST ("engine", "an amp that is chosen under a ringing note is as loud as if it had always played")
+{
+    const auto play = [] (int note, int from, int to, int when)
+    {
+        const auto e = createEngine (Engine::Mode::Instrument);
+        e->prepare (48000, 480);
+        e->setParam (ParamId::AmpModel, static_cast<float> (from));
+        e->reset (3);
+        std::vector<float> all, l (480), r (480);
+        for (int block = 0; block < 60; ++block)
+        {
+            if (block == 2) e->noteOn (0, note, 1.0f);
+            if (block == when) e->setParam (ParamId::AmpModel, static_cast<float> (to));
+            std::fill (l.begin(), l.end(), 0.0f);
+            std::fill (r.begin(), r.end(), 0.0f);
+            e->process (l.data(), r.data(), 480, {});
+            all.insert (all.end(), l.begin(), l.end());
+        }
+        return all;
+    };
+    constexpr int kAmps = 4;
+    double sum = 0, worst = 0;
+    int count = 0;
+    for (const int note : { 25, 40 })
+        for (int to = 0; to < kAmps; ++to)
+        {
+            const auto always = play (note, to, to, 1000);
+            CHECK (measure::rmsDb (measure::Signal (always).subspan (12 * 480)) > -40);
+            for (int from = 0; from < kAmps; ++from)
+                for (const int when : { 12, 41 })
+                {
+                    if (from == to) continue;
+                    const auto changed = play (note, from, to, when);
+                    const auto part = [&] (const std::vector<float>& x) { return measure::rmsDb (measure::Signal (x).subspan (static_cast<std::size_t> (when + 2) * 480, 960)); };
+                    const double louder = part (changed) - part (always); // the 20 ms after the change
+                    sum += louder;
+                    worst = std::max (worst, std::abs (louder));
+                    ++count;
+                }
+        }
+    CHECK_NEAR ("louder in the 20 ms after the change, mean, dB", sum / count, 0, 0.6);
+    CHECK_NEAR ("the worst of them, dB", worst, 0, 2.4);
 }
 
 TEST ("engine", "a pickup and a bass hand reach the strings, also of the takes that do not play")
@@ -781,6 +826,42 @@ TEST ("engine", "a riff key plays what the riff player says, each take in its ow
     CHECK (heard.count (Part::GuitarLeft) == 1 && heard.notes.front().stroke.fret == 0);
 }
 
+TEST ("engine", "a board that empties under four takes gives the same bytes at every block size")
+{
+    const auto play = [] (int blockSize)
+    {
+        const auto e = createEngine (Engine::Mode::Instrument);
+        e->prepare (48000, blockSize);
+        e->setParam (ParamId::GuitarTakes, 1); // four
+        e->setParam (ParamId::GuitarLevel, -3.3f); // a level is applied before or after the sum, which rounds in another way
+        std::vector<float> l (12 * 4000), r (l.size());
+        for (int step = 0; step < 12; ++step)
+        {
+            std::string why;
+            if (step == 0) for (const int note : { 25, 32, 37 }) e->noteOn (0, note, 1.0f);
+            if (step > 0) e->setBoard (BoardKind::Guitar, parseBoard (step % 2 == 1 ? "| paine.1" : "", why).value());
+            for (int done = 0; done < 4000;)
+            {
+                const int n = std::min (4000 - done, blockSize);
+                const auto from = static_cast<std::size_t> (step * 4000 + done);
+                e->process (l.data() + from, r.data() + from, n, {});
+                done += n;
+            }
+        }
+        l.insert (l.end(), r.begin(), r.end());
+        return l;
+    };
+    const auto wanted = play (4000);
+    CHECK (measure::rmsDb (wanted) > -40);
+    for (const int size : { 64, 333 })
+    {
+        const auto cut = play (size);
+        int different = 0;
+        for (std::size_t i = 0; i < cut.size(); ++i) different += std::bit_cast<std::uint32_t> (cut[i]) != std::bit_cast<std::uint32_t> (wanted[i]);
+        CHECK_NEAR ("blocks of " + std::to_string (size) + ", other samples", different, 0, 0);
+    }
+}
+
 TEST ("engine", "the whole instrument gives the same bytes at every block size")
 {
     std::vector<TextError> errors;
@@ -813,6 +894,14 @@ TEST ("engine", "the whole instrument gives the same bytes at every block size")
                 case 5: choice (ParamId::BassAmp); choice (ParamId::BassHand); break;
                 case 6: choice (ParamId::StrumMode); break;
                 case 7: e->setParam (ParamId::MachineLevel, one()); break;
+                case 8:
+                {
+                    static constexpr std::array boards { "paine.1 | usva.1 kaiku.1", "| isku.1", "routa.1 |", "" };
+                    const std::string text = boards[static_cast<std::size_t> (one() * 4)];
+                    std::string why;
+                    e->setBoard (BoardKind::Guitar, parseBoard (text, why).value());
+                    break;
+                }
                 default: break;
             }
             std::vector<Event> events;

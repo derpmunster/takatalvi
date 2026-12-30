@@ -41,6 +41,7 @@ public:
         for (auto* c : { &lowWarm_, &bodyClip_, &bite1_, &bite2_, &power_ }) c->clear();
         for (auto* f : { &lowLevel_, &touch_, &sag_ }) f->clear();
     }
+    void hurry (bool on) noexcept { front_.hurry (on); for (auto* f : { &lowLevel_, &touch_, &sag_ }) f->hurry (on); }
     void tune (Knobs<6>& k, int samples) noexcept
     {
         if (k.turned (Drive))

@@ -10,9 +10,9 @@ namespace tkt {
     change two do, and a wish that comes meanwhile waits until it is over, so that the last one wins.
 
     A model that has not run knows nothing of the notes that ring. It starts from silence and runs for 8 ms before
-    it is let in, so that its filters have settled. What an amp remembers for longer, how hard it was played, is not
-    there yet: a note that rings meanwhile comes out a little louder at first, as after a stroke. It must not start
-    from where it stopped, because a gate inside it may have shut then, and would stay shut.
+    it is let in, so that its filters have settled. What an amp remembers for longer, how hard it was played, it
+    finds in a hurry meanwhile, or a ringing note would come out louder at first, as after a stroke. It must not
+    start from where it stopped, because a gate inside it may have shut then, and would stay shut.
     nullptr is a model too: it leaves the sound alone. */
 class KindSwitch
 {
@@ -27,12 +27,17 @@ public:
     /** Fades from the next process() on. */
     void choose (Processor* p) noexcept { wanted_ = p; }
     /** At once. For when nobody listens. */
-    void snap() noexcept { now_ = next_ = wanted_; at_ = -1; }
+    void snap() noexcept
+    {
+        if (next_ != nullptr) next_->hurry (false);
+        now_ = next_ = wanted_;
+        at_ = -1;
+    }
     /** At once, and from silence. */
     void reset() noexcept
     {
         snap();
-        if (now_ != nullptr) now_->reset();
+        if (now_ != nullptr) { now_->hurry (false); now_->reset(); }
     }
     bool isChanging() const noexcept { return at_ >= 0 || wanted_ != now_; }
     bool uses (const Processor* p) const noexcept { return p != nullptr && (p == now_ || p == next_ || p == wanted_); }
@@ -46,11 +51,11 @@ public:
             if (at_ < 0 && wanted_ != now_)
             {
                 next_ = wanted_;
-                if (next_ != nullptr) next_->reset();
+                if (next_ != nullptr) { next_->reset(); next_->hurry (true); }
                 at_ = 0;
                 ab_ = aa_ = bb_ = 0;
             }
-            const int run = at_ < 0 ? n - done : std::min (n - done, length_ - at_);
+            const int run = at_ < 0 ? n - done : std::min (n - done, (at_ < unheard_ ? unheard_ : length_) - at_);
             c.clean = context.clean + done;
             if (context.playing) c.beat = context.beat + done * context.bpm / (60.0 * context.sampleRate);
             if (at_ < 0)
@@ -64,7 +69,8 @@ public:
             if (next_ != nullptr) next_->process (spareL, spareR, run, c);
             fade (l + done, r + done, spareL, spareR, run);
             done += run;
-            if ((at_ += run) >= length_)
+            if ((at_ += run) == unheard_ && next_ != nullptr) next_->hurry (false);
+            if (at_ >= length_)
             {
                 now_ = next_;
                 at_ = -1;

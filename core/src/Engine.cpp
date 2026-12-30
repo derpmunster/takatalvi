@@ -647,8 +647,8 @@ void Engine::process (float* l, float* r, int n, const Transport& transport) noe
     {
         if (inPart == maxBlock_) inPart = 0;
         int run = std::min (n - done, maxBlock_ - inPart);
-        for (const auto& b : boards_) run = b->longestRun (run);
-        if (four_) run = innerBoard_->longestRun (run);
+        for (const auto& b : boards_) { b->begin(); run = b->longestRun (run); }
+        if (four_) { innerBoard_->begin(); run = innerBoard_->longestRun (run); }
         if (mode_ == Mode::Instrument)
         {
             if (riffRuns_ || waitingCount_ > 0) playHands (clock_ + run, transport, start);
@@ -682,8 +682,6 @@ void Engine::processRig (BoardKind kind, float* l, float* r, int offset, int n, 
     const bool isBass = kind == BoardKind::Bass;
     const std::size_t takes = isBass ? 1 : four_ ? 4 : 2;
     auto& board = boardOf (kind);
-    board.begin();
-    if (takes == 4) innerBoard_->begin();
     const bool after = board.hasAfter();
     auto own = context;
     float *rigL = rigL_.data(), *rigR = rigR_.data(), *rigClean = rigClean_.data();
@@ -782,7 +780,6 @@ void Engine::processEffect (float* l, float* r, int n, Context context) noexcept
         clean_[static_cast<std::size_t> (i)] = 0.5f * (l[i] + r[i]);
     }
     auto& board = boardOf (BoardKind::Guitar);
-    board.begin();
     board.before (0, l, r, n, context);
     effect_.process (l, r, n, context, spareL_.data(), spareR_.data());
     board.after (l, r, n, context);

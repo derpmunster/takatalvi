@@ -73,8 +73,9 @@ public:
 
     // Audio thread.
     void reset() noexcept;
-    /** How many of the next n samples can be played in one run. Less than n when a change ends in between
-        and another order is waiting, so that the block size makes no difference to when that one begins. */
+    /** How many of the next n samples can be played in one run, after begin(). Less than n when a change ends in
+        between, so that the block size makes no difference to when the next one begins, or to how the parts are
+        added up. */
     int longestRun (int n) const noexcept;
     /** Before the first lane of every run of at most maxBlock samples, and after the last. */
     void begin() noexcept;

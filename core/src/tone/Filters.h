@@ -179,9 +179,16 @@ struct Crossing
 /** Follows a level: quick up, slow down. */
 struct Follower
 {
-    double up = 1, down = 1;
+    double up = 1, down = 1, own = 1, quick = 1;
     D2 z;
-    void set (double upSeconds, double downSeconds, double rate) noexcept { up = perSample (upSeconds, rate); down = perSample (downSeconds, rate); }
+    void set (double upSeconds, double downSeconds, double rate) noexcept
+    {
+        up = own = perSample (upSeconds, rate);
+        quick = perSample (std::min (upSeconds, 0.0015), rate);
+        down = perSample (downSeconds, rate);
+    }
+    /** Finds in a few milliseconds where it would be if it had listened for long. */
+    void hurry (bool on) noexcept { up = on ? quick : own; }
     void clear() noexcept { z = D2 (0.0); }
     D2 operator() (D2 level) noexcept { z = z + (level - z) * pick (level, z, D2 (up), D2 (down)); return z; }
 };
@@ -321,6 +328,7 @@ struct Front
     Follower quick, slow;
     void prepare (double rate) noexcept { quick.set (0.0005, 0.050, rate); slow.set (0.012, 0.120, rate); }
     void clear() noexcept { quick.clear(); slow.clear(); }
+    void hurry (bool on) noexcept { quick.hurry (on); slow.hurry (on); }
     D2 operator() (D2 level, double most) noexcept
     {
         const D2 q = quick (level), s = slow (level);

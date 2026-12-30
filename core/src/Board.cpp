@@ -309,7 +309,7 @@ void Board::finish() noexcept
 
 int Board::longestRun (int n) const noexcept
 {
-    return next_ != nullptr && mailbox_.load (std::memory_order_relaxed) != nullptr ? std::min (n, fadeEnd_ - at_) : n;
+    return next_ != nullptr ? std::min (n, fadeEnd_ - at_) : n;
 }
 
 void Board::begin() noexcept
