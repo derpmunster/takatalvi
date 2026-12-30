@@ -1,5 +1,6 @@
 #pragma once
 #include "EngineKeeper.h"
+#include <Parts.h>
 #include <memory>
 #include <mutex>
 
@@ -7,7 +8,7 @@
     itself, so that it opens on another computer, in 24 bits, and what is heard is made from what is kept.
 
     Not for the audio thread. Sends a change message when there is another one. */
-class OwnCabinet final : public juce::ChangeBroadcaster
+class OwnCabinet final : public ui::CabinetModel
 {
 public:
     static constexpr double maxSeconds = 0.2;
@@ -16,13 +17,13 @@ public:
 
     /** A WAV file, mono or stereo. What comes before the sound is cut off, and so is what comes after 200 ms. Gives
         back what is wrong with it, or nothing. Does not choose it: that is `cab_model`. */
-    juce::String load (const juce::File&);
+    juce::String load (const juce::File&) override;
     juce::String load (std::unique_ptr<juce::InputStream>, const juce::String& name);
-    void clear();
+    void clear() override;
 
-    bool exists() const { const std::scoped_lock l (lock_); return ! audio_.isEmpty(); }
+    bool exists() const override { const std::scoped_lock l (lock_); return ! audio_.isEmpty(); }
     /** The file's name, without its end. */
-    juce::String name() const { const std::scoped_lock l (lock_); return name_; }
+    juce::String name() const override { const std::scoped_lock l (lock_); return name_; }
 
     void save (juce::ValueTree&) const;
     void open (const juce::ValueTree&);

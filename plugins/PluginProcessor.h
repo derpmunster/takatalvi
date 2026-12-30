@@ -57,6 +57,7 @@ public:
     Riffs& riffs() noexcept { return riffs_; }
     OwnCabinet& ownCabinet() noexcept { return ownCabinet_; }
     WindowHands& hands() noexcept { return hands_; }
+    ui::Parts parts() noexcept { return { nullptr, isInstrument ? &riffs_ : nullptr, &ownCabinet_, &controllers_ }; }
 
 private:
     static constexpr auto mode = tkt::Engine::Mode::TKT_ENGINE_MODE;

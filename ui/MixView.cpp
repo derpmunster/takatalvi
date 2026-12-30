@@ -2,7 +2,7 @@
 
 namespace ui {
 
-MixView::MixView (juce::AudioProcessor& p)
+MixView::MixView (juce::AudioProcessor& p, const Parts&)
 {
     setOpaque (true);
     setTitle ("Mix");

@@ -1,5 +1,7 @@
 #pragma once
 #include "EngineKeeper.h"
+#include "WindowHands.h"
+#include <Parts.h>
 #include <atomic>
 #include <optional>
 #include <vector>
@@ -8,7 +10,7 @@
     but it is no parameter: a riff is a piece of text, and to change it is work for a thread that may wait.
 
     Not for the audio thread, except place(). Sends a change message when another riff is chosen. */
-class Riffs final : public juce::ChangeBroadcaster
+class Riffs final : public ui::RiffModel
 {
 public:
     struct Entry
@@ -20,16 +22,20 @@ public:
     /** By name, as they are in content/riffs. */
     static const std::vector<Entry>& all();
 
-    Riffs (EngineKeeper& e, juce::AudioProcessor& p, bool available) : engine_ (e), processor_ (p), available_ (available) {}
+    Riffs (EngineKeeper& e, juce::AudioProcessor& p, WindowHands& h, bool available) : engine_ (e), processor_ (p), hands_ (h), available_ (available) {}
 
     /** False in the effect. */
     bool available() const noexcept { return available_; }
     /** The place in all(), or -1 for none. */
-    int chosen() const noexcept { return chosen_; }
-    void choose (int);
+    int chosen() const noexcept override { return chosen_; }
+    void choose (int) override;
+    int count() const override { return available_ ? static_cast<int> (all().size()) : 0; }
+    const tkt::Riff& guitar (int i) const override { return all()[static_cast<std::size_t> (i)].guitar; }
+    const tkt::Riff* bass (int i) const override { const auto& b = all()[static_cast<std::size_t> (i)].bass; return b ? &*b : nullptr; }
+    void hold (bool down) override { if (available_) hands_.holdRiff (down); }
 
     /** How far the riff is that a key holds, in beats of its metre, or negative. Any thread. */
-    double position() const noexcept { return position_; }
+    double position() const noexcept override { return position_; }
     /** From the audio thread. */
     void place (double beats) noexcept { position_.store (beats, std::memory_order_relaxed); }
 
@@ -42,6 +48,7 @@ private:
 
     EngineKeeper& engine_;
     juce::AudioProcessor& processor_;
+    WindowHands& hands_;
     const bool available_;
     std::atomic<int> chosen_ { -1 };
     std::atomic<double> position_ { -1.0 };

@@ -5,10 +5,8 @@ namespace ui {
 /** What a person set up stays while the host runs, also when it closes the window and opens it again. */
 static juce::Point<int>& lastSize() { static juce::Point<int> size { Window::width, Window::height }; return size; }
 
-Window::Window (juce::AudioProcessor& p, BoardModel& boards)
-    : AudioProcessorEditor (p), mix_ (p),
-      play_ ("Play", "The instrument comes here when its look has been chosen"),
-      riffs_ ("Riffs", "Riffs, bass lines and solos come here")
+Window::Window (juce::AudioProcessor& p, BoardModel& boards, const Parts& parts)
+    : AudioProcessorEditor (p), mix_ (p, parts)
 {
     setLookAndFeel (&look_);
     setOpaque (true);
@@ -17,23 +15,20 @@ Window::Window (juce::AudioProcessor& p, BoardModel& boards)
     stage_.setInterceptsMouseClicks (false, true);
 
     pedals_ = std::make_unique<PedalsView> (boards);
-    for (auto* v : std::initializer_list<juce::Component*> { &play_, pedals_.get(), &riffs_, &mix_ }) stage_.addChildComponent (v);
+    if (parts.play != nullptr) play_ = std::make_unique<PlayView> (p, *parts.play);
+    if (parts.riffs != nullptr) riffs_ = std::make_unique<RiffsView> (*parts.riffs);
+    everyView ([this] (View, juce::Component& c) { stage_.addChildComponent (c); });
 
     bar_.name = p.getName().toUpperCase();
     stage_.addAndMakeVisible (bar_);
-    const auto addTab = [this] (View v, const char* name)
+    const auto addTab = [this] (View v, const juce::String& name)
     {
         auto tab = std::make_unique<TextButton> (name, TextButton::Kind::Tab);
         tab->onClick = [this, v] { show (v); };
         bar_.addAndMakeVisible (*tab);
         tabs_.emplace_back (v, std::move (tab));
     };
-    // An effect has no strings to play and no riffs.
-    const bool instrument = boards.hasBoard (tkt::BoardKind::Bass);
-    if (instrument) addTab (View::Play, "Play");
-    addTab (View::Pedals, "Pedals");
-    if (instrument) addTab (View::Riffs, "Riffs");
-    addTab (View::Mix, "Mix");
+    everyView ([&] (View v, juce::Component& c) { addTab (v, c.getTitle()); });
 
     for (auto* each : p.getParameters())
         if (auto* own = dynamic_cast<juce::RangedAudioParameter*> (each); own != nullptr && own->paramID == "output_gain")
@@ -55,10 +50,7 @@ void Window::show (View v)
 {
     view_ = v;
     for (auto& [each, tab] : tabs_) tab->setToggleState (each == v, juce::dontSendNotification);
-    play_.setVisible (v == View::Play);
-    pedals_->setVisible (v == View::Pedals);
-    riffs_.setVisible (v == View::Riffs);
-    mix_.setVisible (v == View::Mix);
+    everyView ([v] (View each, juce::Component& c) { c.setVisible (each == v); });
 }
 
 void Window::resized()
@@ -71,7 +63,7 @@ void Window::resized()
 
     auto area = stage_.getLocalBounds();
     bar_.setBounds (area.removeFromTop (barHeight));
-    for (auto* v : std::initializer_list<juce::Component*> { &play_, pedals_.get(), &riffs_, &mix_ }) v->setBounds (area);
+    everyView ([area] (View, juce::Component& c) { c.setBounds (area); });
 
     auto bar = bar_.getLocalBounds();
     bar.removeFromLeft (48 + juce::GlyphArrangement::getStringWidthInt (font (17.0f, true).withExtraKerningFactor (0.18f), bar_.name));

@@ -63,7 +63,7 @@ PluginProcessor::PluginProcessor()
       keeper_ (*engine_),
       parameters_ (*this, nullptr, "takatalvi", createLayout (isInstrument)),
       boards_ (keeper_, *this, parameters_, isInstrument),
-      riffs_ (keeper_, *this, isInstrument),
+      riffs_ (keeper_, *this, hands_, isInstrument),
       ownCabinet_ (keeper_, *this),
       controllers_ (*this, parameters_, isInstrument),
       seed_ (static_cast<juce::uint32> (juce::Random::getSystemRandom().nextInt()))
@@ -245,7 +245,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::MidiB
     }
 }
 
-juce::AudioProcessorEditor* PluginProcessor::createEditor() { return ui::openWindow (*this); }
+juce::AudioProcessorEditor* PluginProcessor::createEditor() { return new ui::Window (*this, boards_, parts()); }
 
 void PluginProcessor::getStateInformation (juce::MemoryBlock& block)
 {

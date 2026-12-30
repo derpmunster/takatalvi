@@ -2,6 +2,8 @@
 #include "MemoryBoards.h"
 #include "MixView.h"
 #include "PedalsView.h"
+#include "PlayView.h"
+#include "RiffsView.h"
 
 namespace ui {
 
@@ -12,7 +14,7 @@ class Window final : public juce::AudioProcessorEditor
 public:
     enum class View { Play, Pedals, Riffs, Mix };
 
-    Window (juce::AudioProcessor&, BoardModel&);
+    Window (juce::AudioProcessor&, BoardModel&, const Parts& = {});
     /** Keeps the boards itself. */
     Window (juce::AudioProcessor& p, std::unique_ptr<BoardModel> b) : Window (p, *b) { owned_ = std::move (b); }
     ~Window() override;
@@ -20,6 +22,9 @@ public:
     void show (View);
     View view() const noexcept { return view_; }
     PedalsView& pedals() noexcept { return *pedals_; }
+    PlayView* play() noexcept { return play_.get(); }
+    RiffsView* riffs() noexcept { return riffs_.get(); }
+    MixView& mix() noexcept { return mix_; }
     /** How much larger than drawn everything is. */
     float zoom() const noexcept { return zoom_; }
 
@@ -30,6 +35,14 @@ public:
     static constexpr int barHeight = 48, width = PedalsView::minWidth, height = PedalsView::minHeight + barHeight;
 
 private:
+    /** Those that there are, in the order of their tabs. */
+    template <typename Function> void everyView (Function&& f)
+    {
+        if (play_ != nullptr) f (View::Play, *play_);
+        f (View::Pedals, *pedals_);
+        if (riffs_ != nullptr) f (View::Riffs, *riffs_);
+        f (View::Mix, mix_);
+    }
     struct Bar final : juce::Component
     {
         void paint (juce::Graphics&) override;
@@ -43,21 +56,13 @@ private:
     std::vector<std::pair<View, std::unique_ptr<TextButton>>> tabs_;
     std::unique_ptr<LevelBar> output_;
     std::unique_ptr<PedalsView> pedals_;
+    std::unique_ptr<PlayView> play_;    ///< these two only where there is something to play
+    std::unique_ptr<RiffsView> riffs_;
     MixView mix_;
-    ComingView play_, riffs_;
     View view_ = View::Pedals;
     float zoom_ = 1;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Window)
 };
-
-/** The window of a processor, whether or not it has boards of its own yet. Once every processor has them, this
-    can be `new ui::Window (*this, boards())`. */
-template <typename Processor>
-juce::AudioProcessorEditor* openWindow (Processor& p)
-{
-    if constexpr (requires { p.boards(); }) return new Window (p, p.boards());
-    else return new Window (p, std::make_unique<MemoryBoards> (p.acceptsMidi()));
-}
 
 } // namespace ui

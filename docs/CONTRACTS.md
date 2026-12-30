@@ -115,3 +115,12 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 **The user's own cabinet.** `Engine::setOwnCabinet` takes an `Impulse` of one or two channels, up to 200 ms, which is saved with the project (`cabinet_*`). Loading one does not choose it: `cab_model` 3 does. Until there is one, the closed four plays in its place.
 
 **Boards and blocks.** `Board::begin()` comes before `longestRun()`: an order is taken first, and then the block is cut where its fade ends.
+
+## The window's views
+- `ui/Parts.h` is all that the window knows of the plugin: `PlayModel`, `RiffModel`, `CabinetModel` and `ControllerModel`. `PluginProcessor::parts()` gives them, and nullptr for what a plugin has not. A view that lacks its part is not made, and has no tab.
+- `Window` is laid out once, 1180 by 740 with a bar of 48 at the top, and zoomed. Every view gets the 1180 by 692 below the bar and draws in those units.
+- Colours, fonts and controls come from `Look.h` and `Controls.h`. The accent shows only what is active or sounds.
+- Views are tested without a screen, as in `tests/ui_tests.cpp`: fake models, mouse and key events as JUCE sends them.
+- Everything can be reached with the keyboard and has a name for a screen reader.
+- A view draws again only what has changed, and nothing at all when nothing moves. A still window costs no CPU.
+- The instrument's look is not chosen yet (listening point 2). Keep the drawing of the body apart from the places of strings and frets, from the hands and from what lights up, so that another look replaces one file.
