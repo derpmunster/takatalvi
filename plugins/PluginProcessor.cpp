@@ -66,9 +66,11 @@ PluginProcessor::PluginProcessor()
       riffs_ (keeper_, *this, hands_, isInstrument),
       ownCabinet_ (keeper_, *this),
       controllers_ (*this, parameters_, isInstrument),
+      playing_ (*this, hands_),
       seed_ (static_cast<juce::uint32> (juce::Random::getSystemRandom().nextInt()))
 {
     standing_.fill (-1);
+    if (isInstrument) engine_->setObserver (&playing_);
     for (const auto& p : tkt::paramTable())
     {
         auto* parameter = parameters_.getParameter (text (p.id));
@@ -98,7 +100,7 @@ void PluginProcessor::prepareToPlay (double sampleRate, int maxBlock)
     passParameters();
     spare_.assign (static_cast<std::size_t> (juce::jmax (1, maxBlock)), 0.0f);
     keeper_.prepare (sampleRate, maxBlock);
-    hands_.forget();
+    playing_.prepare (sampleRate);
     startOver();
     setLatencySamples (engine_->latencySamples());
 }
@@ -111,6 +113,7 @@ void PluginProcessor::startOver() noexcept
 {
     passParameters();
     engine_->reset (seed_);
+    playing_.startOver (*engine_);
     for (int i = 0; i < static_cast<int> (standing_.size()); ++i)
         if (const int value = standing_[static_cast<std::size_t> (i)]; value >= 0) play (0, i, value);
 }
@@ -167,7 +170,7 @@ void PluginProcessor::takeIn (const juce::MidiBuffer& midi, int numSamples) noex
     passParameters();
     if (isInstrument)
     {
-        hands_.play (*engine_);
+        playing_.begin (*engine_, numSamples, static_cast<float> (juce::jmax (0, standing_[1])) / 127.0f);
         handleMidi (midi, numSamples);
     }
 }
@@ -184,11 +187,12 @@ void PluginProcessor::play (int offset, int number, int value) noexcept
         case 2:          engine_->pickPosition (offset, amount); break;
         case 11:         engine_->expression (offset, amount); break;
         case 16:         engine_->strumWheel (offset, amount); break;
-        case 64:         engine_->sustain (offset, value >= 64); break;
-        case 120: case 123: engine_->allNotesOff (offset); break;
+        case 64:         engine_->sustain (offset, value >= 64); playing_.pedal (value >= 64); break;
+        case 120: case 123: engine_->allNotesOff (offset); playing_.pedal (false); break;
         case 121: // all controllers back to rest
             standing_.fill (-1);
             engine_->sustain (offset, false);
+            playing_.pedal (false);
             engine_->modWheel (0.0f, offset);
             engine_->pitchWheel (0.0f, offset);
             engine_->pressure (offset, 0.0f);
@@ -207,7 +211,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::MidiB
         return;
 
     takeIn (midi, numSamples);
-    const juce::ScopeGuard place { [this] { riffs_.place (engine_->riffPosition()); } };
+    const juce::ScopeGuard after { [&] { riffs_.place (engine_->riffPosition()); if (isInstrument) playing_.end (*engine_, numSamples); } };
 
     tkt::Engine::Transport transport;
     if (auto* head = getPlayHead())
@@ -255,6 +259,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& block)
     state.setProperty ("seed", static_cast<juce::int64> (seed_.load()), nullptr);
     boards_.save (state);
     riffs_.save (state);
+    if (isInstrument) playing_.save (state);
     ownCabinet_.save (state);
     controllers_.save (state);
     if (const auto xml = state.createXml())
@@ -274,6 +279,7 @@ void PluginProcessor::setStateInformation (const void* data, int size)
     parameters_.replaceState (state);
     boards_.load (state);
     riffs_.load (state);
+    if (isInstrument) playing_.load (state);
     ownCabinet_.open (state);
 }
 

@@ -75,6 +75,8 @@ function(tkt_add_plugin target)
         EngineKeeper.h
         OwnCabinet.cpp
         OwnCabinet.h
+        Playing.cpp
+        Playing.h
         PluginProcessor.cpp
         PluginProcessor.h
         Riffs.cpp

@@ -2,6 +2,7 @@
 #include "Boards.h"
 #include "Controllers.h"
 #include "OwnCabinet.h"
+#include "Playing.h"
 #include "Riffs.h"
 #include "WindowHands.h"
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -22,7 +23,7 @@ public:
     PluginProcessor();
 
     void prepareToPlay (double sampleRate, int maxBlock) override;
-    void releaseResources() override {}
+    void releaseResources() override { playing_.stop(); }
     void reset() override;
     bool isBusesLayoutSupported (const BusesLayout&) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
@@ -57,7 +58,8 @@ public:
     Riffs& riffs() noexcept { return riffs_; }
     OwnCabinet& ownCabinet() noexcept { return ownCabinet_; }
     WindowHands& hands() noexcept { return hands_; }
-    ui::Parts parts() noexcept { return { nullptr, isInstrument ? &riffs_ : nullptr, &ownCabinet_, &controllers_ }; }
+    Playing& playing() noexcept { return playing_; }
+    ui::Parts parts() noexcept { return { isInstrument ? &playing_ : nullptr, isInstrument ? &riffs_ : nullptr, &ownCabinet_, &controllers_ }; }
 
 private:
     static constexpr auto mode = tkt::Engine::Mode::TKT_ENGINE_MODE;
@@ -82,6 +84,7 @@ private:
     OwnCabinet ownCabinet_;
     Controllers controllers_;
     WindowHands hands_;
+    Playing playing_;
     std::array<int, 128> standing_;     // where the wheel and the pedals that stay put are, or -1. Audio thread
     std::vector<float> spare_; // right channel when the host gives only one
 
