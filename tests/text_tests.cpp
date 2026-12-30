@@ -58,7 +58,7 @@ TEST ("text", "mistakes name the file, the line and the cure")
     expect (eventError ("1.1.0 9 0 d 1 0 1"), "x.riff:10: length must be");
     expect (eventError ("1.1.0 9 0 d 1 0.5 1 wobble"), "x.riff:10: unknown articulation 'wobble'");
     expect (eventError ("1.1.0 3 7 d 0 2 1 slide bend=100 pull"), "x.riff:10: 'pull' cannot follow another articulation");
-    expect (eventError ("1.1.0 3 7 d 0 2 1 over=1"), "x.riff:10: over= and back= belong to a bend");
+    expect (eventError ("1.1.0 3 7 d 0 2 1 over=1"), "x.riff:10: over=, wait= and back= belong to a bend");
     expect (eventError ("1.1.0 3 7 d 0 2 1 bend=200 over=1 back=0.5"), "x.riff:10: a bend goes back after it has arrived");
     expect (eventError ("1.1.0 3 7 d 0 2 1 vibrato=900"), "x.riff:10: a vibrato is 5 to 200 cents wide");
     expect (eventError ("1.1.0 3 7 d 0 2 1 fall=1"), "x.riff:10: a fall is 20 to 1200 cents");

@@ -1,0 +1,30 @@
+# The chords under Suo 3. Original. Written by tools/riffs/make_patterns.py
+format: 1
+name: Suo 3 chords
+type: riff
+bpm: 72
+meter: 4/4
+bars: 4
+tuning: standard
+root: C#1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1
+1.1.0      9 0  d 0    4     0.53
+1.1.0      8 2  d 0    4     0.51
+1.1.0      7 2  d 0    4     0.49
+# Bar 2
+2.1.0      8 3  d 0    4     0.53
+2.1.0      7 5  d 0    4     0.51
+2.1.0      6 5  d 0    4     0.49
+# Bar 3
+3.1.0      9 0  d 0    4     0.53
+3.1.0      8 2  d 0    4     0.51
+3.1.0      7 2  d 0    4     0.49
+# Bar 4
+4.1.0      8 5  d 0    2     0.53
+4.1.0      7 7  d 0    2     0.51
+4.1.0      6 7  d 0    2     0.49
+4.3.0      8 3  d 0    2     0.53
+4.3.0      7 5  d 0    2     0.51
+4.3.0      6 5  d 0    2     0.49

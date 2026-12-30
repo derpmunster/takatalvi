@@ -322,10 +322,15 @@ void ModelledStrings::stroke (const Stroke& asked) noexcept
     v.bend = 0;
     v.bendAt = static_cast<double> (s.bendCents) / 1200; // moved into place by tick()
     v.bendStep = std::abs (v.bendAt) * (grid_ / rate_) / 0.14; // a bend takes the string there in a seventh of a second
-    const double arrives = v.bendAt == 0 ? 0 : s.finger.bendSeconds > 0 ? static_cast<double> (s.finger.bendSeconds) : 0.14;
+    const double arrives = v.bendAt == 0 ? 0 : s.finger.arrives();
     v.backIn = v.bendAt != 0 ? std::max (0.0, static_cast<double> (s.finger.backSeconds)) : 0;
     v.curve = 1;
-    if (s.finger.bendSeconds > 0 && v.bendAt != 0) curveTo (v, v.bendAt, static_cast<double> (s.finger.bendSeconds));
+    v.bendIn = 0;
+    if (v.bendAt != 0 && (s.finger.bendSeconds > 0 || s.finger.waitSeconds > 0))
+    {
+        curveTo (v, v.bendAt, s.finger.arrives() - static_cast<double> (s.finger.waitSeconds));
+        v.bendIn = std::max (0.0, static_cast<double> (s.finger.waitSeconds));
+    }
     v.fall = std::max (0.0, static_cast<double> (s.finger.fallCents)) / 1200;
     v.handIn = 0;
     v.palmNext = s.art == Articulation::Dead ? 1.0f : std::clamp (s.palm, 0.0f, 1.0f);
@@ -338,8 +343,11 @@ void ModelledStrings::stroke (const Stroke& asked) noexcept
         shape (v.next, s, string, hz, v.strokeRng, velocity * 0.7f, energy * share, false, {});
         v.slides = s.art == Articulation::Slide;
         v.from = std::log2 (was / hz);
-        const double seconds = v.slides ? 0.03 + 0.018 * std::abs (v.from) * 12 : 0.004;
+        const double seconds = v.slides ? 0.02 + 0.025 * std::abs (v.from) * 12 : 0.004;
         v.glide = 1;
+        v.crossed = 0;
+        v.damped = 0;
+        v.brush = 0;
         v.glideStep = grid_ / (seconds * rate_);
         v.struck = energy;
         v.hz = hz;
@@ -590,6 +598,7 @@ void ModelledStrings::tick (Voice& v) noexcept
             if (v.slides) // the finger rolls from fret to fret
             {
                 const double frets = left * v.from * 12, whole = std::floor (frets), part = frets - whole;
+                for (const int passed = static_cast<int> (std::abs (v.from) * 12 + 0.5 - std::abs (frets)); v.crossed < passed;) crossFret (v);
                 left = v.from != 0 ? (whole + part * part * part * (part * (6 * part - 15) + 10)) / (v.from * 12) : 0;
             }
             octaves = v.from * left;
@@ -601,11 +610,19 @@ void ModelledStrings::tick (Voice& v) noexcept
             octaves = v.from;
             if (std::abs (v.sharp) > 1e-6) { v.sharp *= std::exp (-dt / 0.09); octaves += v.sharp; v.moved = true; }
         }
+        if (v.damped > 0 || v.brush > 0) // over a few milliseconds: flesh is soft
+        {
+            const double now = std::min (v.damped, dt / 0.002 / kNeper);
+            v.damped -= now;
+            v.brush = static_cast<float> (now / grid_);
+            v.moved = true;
+        }
         if (v.backIn > 0 && (v.backIn -= dt) <= 0) curveTo (v, 0, 0.16);
-        if (v.curve < 1)
+        if (v.curve < 1 && v.bendIn > 0) v.bendIn -= dt;
+        else if (v.curve < 1)
         {
             v.curve = std::min (1.0, v.curve + v.curveStep);
-            v.bend = v.bendAt = v.curveFrom + (v.curveTo - v.curveFrom) * v.curve * v.curve * (3 - 2 * v.curve);
+            v.bend = v.bendAt = v.curveFrom + (v.curveTo - v.curveFrom) * bendCurve (v.curve);
             v.moved = true;
         }
         else if (v.bend != v.bendAt)
@@ -674,6 +691,12 @@ void ModelledStrings::tune (Voice& v) noexcept
         const auto q = w * w;
         auto e = F4::load (v.now.open + i) + palm * F4::load (v.now.palm + i) + hand * F4::load (v.now.hand + i) + low + high * w;
         if (steep) e = e + F4::load (stop);
+        if (v.brush > 0) // the lowest partial keeps ringing, the third above it and all higher ones lose the most
+        {
+            alignas (16) float brushed[4];
+            for (int j = 0; j < 4; ++j) brushed[j] = v.brush * static_cast<float> (std::min (1.0, (i < kPlane ? i + j : i + j - kPlane) / 3.0));
+            e = e + F4::load (brushed);
+        }
         const auto r = one - e * (one - e * (n (0.5) - e * n (1.0 / 6)));
         const auto sine = w * (one + q * (n (-1.0 / 6) + q * (n (1.0 / 120) + q * (n (-1.0 / 5040) + q * (n (1.0 / 362880) + q * n (-1.0 / 39916800))))));
         const auto cosine = one + q * (n (-0.5) + q * (n (1.0 / 24) + q * (n (-1.0 / 720) + q * (n (1.0 / 40320) + q * (n (-1.0 / 3628800) + q * n (1.0 / 479001600))))));
@@ -751,8 +774,8 @@ void ModelledStrings::startTouch (Voice& v, const Stroke& s) noexcept
     const double touch = static_cast<double> (touch_);
     auto& k = v.shake;
     k.rng.reset (seed_, 32 * v.strokes + static_cast<std::uint64_t> (s.string));
-    k.wait = 0.34 + 0.22 * static_cast<double> (k.rng.uniform());
-    k.depth = touch * (20 + 10 * static_cast<double> (k.rng.uniform())) / 1200;
+    k.wait = 0.28 + 0.2 * static_cast<double> (k.rng.uniform());
+    k.depth = touch * (34 + 14 * static_cast<double> (k.rng.uniform())) / 1200; // players' own: 25 to 60 cents
     k.usual = k.speed = 4.9 + 0.4 * static_cast<double> (k.rng.bipolar());
     k.first = k.reach = 0.3;
     k.more = 0.14;
@@ -761,6 +784,15 @@ void ModelledStrings::startTouch (Voice& v, const Stroke& s) noexcept
     k.own = true;
     if (s.art == Articulation::Open || s.art == Articulation::PalmMute || s.art == Articulation::PinchHarmonic)
         v.sharp -= touch * (5 + 7 * static_cast<double> (k.rng.uniform())) / 1200;
+}
+
+/** The string lands on the next fret of a slide: a small knock, and the finger and the fret take from every partial but
+    the lowest. Recordings lose 6 to 10 dB between 500 Hz and 2.5 kHz over a slide, most of it on the first frets. */
+void ModelledStrings::crossFret (Voice& v) noexcept
+{
+    v.damped += 5.0 / (1 + v.crossed) / kNeper;
+    ++v.crossed;
+    kick (v, v.clock, ring (v, 1700, 0.0012), v.struck * 0.012f * static_cast<float> (spec_->click));
 }
 
 /** A bend that takes its own time: it starts and arrives softly. */
@@ -784,7 +816,7 @@ double ModelledStrings::shaken (Shake& s, double seconds) noexcept
         s.speed = s.usual * (1 + 0.09 * static_cast<double> (s.rng.bipolar()));
         s.reach = std::min (1.0, s.first + s.more * s.count) * (1 + 0.13 * static_cast<double> (s.rng.bipolar()));
     }
-    return s.depth * s.reach * 0.5 * (1 - std::cos (2 * pi * s.turn));
+    return s.depth * s.reach * vibratoPush (s.turn);
 }
 
 /** The speed over the winding, 90 to 950 turns a second, is TapparSAW's. */

@@ -3,11 +3,11 @@ format: 1
 name: Mursu
 group: rhythm
 use: Thick and heavy, full from 100 to 1000 Hz and round on top. Big riffs, 80 to 130 bpm.
-board: | napa.1
+board: pakkanen.1 | napa.1
 amp_model: 2
 cab_model: 3
 guitar_pickup: 1
-amp_drive: 0.39
+amp_drive: 0.46
 amp_low: 0.7
 amp_mid: 0.83
 amp_high: 0.56
@@ -15,10 +15,13 @@ amp_tight: 0.66
 cab_position: 0.14
 ped_napa_1_cut: 0.63
 ped_napa_1_low: 0.86
-ped_napa_1_mud: 0.16
+ped_napa_1_mud: 0.2
 ped_napa_1_bite: 0.14
 ped_napa_1_high: 0.26
-guitar_level: 5.6
+ped_pakkanen_1_drive: 0.15
+ped_pakkanen_1_tight: 0.18
+guitar_touch: 0.4
+guitar_level: 2.1
 macro 1: Drive 0.39 | amp_drive 0.7
 macro 2: Weight 0.7 | amp_low 0.5 | ped_napa_1_low 0.45
 macro 3: Body 0.83 | amp_mid 0.6 | ped_napa_1_mud 0.18

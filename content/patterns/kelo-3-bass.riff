@@ -1,0 +1,30 @@
+# The bass under Kelo 3. Original. Written by tools/riffs/make_patterns.py
+format: 1
+name: Kelo 3 bass
+type: bass
+bpm: 138
+meter: 4/4
+bars: 4
+tuning: standard
+root: C#1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1
+1.1.0      5 2  d 0    0.3   0.70
+1.2.0      5 2  d 0    0.3   0.53
+1.2.480    4 0  d 0    1     0.50
+1.3.480    5 3  d 0    0.3   0.50
+# Bar 2
+2.1.0      5 2  d 0    0.3   0.70
+2.2.0      5 2  d 0    0.3   0.53
+2.2.480    4 2  d 0    1     0.50
+2.3.480    4 0  d 0    0.3   0.50
+# Bar 3
+3.1.0      5 2  d 0    0.3   0.70
+3.2.0      5 2  d 0    0.3   0.53
+3.2.480    4 0  d 0    1     0.50
+3.3.480    5 3  d 0    0.3   0.50
+# Bar 4
+4.1.0      3 2  d 0    1     0.70
+4.2.0      3 0  d 0    1     0.53
+4.3.0      5 2  d 0    2     0.53

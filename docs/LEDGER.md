@@ -207,3 +207,34 @@ What was changed, measured. Nobody has heard it yet. Attack is the first 30 ms o
 | Six-string chords through the machine layer | 0.89 % of a core alone, 1.75 % with every other test running beside it, over the limit of 1.5. The test passes when the machine is not crowded |
 
 The check that a window opens and closes 100 times without a leak failed once on the Mac, with 28 KB kept each time against a limit of 20: the memory went from 29.7 to 34.2 MB in the first fifty windows and stayed there for the last fifty, and Apple's `leaks` found none. It had failed so on an earlier run too, with 48. The limit is the same; when it is passed, a second hundred is measured, where a real leak goes on.
+
+### Listening page, round three (2026-12-30)
+
+| Item | Verdict | The owner's words |
+| --- | --- | --- |
+| All presets | tune | "Suo is a bit too muddy with the distortion, same for Jääsaha. Kuura, too much reverb. Other than that I liked the presets" |
+| Hiisi | good | "With the band sealed it, really hard to tell without hearing these in a mix" |
+| Järkäle | good | "The last segment is a little bit too drawn out. This preset definitely has its uses, though" |
+| Kelo | tune | "Sounds good with chords and high volume, let's subtly tune the slap down a bit, on the second segment it sound a bit comical" |
+| Mursu | good | "Much better, we could still work on the character of the sound a bit" |
+| Palo | good | "Good to go, longer sustained single notes, need a small dose of human flair/attitude/character" |
+| Rakka | tune | "The solo needs more character/human vibe, the last segment is the best. Hard to say on the first bit as there is only accompanying drums" |
+| Suo | tune | "The first segment sounded too muddy, the solo, lacks character and human element" |
+| Vaara | good | "Best sounding preset so far" |
+| Huurre | tune | "Work needs to be done on getting the slides natural sounding, longer sustains could use a bit of vibrato/character" |
+| Kajastus | none | "The slides are not natural sounding yet, best one is around 0:21, and the high slides in general sound better at the end" |
+| Terä | good | "Still some fine tuning to do on the lower registry slides" |
+
+What was changed, measured. Nobody has heard it yet.
+
+| What | Result |
+| --- | --- |
+| Players in recordings, bends | the note stands 40 to 200 ms at its fret, the bend takes 200 to 300 ms, is fastest at a third of the way and creeps up to the pitch; back in 80 to 120 ms. Ours took 140 ms at once, evenly |
+| Players, slides | step by step, 40 ms a fret for one or two frets and 27 for seven; 500 to 2500 Hz falls by 6 to 10 dB. Ours lost nothing; now 4.2 dB over four frets |
+| Players, vibratos | 5 to 5.5 Hz, 25 to 60 cents, slow up and fast down. Ours were 20 to 30 cents |
+| Mud: how much of a low power chord at 250 to 800 Hz is neither note's partial | Suo -6.6 and Jääsaha -6.2 dB, every other preset -10.5 or lower. Now -11.8 and -9.8. Jääsaha did not get lower without losing the pedal's character |
+| Mursu | a light overdrive before the amp: 2.4 to 4.8 kHz from -42.5 to -20.8 dB; mud -11.1 dB |
+| Kelo against Mursu | 3.8 apart, limit 3.0. Mursu against Jääsaha is the closest new pair, 3.2 |
+| Slides, over 9 kHz | the first version of the new slide clicked, -58.5 dBFS, louder than a pick stroke. The test found it: the fret's damping went in steps. Now -75.8 |
+| Tests changed | halfway through a bend 143 cents is expected instead of 100, and touch moves a note 25 to 60 cents instead of 12 to 40, both from the recordings. The machine layer is compared with the string over three turns instead of one, with the same limit |
+| Default render of Murtuma with its bass | the same samples as before |

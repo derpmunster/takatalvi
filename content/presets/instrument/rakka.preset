@@ -24,6 +24,7 @@ ped_napa_1_high: 0.45
 ped_pakkanen_1_tight: 0.14
 ped_pakkanen_1_tone: 0.44
 gate_release: 0.15
+guitar_touch: 0.6
 guitar_level: 10.6
 macro 1: Drive 0.15 | amp_drive 0.7
 macro 2: Air 0.5 | ped_napa_1_high 0.5 | amp_high 0.4

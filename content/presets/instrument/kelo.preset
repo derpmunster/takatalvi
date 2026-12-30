@@ -17,11 +17,11 @@ ped_napa_1_cut: 0.22
 ped_napa_1_low: 0.84
 ped_napa_1_mud: 0.31
 ped_napa_1_bite: 0.19
-ped_napa_1_high: 0.86
-ped_pakkanen_1_tight: 0.68
+ped_napa_1_high: 0.8
+ped_pakkanen_1_tight: 0.6
 ped_pakkanen_1_tone: 0.52
-pick_position: 0.32
-guitar_level: 0.3
+pick_position: 0.42
+guitar_level: -0.7
 macro 1: Drive 0.5 | amp_drive 0.69 | ped_pakkanen_1_drive 0.38
 macro 2: Bark 0.85 | amp_mid 0.6
 macro 3: Weight 0.51 | amp_low 0.7

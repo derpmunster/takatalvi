@@ -357,6 +357,7 @@ struct RiffPlayer::State
                 s.position = place;
                 s.finger.bendSeconds *= static_cast<float> (60 / bpm);
                 s.finger.backSeconds *= static_cast<float> (60 / bpm);
+                s.finger.waitSeconds *= static_cast<float> (60 / bpm);
                 sounding[part] |= bit;
                 sinks[part]->stroke (s);
             }

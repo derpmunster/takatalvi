@@ -283,10 +283,17 @@ TEST ("machine", "a bend and a slide arrive in tune, and move as the string move
         const double still = measure::cents (pitchAt (b, 0.95), pitchAt (a, 0.95));
         // The string's first tenth of a second holds too much of the pick, and a hammer-on is over within one turn.
         const bool jumps = c.art == Articulation::HammerOn || c.art == Articulation::PullOff;
+        // What the pick left behind makes single turns of the string jump by 10 cents, so both are read over three turns.
+        const auto apart = [&] (double t)
+        {
+            double sum = 0;
+            for (const double d : { -0.009, 0.0, 0.009 }) sum += measure::cents (pitchAt (b, t + d), pitchAt (a, t + d));
+            return sum / 3;
+        };
         double most = 0;
-        for (double t = 0.1; t < 0.9; t += 0.005)
+        for (double t = 0.11; t < 0.9; t += 0.005)
             if (! jumps || t < 0.28 || t > 0.33)
-                most = std::max (most, std::abs (measure::cents (pitchAt (b, t), pitchAt (a, t)) - still));
+                most = std::max (most, std::abs (apart (t) - still));
         CHECK_NEAR (std::string (c.what) + ", furthest from the string on the way, cents", most, 0, 15);
     }
 

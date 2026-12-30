@@ -19,17 +19,17 @@ ped_paine_1_blend: 0.7
 ped_revontuli_1_speed: 0.2
 ped_revontuli_1_depth: 0.5
 ped_revontuli_1_blend: 0.35
-ped_usva_1_size: 0.75
-ped_usva_1_decay: 0.6
+ped_usva_1_size: 0.6
+ped_usva_1_decay: 0.45
 ped_usva_1_tone: 0.35
-ped_usva_1_blend: 0.4
+ped_usva_1_blend: 0.2
 board: paine.1 | revontuli.1 usva.1
-guitar_level: -2.3
+guitar_level: -0.8
 macro 1: Warmth 0.4 | amp_drive 0.8 | amp_low 0.5
 macro 2: Glass 0.5 | amp_high 0.8
 macro 3: Even 0.5 | ped_paine_1_squeeze 0.8 | ped_paine_1_blend 0.4
 macro 4: Shimmer 0.35 | ped_revontuli_1_blend 0.9 | ped_revontuli_1_depth 0.5
 macro 5: Speed 0.2 | ped_revontuli_1_speed 0.9
-macro 6: Space 0.4 | ped_usva_1_blend 0.9
-macro 7: Tail 0.5 | ped_usva_1_decay 0.7 | ped_usva_1_size 0.4
+macro 6: Space 0.222 | ped_usva_1_blend 0.9
+macro 7: Tail 0.5 | ped_usva_1_decay 0.9 | ped_usva_1_size 0.6 | ped_usva_1_blend 0.25
 macro 8: Neck 0.4 | pick_position 0.9

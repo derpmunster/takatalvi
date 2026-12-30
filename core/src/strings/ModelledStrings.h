@@ -103,9 +103,12 @@ private:
         double bendStep = 0;                // octaves a tick
         std::int64_t bentAt = 0;            // clock of the last bend()
         double curve = 1, curveStep = 0, curveFrom = 0, curveTo = 0; // a bend with a time of its own: how far through it is
-        double backIn = 0, fall = 0, handIn = 0; // seconds until it comes back; octaves as it is let go; seconds until the hand is down
+        double backIn = 0, bendIn = 0, fall = 0, handIn = 0; // seconds until it comes back, and until it starts; octaves as it is let go; seconds until the hand is down
         double hz = 0;                      // of the fret, without bends
         bool slides = false, wound = false;
+        int crossed = 0;                    // frets under the finger so far in a slide
+        float brush = 0;                    // and how fast they do, nepers a sample
+        double damped = 0;                  // nepers that they still have to take from the high partials
         float struck = 0;                   // level of the last stroke
         std::int64_t clock = 0;
         Ring rings[kRings];
@@ -130,6 +133,7 @@ private:
     void startShake (Voice&, int string, float velocity, double cents, double after) noexcept;
     void startTouch (Voice&, const Stroke&) noexcept;
     void curveTo (Voice&, double octaves, double seconds) const noexcept;
+    void crossFret (Voice&) noexcept;
     static double shaken (Shake&, double seconds) noexcept;
     void startScrape (Voice&, const Stroke&, float level) noexcept;
     void steerScrape (Scrape&) noexcept;

@@ -12,27 +12,26 @@ root: C#1
 # Bar 1: the sigh
 1.4.0      2 9  d 0    2     0.61
 1.6.0      2 10 d 0    1     0.5  hammer
-1.7.0      2 9  d 0    2.6   0.62 vibrato=22
-1.9.600    3 7  u 0    0.375 0.5
-1.10.0     3 9  d 0    3     0.6  slide
+1.7.0      2 9  d 0    2.4   0.62 vibrato=36
+1.9.480    3 5  u 0    0.5   0.52
+1.10.0     3 9  d 0    3     0.6  slide vibrato=34
 # Bar 2: the answer sinks to the root
-2.1.0      3 11 d 0    2     0.68
+2.1.0      3 11 d 0    2     0.68 vibrato=30
 2.3.0      3 9  d 0    1     0.55 pull
-2.4.0      4 11 d 0    6     0.63 vibrato=26 fall=200
+2.4.0      4 11 d 0    6     0.63 vibrato=42 fall=200
 # Bar 3: the sigh again, and this time it climbs
 3.4.0      2 9  d 0    2     0.64
 3.6.0      2 10 d 0    1     0.57 hammer
 3.7.0      2 9  d 0    2     0.63
 3.9.0      1 9  d 0    1     0.55
-3.10.0     2 10 d 0    3     0.66 bend=200 over=0.8 vibrato=20
+3.10.0     2 10 d 0    5     0.68 bend=200 wait=0.45 over=1 back=3.1 vibrato=34
 # Bar 4: down through the tritone
-4.1.0      2 10 d 0    2     0.69
 4.3.0      2 9  d 0    1     0.61 pull
 4.4.0      3 12 d 0    3     0.65
-4.7.0      3 11 d 0    5     0.64 vibrato=26 fall=150
+4.7.0      3 11 d 0    5     0.64 vibrato=42 fall=150
 # Bar 5: the top voice opens
-5.1.0      1 9  d 0    3     0.71
-5.4.0      1 12 d 0    3     0.63 slide vibrato=24
+5.1.0      1 9  d 0    3     0.71 vibrato=36
+5.4.0      1 12 d 0    3     0.63 slide vibrato=38
 5.7.0      1 10 d 0    2     0.61
 5.9.0      1 9  d 0    1     0.58 pull
 5.10.0     2 12 d 0    2     0.64
@@ -47,7 +46,7 @@ root: C#1
 6.7.0      3 11 d 0    1     0.57 hammer
 6.8.0      3 9  d 0    1     0.6  pull
 6.9.0      3 7  d 0    1     0.57
-6.10.0     4 11 d 0    3     0.65 vibrato=24
+6.10.0     4 11 d 0    3     0.65 vibrato=38
 # Bar 7: and one up, after a breath
 7.4.0      3 9  d 0    1     0.56
 7.5.0      3 11 d 0    1     0.58 hammer
@@ -59,36 +58,36 @@ root: C#1
 7.11.0     1 10 d 0    1     0.57 hammer
 7.12.0     1 12 d 0    1     0.59 hammer
 # Bar 8: a high note that does not come home, and a second run
-8.1.0      1 14 d 0    6     0.71 bend=200 over=0.7 vibrato=30 fall=300
+8.1.0      1 14 d 0    6     0.71 bend=200 wait=0.45 over=1 vibrato=48 fall=300
 8.8.0      2 12 d 0    1     0.63
 8.9.0      1 9  d 0    1     0.63
 8.10.0     1 11 d 0    1     0.62 hammer
 8.11.0     1 12 d 0    1     0.59 hammer
 8.12.0     1 14 d 0    1     0.59
 # Bar 9: the climb: the same step, higher each time
-9.1.0      1 17 d 0    2     0.73
+9.1.0      1 17 d 0    2     0.73 vibrato=36
 9.3.0      1 16 d 0    1     0.64 pull
-9.4.0      1 17 d 0    2     0.71
+9.4.0      1 17 d 0    2     0.71 vibrato=40
 9.6.0      1 14 d 0    1     0.65
-9.7.0      1 16 d 0    3     0.74 bend=100 over=0.5 vibrato=26
+9.7.0      1 16 d 0    3     0.74 bend=100 wait=0.35 over=0.85 vibrato=46
 9.10.0     1 16 d 0    1     0.67
 9.11.0     1 17 d 0    1     0.67 hammer
 9.12.0     1 19 d 0    1     0.64
 # Bar 10: and higher
-10.1.0     1 19 d 0    2     0.81
+10.1.0     1 19 d 0    2     0.81 vibrato=40
 10.3.0     1 17 d 0    1     0.67 pull
-10.4.0     1 19 d 0    2     0.78
+10.4.0     1 19 d 0    2     0.78 vibrato=44
 10.6.0     1 16 d 0    1     0.73
-10.7.0     1 17 d 0    3     0.76 bend=200 over=0.6 vibrato=30
+10.7.0     1 17 d 0    3     0.76 bend=200 wait=0.3 over=0.9 vibrato=50
 10.10.0    1 17 d 0    1     0.68
 10.11.0    1 19 d 0    1     0.7  hammer
 10.12.0    1 17 d 0    1     0.7  pull
 # Bar 11: the top of the neck, pushed up to, held, and it shakes
-11.1.0     1 19 d 0    9     0.88 bend=200 over=0.7 vibrato=44
+11.1.0     1 19 d 0    9     0.88 bend=200 wait=0.4 over=1.1 vibrato=62
 11.10.0    1 19 d 0    1     0.73
 11.11.0    1 21 d 0    1     0.76 hammer
 11.12.0    1 19 d 0    1     0.77 pull
 # Bar 12: home, two octaves of it
-12.1.0     1 16 d 0    3     0.76
-12.4.0     1 12 d 0    3     0.69
-12.7.0     1 9  d 0    6     0.72 vibrato=28
+12.1.0     1 16 d 0    3     0.76 vibrato=44
+12.4.0     1 12 d 0    3     0.69 vibrato=40
+12.7.0     1 9  d 0    6     0.72 vibrato=45

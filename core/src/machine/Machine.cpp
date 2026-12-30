@@ -145,7 +145,7 @@ private:
     struct Asked
     {
         double hz = 0, bend = 0, bendAt = 0, bendStep = 0;
-        double backIn = 0;              ///< seconds until a bend goes back, or 0
+        double backIn = 0, bendIn = 0;  ///< seconds until a bend goes back, and until it starts, or 0
         double curve = 1, curveStep = 0, curveFrom = 0, curveTo = 0; ///< a bend that starts and arrives softly, as the string's
         double fall = 0;                ///< octaves down as it is let go
         double first = 0.6, more = 0.25, wait = 0.27; ///< the vibrato's first push, what each one adds, and when it starts
@@ -292,9 +292,13 @@ void Machine::stroke (const Stroke& s) noexcept
     {
         a.first = 0.45;
         a.more = 0.2;
-        a.wait = std::max (0.6 * a.wait, (a.bendAt == 0 ? 0 : s.finger.bendSeconds > 0 ? static_cast<double> (s.finger.bendSeconds) : 0.14) + 0.06);
+        a.wait = std::max (0.6 * a.wait, (a.bendAt == 0 ? 0 : s.finger.arrives()) + 0.06);
     }
-    if (s.finger.bendSeconds > 0 && a.bendAt != 0) a.curveOver (a.bendAt, static_cast<double> (s.finger.bendSeconds), tick_);
+    if (a.bendAt != 0 && (s.finger.bendSeconds > 0 || s.finger.waitSeconds > 0))
+    {
+        a.curveOver (a.bendAt, s.finger.arrives() - static_cast<double> (s.finger.waitSeconds), tick_);
+        a.bendIn = std::max (0.0, static_cast<double> (s.finger.waitSeconds));
+    }
     if (s.art == Articulation::Scrape) a.level = 0; // the edge of a pick has no note
 
     const bool legato = s.art == Articulation::HammerOn || s.art == Articulation::PullOff || s.art == Articulation::Slide;
@@ -306,7 +310,7 @@ void Machine::stroke (const Stroke& s) noexcept
         v.slides = s.art == Articulation::Slide;
         v.glide = 1;
         v.shaken = 0;
-        v.glideStep = tick_ / (v.slides ? 0.03 + 0.018 * std::abs (v.from) * 12 : 0.004);
+        v.glideStep = tick_ / (v.slides ? 0.02 + 0.025 * std::abs (v.from) * 12 : 0.004);
         v.string = std::max (v.string, static_cast<double> (added));
         v.push = std::max (0.0, evenOf (a.hz) * static_cast<double> (a.level * added) - static_cast<double> (v.level));
         v.pushHiss = std::max (0.0, evenHiss_ * static_cast<double> (a.noise * added) * 0.5 - static_cast<double> (v.hiss.to));
@@ -537,10 +541,11 @@ void Machine::aim (Voice& v) noexcept
         rank();
     }
     if (n.backIn > 0 && (n.backIn -= tick_) <= 0) n.curveOver (0, 0.16, tick_);
-    if (n.curve < 1)
+    if (n.curve < 1 && n.bendIn > 0) n.bendIn -= tick_;
+    else if (n.curve < 1)
     {
         n.curve = std::min (1.0, n.curve + n.curveStep);
-        n.bend = n.bendAt = n.curveFrom + (n.curveTo - n.curveFrom) * n.curve * n.curve * (3 - 2 * n.curve);
+        n.bend = n.bendAt = n.curveFrom + (n.curveTo - n.curveFrom) * bendCurve (n.curve);
         moves = true;
     }
     else if (n.bend != n.bendAt)
@@ -553,7 +558,7 @@ void Machine::aim (Voice& v) noexcept
     {
         v.shaken += tick_;
         const double turn = std::max (0.0, (v.shaken - n.wait) * 5.5);
-        octaves += n.shake * std::min (1.0, n.first + n.more * std::floor (turn)) * 0.5 * (1 - std::cos (2 * pi * turn));
+        octaves += n.shake * std::min (1.0, n.first + n.more * std::floor (turn)) * vibratoPush (turn - std::floor (turn));
         moves = true;
     }
     if (moves) v.ratio = std::exp2 (octaves + n.bend);

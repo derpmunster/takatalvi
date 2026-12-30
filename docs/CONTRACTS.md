@@ -109,9 +109,9 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 
 **One take.** A single player in the middle, as loud as two. The second take plays on unheard.
 
-**The finger** (`Finger` in `Performance.h`, part of a `Stroke`). `bendSeconds` is how long the stroke's bend takes (0 is the usual 0.14 s), `backSeconds` when it goes back, `shakeCents` how wide a vibrato grows, which starts after the bend has arrived, and `fallCents` how far the pitch slides down as the note is let go. The machine layer follows the same curves. In a riff's text they stand after the articulation, timed in beats of the metre: `bend=200 over=0.5 back=2 vibrato=40 fall=300`. A riff turned into MIDI loses them, except the bend itself.
+**The finger** (`Finger` in `Performance.h`, part of a `Stroke`). `waitSeconds` is how long the note stands at its fret before the stroke's bend, `bendSeconds` how long the bend takes (0 is the usual 0.14 s), `backSeconds` when it goes back, `shakeCents` how wide a vibrato grows, which starts after the bend has arrived, and `fallCents` how far the pitch slides down as the note is let go. The machine layer follows the same curves. In a riff's text they stand after the articulation, timed in beats of the metre: `bend=200 wait=0.2 over=0.5 back=2 vibrato=40 fall=300`. A riff turned into MIDI loses them, except the bend itself. The curves are `bendCurve` and `vibratoPush` in the same file, from recordings of players (D49): a bend is fastest at a third of its way and creeps up to its pitch, a vibrato rises slowly and falls fast. A slide steps from fret to fret in about 25 ms each, and every fret takes a little from all partials above the lowest.
 
-**Touch** (`guitar_touch`, `StringInstrument::setTouch`). What the finger does by itself: a fretted, open-handed note lands a little under its pitch and settles, and if it rings alone, it starts to shake gently after about 0.4 s. At 0 every sample is as before.
+**Touch** (`guitar_touch`, `StringInstrument::setTouch`). What the finger does by itself: a fretted, open-handed note lands a little under its pitch and settles, and if it rings alone, it starts to shake after about 0.4 s, 34 to 48 cents wide at 1. At 0 every sample is as before.
 
 **Four takes.** Two more performances of the same strokes with their own seeds, panned inside the first two. As loud as two.
 

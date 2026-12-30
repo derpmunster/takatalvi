@@ -653,7 +653,7 @@ TEST ("strings", "a bend takes its time, shakes once it has arrived, goes back, 
     const auto back = play (s, 1.8, 0);
     std::cout << "    bent over 0.5 s, back at 1.2 s: " << at (back, 0.12) << ", " << at (back, 0.25) << ", " << at (back, 0.7) << ", " << at (back, 1.6) << " cents\n";
     CHECK (at (back, 0.12) > 5 && at (back, 0.12) < 60);
-    CHECK_NEAR ("halfway, cents", at (back, 0.25), 100, 25);
+    CHECK_NEAR ("halfway, cents", at (back, 0.25), 143, 25); // a hand is fastest at a third of the way, and creeps up to the pitch (D49)
     CHECK_NEAR ("arrived, cents", at (back, 0.7), 200, 6);
     CHECK_NEAR ("gone back, cents", at (back, 1.6), 0, 6);
 
@@ -669,6 +669,38 @@ TEST ("strings", "a bend takes its time, shakes once it has arrived, goes back, 
     const auto falls = play (s, 0.8, 0.12);
     CHECK_NEAR ("held, cents", at (falls, 0.7), 0, 6);
     CHECK (at (falls, 0.88) < -60);
+}
+
+TEST ("strings", "a bend waits at its fret, and a slide steps from fret to fret and loses its top")
+{
+    const auto play = [] (std::vector<Stroke> strokes, double first)
+    {
+        const auto i = makeKind (false, 0, 48000, 5);
+        Samples x;
+        i->stroke (strokes[0]);
+        run (*i, x, first);
+        for (std::size_t k = 1; k < strokes.size(); ++k) i->stroke (strokes[k]);
+        run (*i, x, 1.4 - first);
+        return x;
+    };
+    auto bent = technique (Articulation::Open, 6, 7, 0.7f);
+    bent.bendCents = 200;
+    bent.finger.bendSeconds = 0.25f;
+    bent.finger.waitSeconds = 0.2f;
+    const auto c = pitchTrack (play ({ bent }, 0.1), stiffHz (false, 6, 7, 1));
+    CHECK_NEAR ("while it waits, cents", median ({ c.begin() + 10, c.begin() + 17 }), 0, 6);
+    CHECK (c[32] > 40 && c[32] < 190);
+    CHECK_NEAR ("arrived, cents", median ({ c.begin() + 60, c.begin() + 90 }), 200, 8);
+
+    // Four frets take 0.12 s: the pitch stands on every fret in between.
+    const auto from = technique (Articulation::Open, 6, 5, 0.7f), to = technique (Articulation::Slide, 6, 9, 0.7f);
+    const auto slid = play ({ from, to }, 0.5), stays = play ({ from }, 0.5);
+    const auto s = pitchTrack (slid, stiffHz (false, 6, 5, 1));
+    CHECK_NEAR ("the slide arrives, cents", median ({ s.begin() + 80, s.begin() + 110 }), 400, 8);
+    CHECK (s[50] < 60 && s[56] > 100 && s[56] < 330);
+    const auto top = [] (const Samples& x) { return bandDb (x, 500, 2500, 0.7, 0.3); };
+    std::cout << "    500 to 2500 Hz after the slide against no slide: " << top (slid) - top (stays) << " dB\n";
+    CHECK (top (slid) - top (stays) < -3 && top (slid) - top (stays) > -14);
 }
 
 TEST ("strings", "a finger with touch shakes a long note that rings alone, and nothing else")
@@ -694,7 +726,7 @@ TEST ("strings", "a finger with touch shakes a long note that rings alone, and n
     const auto [heldEarly, heldLate] = shape (play ({ fretted }, 0), 7);
     std::cout << "    touch 1: " << early << " cents at first, " << late << " later; touch 0: " << heldEarly << " and " << heldLate << "\n";
     CHECK (early < 6);
-    CHECK (late > 12 && late < 40);
+    CHECK (late > 25 && late < 60); // as wide as players do (D49)
     CHECK (heldLate < 5);
     CHECK (play ({ open }, 1) == play ({ open }, 0));
     auto muted = fretted;

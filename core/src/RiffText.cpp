@@ -226,9 +226,9 @@ private:
         e.art = e.palm > 0 ? Articulation::PalmMute : Articulation::Open;
         for (std::size_t i = 7; i < w.size(); ++i)
             readFinger (line, w[i], i == 7, e);
-        if (errors_.size() == before && e.bendCents == 0 && (e.over > 0 || e.back > 0))
-            error (line, "over= and back= belong to a bend, such as bend=200 over=0.5 back=2");
-        if (errors_.size() == before && e.back > 0 && (e.back < e.over || e.back >= e.length))
+        if (errors_.size() == before && e.bendCents == 0 && (e.over > 0 || e.back > 0 || e.wait > 0))
+            error (line, "over=, wait= and back= belong to a bend, such as bend=200 over=0.5 back=2");
+        if (errors_.size() == before && e.back > 0 && (e.back < e.over + e.wait || e.back >= e.length))
             error (line, "a bend goes back after it has arrived and before the note ends");
 
         const double end = riff_.bars * riff_.beatsPerBar;
@@ -255,10 +255,11 @@ private:
             if (e.art == Articulation::Open) e.art = Articulation::Vibrato;
         }
         else if (starts ("over=")) { if (const auto n = part ("over=", 0.01, 64, "over is how long a bend takes in beats, such as over=0.5")) e.over = *n; }
+        else if (starts ("wait=")) { if (const auto n = part ("wait=", 0.01, 64, "wait is how long a note stands before its bend starts, in beats, such as wait=0.25")) e.wait = *n; }
         else if (starts ("back=")) { if (const auto n = part ("back=", 0.01, 64, "back is when a bend goes back, in beats after the stroke, such as back=2")) e.back = *n; }
         else if (starts ("fall=")) { if (const auto n = part ("fall=", 20, 1200, "a fall is 20 to 1200 cents, such as fall=300")) e.fallCents = static_cast<float> (*n); }
         else if (first || starts ("bend=") || (s == "vibrato" && e.bendCents != 0 && e.art == Articulation::Open)) readArticulation (line, s, e);
-        else error (line, quoted (s) + " cannot follow another articulation; what can is bend=, over=, back=, vibrato= and fall=");
+        else error (line, quoted (s) + " cannot follow another articulation; what can is bend=, over=, wait=, back=, vibrato= and fall=");
     }
 
     void readArticulation (int line, std::string_view s, RiffEvent& e)

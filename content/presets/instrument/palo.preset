@@ -17,6 +17,7 @@ cab_position: 0.57
 ped_pakkanen_1_drive: 0.83
 ped_pakkanen_1_tight: 0.48
 ped_pakkanen_1_tone: 0.31
+guitar_touch: 0.6
 guitar_level: -4.0
 macro 1: Drive 0.5 | amp_drive 0.62 | ped_pakkanen_1_drive 0.32
 macro 2: Warmth 0.75 | amp_low 0.7
