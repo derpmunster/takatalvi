@@ -1,0 +1,64 @@
+# Kajastus, "first glow". Melodic and slow, over Routanousu. The idea: a sighing half step on the fifth, answered lower, then sent up the neck. Original.
+format: 1
+name: Kajastus
+type: solo
+bpm: 117
+meter: 12/8
+bars: 8
+tuning: standard
+root: C#1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1: the sigh
+1.4.0      2 9  d 0    2     0.66
+1.6.0      2 10 d 0    1     0.58
+1.7.0      2 9  d 0    3     0.67 vibrato
+1.10.0      3 9  d 0    3     0.67
+# Bar 2: the answer sinks to the root
+2.1.0      3 11 d 0    2     0.66
+2.3.0      3 9  d 0    1     0.58
+2.4.0      4 11 d 0    6     0.61 vibrato
+# Bar 3: the sigh again, and this time it climbs
+3.4.0      2 9  d 0    2     0.65
+3.6.0      2 10 d 0    1     0.55
+3.7.0      2 9  d 0    2     0.66
+3.9.0      1 9  d 0    1     0.6
+3.10.0      2 12 d 0    3     0.67 vibrato
+# Bar 4: down through the tritone
+4.1.0      2 10 d 0    2     0.7
+4.3.0      2 9  d 0    1     0.59
+4.4.0      3 12 d 0    3     0.65
+4.7.0      3 11 d 0    5     0.66 vibrato
+# Bar 5: the top voice opens
+5.1.0      1 9  d 0    3     0.68
+5.4.0      1 12 d 0    3     0.62 vibrato
+5.7.0      1 10 d 0    2     0.63
+5.9.0      1 9  d 0    1     0.6
+5.10.0      2 12 d 0    2     0.66
+5.12.0      1 9  d 0    1     0.58
+# Bar 6: one run down in threes
+6.1.0      1 9  d 0    1     0.59
+6.2.0      2 12 d 0    1     0.59
+6.3.0      2 9  d 0    1     0.58
+6.4.0      2 10 d 0    1     0.58
+6.5.0      2 9  d 0    1     0.61
+6.6.0      3 9  d 0    1     0.57
+6.7.0      3 11 d 0    1     0.56
+6.8.0      3 9  d 0    1     0.61
+6.9.0      3 7  d 0    1     0.58
+6.10.0      4 11 d 0    3     0.65 vibrato
+# Bar 7: and one up, after a breath
+7.4.0      3 9  d 0    1     0.57
+7.5.0      3 11 d 0    1     0.59
+7.6.0      3 12 d 0    1     0.57
+7.7.0      2 9  d 0    1     0.59
+7.8.0      2 10 d 0    1     0.57
+7.9.0      2 12 d 0    1     0.59
+7.10.0      1 9  d 0    1     0.57
+7.11.0      1 10 d 0    1     0.59
+7.12.0      1 12 d 0    1     0.57
+# Bar 8: the highest note, and home
+8.1.0      1 16 d 0    6     0.66 vibrato
+8.7.0      1 12 d 0    1     0.59
+8.8.0      1 10 d 0    1     0.57
+8.9.0      1 9  d 0    1     0.57

@@ -1249,7 +1249,8 @@ TEST ("playview", "at most 60 pictures a second, only while something moves, and
     CHECK_NEAR ("pictures in ten seconds of silence", pictures (60, 10) * 10, 0, 0);
     CHECK (area.isEmpty());
 
-    // One string that swings leaves the others and the body alone.
+    // One string that swings leaves the others and the body alone. Lightning may go anywhere, and has a test of its own.
+    r.stage().setLightning (false);
     r.press (r.stage().placeOf (4, 5));
     pictures (60, 0.1);
     area.clear();
@@ -1259,6 +1260,7 @@ TEST ("playview", "at most 60 pictures a second, only while something moves, and
     std::cout << "    one string: " << moved.toString() << " of " << r.stage().getLocalBounds().toString() << ", finger " << finger.toString() << ", bridge " << bridge.toString() << "\n";
     CHECK (moved.getHeight() < 24 && moved.getX() >= juce::roundToInt (finger.x) - 20 && moved.getRight() < juce::roundToInt (bridge.x) + 20 && ! moved.isEmpty());
     r.release();
+    r.stage().setLightning (true);
 
     // Away from the screen nothing is drawn, and what happened meanwhile is not made up for.
     r.view->setVisible (false);
@@ -1268,9 +1270,108 @@ TEST ("playview", "at most 60 pictures a second, only while something moves, and
     r.view->setVisible (true);
     r.view->tick (now += 0.02);
     CHECK (r.stage().strings().isLit (0) && ! r.stage().strings().isMoving (0));
+    CHECK_NEAR ("lightning of a stroke that nobody saw", r.stage().lightning().energy(), 0, 0);
     r.send (juce::MidiMessage::noteOff (1, 25));
     r.run (0.1);
     r.stage().setCachedComponentImage (nullptr);
+}
+
+TEST ("playview", "lightning follows the strokes twelve times a second, with at most three large bolts a second, and ends in silence")
+{
+    Room r;
+    const auto& sky = r.stage().lightning();
+    CHECK (sky.isOn() && sky.large() == 0 && sky.bolts() == 0);
+
+    // The fastest hands there are: every string, 25 times a second for four seconds, then with a palm on them.
+    juce::RectangleList<int> area;
+    r.stage().setCachedComponentImage (new Asked (area));
+    for (const bool muted : { false, true })
+    {
+        r.view->palmSwitch().setToggleState (muted, juce::sendNotificationSync);
+        int before = sky.large(), wholes = 0, most = 0;
+        std::vector<double> large;
+        double t = 0;
+        for (int n = 0; n < 100; ++n)
+            for (int k = 0; k < 4; ++k)
+            {
+                if (k == 0)
+                    for (int s = 0; s < 9; ++s)
+                    {
+                        tkt::Stroke stroke;
+                        stroke.string = static_cast<std::uint8_t> (s);
+                        stroke.palm = muted ? 0.9f : 0.0f;
+                        CHECK (r.p.playing().strike (stroke));
+                    }
+                area.clear();
+                r.run (0.01);
+                t += 0.01;
+                wholes += area.getBounds().getHeight() >= r.stage().getHeight();
+                most = juce::jmax (most, sky.bolts());
+                if (sky.large() != before) large.push_back (t);
+                CHECK (sky.large() - std::exchange (before, sky.large()) <= 1);
+            }
+        double closest = 100;
+        for (std::size_t i = 1; i < large.size(); ++i) closest = juce::jmin (closest, large[i] - large[i - 1]);
+        std::cout << "    " << (muted ? "muted" : "open") << ": " << large.size() << " large bolts in " << t << " s, " << closest << " s apart at least; the whole stage "
+                  << static_cast<double> (wholes) / t << " times a second, at most " << most << " bolts at once\n";
+        CHECK (large.size() >= 4 && closest >= (muted ? 2 : 1) * ui::Lightning::leastBetweenLarge - 0.011);
+        CHECK (wholes / t <= 25.5 && most <= 10 && most > 0); // a stroke does not wait for the next of the twelve
+        CHECK (sky.energy() > 0.5f);
+    }
+    for (int s = 0; s < 9; ++s) r.p.playing().letGo (s);
+    r.run (6);
+    CHECK (sky.bolts() == 0 && juce::exactlyEqual (sky.energy(), 0.0f));
+    area.clear();
+    r.run (5);
+    CHECK (area.isEmpty());
+
+    // One soft note alone makes no large one.
+    const int large = sky.large();
+    tkt::Stroke soft;
+    soft.string = 8;
+    soft.velocity = 0.25f;
+    CHECK (r.p.playing().strike (soft));
+    r.run (0.2);
+    CHECK (sky.energy() > 0 && sky.large() == large);
+    r.stage().setCachedComponentImage (nullptr);
+}
+
+TEST ("playview", "the switch puts the lightning out, now and in the next window, and the strings still swing")
+{
+    Room r;
+    auto& button = r.view->lightningSwitch();
+    CHECK (button.isVisible() && button.getToggleState() && r.stage().isVisible());
+    CHECK (r.view->getLocalBounds().contains (button.getBounds()));
+    const auto click = [&] (bool to) { r.view->lightningSwitch().setToggleState (to, juce::sendNotificationSync); };
+    const auto pictureOf = [&] { return r.stage().createComponentSnapshot (r.stage().getLocalBounds(), false, 1.0f, juce::SoftwareImageType()); };
+    const auto differs = [] (const juce::Image& a, const juce::Image& b, juce::Rectangle<int> in)
+    {
+        int n = 0;
+        for (int y = in.getY(); y < in.getBottom(); ++y)
+            for (int x = in.getX(); x < in.getRight(); ++x) n += a.getPixelAt (x, y) != b.getPixelAt (x, y);
+        return n;
+    };
+    // Above the neck, where only the lightning goes.
+    const auto nut = r.stage().toScreen ({ 0, 0 }).roundToInt();
+    const juce::Rectangle<int> air (nut.x + 40, 0, 200, juce::jmax (10, nut.y - juce::roundToInt (0.12f * static_cast<float> (r.stage().getHeight())) - 40));
+
+    const auto strum = [&] { CHECK (r.p.playing().strum (false, 1.0f, 1.0f)); r.run (0.12); r.p.playing().endStrum(); };
+    auto still = pictureOf();
+    strum();
+    CHECK (r.stage().lightning().bolts() > 0 && r.stage().lightning().energy() > 0.3f);
+    CHECK (differs (still, pictureOf(), air) > 50);
+
+    click (false);
+    CHECK (r.stage().lightning().bolts() == 0 && ! r.stage().lightning().isOn());
+    CHECK (differs (still, pictureOf(), air) == 0);
+    strum();
+    CHECK (r.stage().strings().isMoving (0) || r.stage().strings().isMoving (1) || r.stage().strings().isMoving (2));
+    CHECK (r.stage().lightning().bolts() == 0 && differs (still, pictureOf(), air) == 0);
+
+    r.openWindow();
+    CHECK (! r.view->lightningSwitch().getToggleState() && ! r.stage().lightning().isOn());
+    click (true);
+    CHECK (r.stage().lightning().isOn());
 }
 
 TEST ("playview", "what a picture costs, still and with nine strings that swing")

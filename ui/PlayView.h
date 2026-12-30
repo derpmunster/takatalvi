@@ -36,6 +36,7 @@ public:
     juce::Button& rootButton (int semitones) const { return *roots_[static_cast<std::size_t> (semitones)]; }
     juce::Button& palmSwitch() const;
     juce::Button* strumSwitch() const;
+    juce::Button& lightningSwitch() const;
     Knob* knob (const juce::String& parameter) const;   ///< of the row that is shown
     /** The macros, or the knobs of the hand. A new preset shows the first, and an instrument chosen here the second. */
     void showMacros (bool);
@@ -75,7 +76,7 @@ private:
     InstrumentStage stage_;
     std::vector<std::unique_ptr<Thumbnail>> instruments_;
     std::vector<std::unique_ptr<TextButton>> roots_;
-    std::unique_ptr<Switch> palm_, strumMode_;
+    std::unique_ptr<Switch> palm_, strumMode_, lightning_;
     std::array<std::vector<std::unique_ptr<Knob>>, 3> knobs_; ///< of a guitar, of a bass, and the macros
     TextButton macros_ { "Macros", TextButton::Kind::Pill }, hands_ { "Guitar", TextButton::Kind::Pill };
     juce::RangedAudioParameter *palmDepth_ = nullptr, *pickup_ = nullptr, *hand_ = nullptr, *amp_ = nullptr;

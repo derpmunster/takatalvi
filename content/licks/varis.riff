@@ -1,0 +1,23 @@
+# Varis, "crow". A slow broken chord with the tritone in the middle, for a clean guitar. Original.
+format: 1
+name: Varis
+type: solo
+bpm: 90
+meter: 4/4
+bars: 2
+tuning: standard
+root: C#1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1: up to the flat ninth and back
+1.1.0      4 11 d 0    0.5   0.64
+1.1.480    3 12 u 0    0.5   0.54
+1.2.0      2 9  d 0    0.5   0.58
+1.2.480    1 10 u 0    1.5   0.6  vibrato
+1.4.0      2 9  d 0    0.5   0.56
+1.4.480    3 12 u 0    0.5   0.51
+# Bar 2: a half step up, and it comes to rest
+2.1.0      4 12 d 0    0.5   0.65
+2.1.480    3 13 u 0    0.5   0.55
+2.2.0      2 10 d 0    0.5   0.56
+2.2.480    1 9  u 0    2     0.6  vibrato

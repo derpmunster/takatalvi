@@ -46,7 +46,8 @@ struct Instrument
     Outline body, head;
     std::vector<Outline> holes;                    ///< through the body
     Outline mouth;                                 ///< of a body that is a skull; or empty
-    std::vector<Outline> teeth;
+    std::vector<Outline> teeth;                    ///< between the strings
+    std::vector<Outline> eyes;                     ///< that light up when it is played
     Outline slot, panel, plate;                    ///< an opening in the head, one with the circuit under it, a steel plate; or empty
     std::vector<Tuner> tuners;
     std::vector<Pickup> pickups;

@@ -1,0 +1,62 @@
+# Terä, "blade". Fast and sharp, over Kiskot. The idea: a flick of the flat second that falls to the tritone, moved about and turned over. Original.
+format: 1
+name: Terä
+type: solo
+bpm: 172
+meter: 4/4
+bars: 8
+tuning: standard
+root: C#1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1: the flick
+1.1.0      1 9  d 0    0.5   0.6
+1.1.480    1 10 u 0    0.5   0.54 hammer
+1.2.0      1 9  d 0    0.5   0.61 pull
+1.2.480    2 8  u 0    0.5   0.49
+1.3.0      1 9  d 0    1     0.59
+# Bar 2: the same, lower
+2.1.0      2 9  d 0    0.5   0.64
+2.1.480    2 10 u 0    0.5   0.53 hammer
+2.2.0      2 9  d 0    0.5   0.55 pull
+2.2.480    3 7  u 0    0.5   0.53
+2.3.0      3 9  d 0    1     0.55
+# Bar 3: higher, and it holds
+3.1.0      1 12 d 0    0.5   0.63
+3.1.480    1 13 u 0    0.5   0.49 hammer
+3.2.0      1 12 d 0    0.5   0.6  pull
+3.2.480    2 11 u 0    0.5   0.51
+3.3.0      1 12 d 0    0.5   0.57
+3.3.480    1 15 u 0    1.5   0.56 vibrato
+# Bar 4: a breath, and a run that pours down
+4.2.0      1 12 d 0    0.25  0.58
+4.2.240    1 10 u 0    0.25  0.49 pull
+4.2.480    1 9  d 0    0.25  0.51 pull
+4.2.720    2 12 u 0    0.25  0.49
+4.3.0      2 10 d 0    0.25  0.57 pull
+4.3.240    2 9  u 0    0.25  0.52 pull
+4.3.480    3 12 d 0    0.25  0.52
+4.3.720    3 11 u 0    0.25  0.51 pull
+4.4.0      3 9  d 0    1     0.59
+# Bar 5: two long notes a half step apart, over the open chord
+5.1.0      1 17 d 0    1.5   0.69
+5.2.480    1 16 u 0    1.5   0.55 vibrato
+# Bar 6: up and back over the top
+6.1.480    2 12 d 0    0.25  0.54
+6.1.720    1 9  u 0    0.25  0.51
+6.2.0      1 10 d 0    0.25  0.55 hammer
+6.2.240    1 12 u 0    0.25  0.52 hammer
+6.2.480    1 10 d 0    0.25  0.52 pull
+6.2.720    1 9  u 0    0.25  0.5  pull
+6.3.0      2 12 d 0    0.5   0.57
+6.3.480    2 9  u 0    0.5   0.54
+# Bar 7: stairs
+7.1.0      3 9  d 0    0.5   0.65
+7.1.480    2 9  u 0    0.5   0.51
+7.2.0      2 12 d 0    0.5   0.57
+7.2.480    1 9  u 0    0.5   0.5
+7.3.0      1 12 d 0    0.5   0.58
+7.3.480    1 13 u 0    0.5   0.53
+7.4.0      1 15 d 0    1     0.61 vibrato
+# Bar 8: the last note, two octaves above the first chord
+8.1.0      1 21 d 0    2     0.67 vibrato

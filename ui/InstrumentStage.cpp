@@ -38,6 +38,8 @@ void InstrumentStage::show (InstrumentKind kind)
 void InstrumentStage::catchUp()
 {
     strings_.use (*instrument_);
+    lightning_.use (*instrument_);
+    eyes_ = 0;
     for (int s = 0; s < instrument_->strings; ++s) strings_.set (s, model_.sounding (part(), s));
     labelLit_.fill (false);
     repaint();
@@ -50,6 +52,13 @@ void InstrumentStage::resized()
     k_ = juce::jmax (0.01f, juce::jmin ((w - 32.0f) / 1222.0f, (h - 24.0f) / 408.0f));
     ox_ = (w - 1222.0f * k_) * 0.5f + 230.0f * k_;
     oy_ = h * 0.5f;
+    lightning_.setView ({ fromScreen ({ 0, 0 }), fromScreen ({ w, h }) });
+}
+
+void InstrumentStage::setLightning (bool on)
+{
+    lightning_.setOn (on);
+    repaint();
 }
 
 /** 0 on the lowest string and 1 on the highest. */
@@ -199,7 +208,7 @@ void InstrumentStage::point (int string, int fret)
 bool InstrumentStage::advance (double seconds)
 {
     strings_.advance (seconds);
-    bool any = false;
+    bool any = false, sounds = false;
     for (int s = 0; s < instrument_->strings; ++s)
     {
         strings_.set (s, model_.sounding (part(), s));
@@ -208,9 +217,26 @@ bool InstrumentStage::advance (double seconds)
             drawAgain (change);
             any = true;
         }
+        sounds = sounds || strings_.isLit (s);
+        if (const float force = strings_.takeStroke (s); force > 0)
+        {
+            const float x = isMuted() ? instrument_->scale - 30.0f : 640.0f;
+            lightning_.strike (s, { x, instrument_->stringY (s, x) }, force, strings_.palm (s));
+        }
         if (std::exchange (labelLit_[static_cast<std::size_t> (s)], strings_.isLit (s)) != strings_.isLit (s))
             for (const auto& t : instrument_->tuners)
                 if (t.string == s) repaint (labelOf (t).getSmallestIntegerContainer());
+    }
+    if (const float now = juce::jlimit (0.0f, 1.0f, eyes_ + static_cast<float> (seconds) * (sounds ? 14.0f : -2.0f)); ! juce::exactlyEqual (std::exchange (eyes_, now), now) && ! instrument_->eyes.empty())
+    {
+        for (const auto& e : instrument_->eyes) drawAgain (pathOf (e).getBounds().expanded (2.0f));
+        any = true;
+    }
+    lightning_.advance (seconds, strings_);
+    if (lightning_.takeChange())
+    {
+        repaint();
+        any = true;
     }
     return any;
 }
@@ -227,7 +253,6 @@ juce::Rectangle<float> InstrumentStage::labelOf (const Instrument::Tuner& t) con
 
 void InstrumentStage::drawStill (juce::Graphics& g) const
 {
-    g.fillAll (colours::night);
     {
         const juce::Graphics::ScopedSaveState state (g);
         g.addTransform (juce::AffineTransform::scale (k_).translated (ox_, oy_));
@@ -242,6 +267,26 @@ void InstrumentStage::drawStill (juce::Graphics& g) const
             for (const float end : { -5.0f, 6.0f }) covered = covered || ui::contains (instrument_->body, { x + side, y + end });
         if (covered) continue;
         write (g, juce::String (n), juce::Rectangle<float> (24, 14).withCentre (toScreen ({ x, y })), font (11.0f), colours::dim, juce::Justification::centred);
+    }
+}
+
+/** They burn for as long as something sounds. */
+void InstrumentStage::drawEyes (juce::Graphics& g) const
+{
+    if (eyes_ <= 0) return;
+    for (const auto& e : instrument_->eyes)
+    {
+        const auto iris = pathOf (e);
+        const auto box = iris.getBounds();
+        g.setColour (colours::accent.withAlpha (eyes_));
+        g.fillPath (iris);
+        const juce::Graphics::ScopedSaveState state (g);
+        g.reduceClipRegion (iris);
+        const auto middle = box.getCentre() + P (box.getWidth() * 0.06f, 0);
+        const auto round = [&] (float r, juce::Colour c) { g.setColour (c.withAlpha (eyes_)); g.fillEllipse (juce::Rectangle<float> (2 * r, 2 * r).withCentre (middle)); };
+        round (13.0f, colours::night);
+        round (10.0f, colours::accent);
+        round (4.5f, colours::frost);
     }
 }
 
@@ -268,13 +313,19 @@ void InstrumentStage::paint (juce::Graphics& g)
     const int w = juce::jmax (1, juce::roundToInt (std::ceil (static_cast<float> (getWidth()) * scale + shift.x))), h = juce::jmax (1, juce::roundToInt (std::ceil (static_cast<float> (getHeight()) * scale + shift.y)));
     if (image_.getWidth() != w || image_.getHeight() != h || ! juce::approximatelyEqual (scale, imageScale_) || shift.getDistanceFrom (imageShift_) > 0.05f)
     {
-        image_ = juce::Image (juce::Image::RGB, w, h, true);
+        image_ = juce::Image (juce::Image::ARGB, w, h, true);
         imageScale_ = scale;
         imageShift_ = shift;
         juce::Graphics own (image_);
-        own.fillAll (colours::night);
         own.addTransform (juce::AffineTransform::scale (scale).translated (shift));
         drawStill (own);
+    }
+    const auto inMillimetres = juce::AffineTransform::scale (k_).translated (ox_, oy_);
+    g.fillAll (colours::night);
+    {
+        const juce::Graphics::ScopedSaveState state (g);
+        g.addTransform (inMillimetres);
+        lightning_.drawBehind (g);
     }
     g.setOpacity (1.0f);
     g.drawImageTransformed (image_, juce::AffineTransform::translation (-shift).scaled (1.0f / scale));
@@ -282,7 +333,9 @@ void InstrumentStage::paint (juce::Graphics& g)
     const auto clip = g.getClipBounds().toFloat();
     {
         const juce::Graphics::ScopedSaveState state (g);
-        g.addTransform (juce::AffineTransform::scale (k_).translated (ox_, oy_));
+        g.addTransform (inMillimetres);
+        lightning_.drawFire (g, eyes_);
+        drawEyes (g);
         strings_.draw (g, juce::Rectangle<float> (fromScreen (clip.getTopLeft()), fromScreen (clip.getBottomRight())), { scale * k_, origin + P (ox_, oy_) * scale });
         if (isMuted()) // the palm waits before the bridge
         {
@@ -301,6 +354,7 @@ void InstrumentStage::paint (juce::Graphics& g)
             g.setColour (colours::frost.withAlpha (0.8f));
             g.drawEllipse (juce::Rectangle<float> (9, 9).withCentre (c), 1.2f);
         }
+        lightning_.draw (g);
     }
     drawLabels (g);
     if (hasKeyboardFocus (false))

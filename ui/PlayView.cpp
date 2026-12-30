@@ -91,6 +91,7 @@ static InstrumentChoice& choiceOf (PlayModel& model, InstrumentChoice& otherwise
 }
 
 /** Stays while the host runs. */
+static bool& lightningWanted() { static bool wanted = true; return wanted; }
 static bool& macrosWanted() { static bool wanted = true; return wanted; }
 
 PlayView::PlayView (juce::AudioProcessor& p, PlayModel& m, PresetModel* presets)
@@ -122,6 +123,13 @@ PlayView::PlayView (juce::AudioProcessor& p, PlayModel& m, PresetModel* presets)
         strumMode_ = std::make_unique<Switch> ("Strum mode", "keys finger, a strum strikes", parameter);
         addAndMakeVisible (*strumMode_);
     }
+
+    lightning_ = std::make_unique<Switch> ("Lightning", juce::String(), nullptr);
+    lightning_->setDescription ("Lightning and lines of speed round the instrument while it plays");
+    lightning_->setToggleState (lightningWanted(), juce::dontSendNotification);
+    lightning_->onClick = [this] { stage_.setLightning (lightningWanted() = lightning_->getToggleState()); };
+    stage_.setLightning (lightningWanted());
+    addAndMakeVisible (*lightning_);
 
     palmDepth_ = find ("palm_depth");
     pickup_ = find ("guitar_pickup");
@@ -206,6 +214,7 @@ float PlayView::palmDepth() const
 
 juce::Button& PlayView::instrumentButton (InstrumentKind k) const { return *instruments_[static_cast<std::size_t> (k)]; }
 juce::Button& PlayView::palmSwitch() const { return *palm_; }
+juce::Button& PlayView::lightningSwitch() const { return *lightning_; }
 juce::Button* PlayView::strumSwitch() const { return strumMode_.get(); }
 
 juce::RangedAudioParameter* PlayView::find (const char* id) const
@@ -366,6 +375,7 @@ void PlayView::resized()
         x += 42;
     }
     palm_->setBounds (22, s.getBottom() - 56, 190, 24);
+    lightning_->setBounds (getWidth() - 24 - 104, hintArea().getY(), 104, 24);
     if (strumMode_ != nullptr) strumMode_->setBounds (220, s.getBottom() - 56, 290, 24);
 
     const int y = presets_ != nullptr ? s.getBottom() - 16 - knobHeight : s.getCentreY() - knobHeight / 2;

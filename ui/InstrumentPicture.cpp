@@ -146,6 +146,21 @@ public:
         }
     }
 
+    /** Any other height over an area, for the outline of where it is above 0. */
+    Depth (juce::Rectangle<float> over, const std::function<float (P)>& height) : area (over), origin_ (over.getPosition()), w_ (static_cast<int> (over.getWidth() / step)), h_ (static_cast<int> (over.getHeight() / step))
+    {
+        d_.reserve (static_cast<std::size_t> (w_ * h_));
+        for (int y = 0; y < h_; ++y)
+            for (int x = 0; x < w_; ++x) d_.push_back (x == 0 || y == 0 || x == w_ - 1 || y == h_ - 1 ? -1.0f : height (place (x, y)));
+    }
+    juce::Path above (float level = 0) const
+    {
+        juce::Path p;
+        for (const auto& l : levels (level, level + 0.5f, 1.0f)) p.addPath (pathOf (l));
+        p.setUsingNonZeroWinding (false);
+        return p;
+    }
+
     float at (P p) const noexcept
     {
         const P q = (p - origin_) / step;
@@ -348,7 +363,16 @@ class Graver
 public:
     explicit Graver (std::vector<InstrumentPicture::Mark>& m) : marks_ (m) {}
 
-    void fill (juce::Path p, juce::Colour c) { put (std::move (p), c, 0); }
+    void fill (juce::Path p, juce::Colour c) { p.setUsingNonZeroWinding (true); put (std::move (p), c, 0); }
+    void fillAsIs (juce::Path p, juce::Colour c) { put (std::move (p), c, 0); }
+    /** What follows is seen only inside this, until it is called with nothing. */
+    /** Each with a ring of night, so that a line they lie on stays behind them. */
+    void grains (const juce::Path& p)
+    {
+        line (p, 2.4f, InstrumentPicture::night);
+        fill (p, InstrumentPicture::ink);
+    }
+    void only (juce::Path p = {}) { within_ = p.isEmpty() ? nullptr : std::make_shared<const juce::Path> (std::move (p)); }
     void line (juce::Path p, float width, juce::Colour c = InstrumentPicture::ink) { put (std::move (p), c, width); }
     void outline (const juce::Path& p, float width)
     {
@@ -464,10 +488,10 @@ private:
     void put (juce::Path p, juce::Colour c, float width)
     {
         if (p.isEmpty()) return;
-        if (width <= 0) p.setUsingNonZeroWinding (true);
-        marks_.push_back ({ std::move (p), c, width });
+        marks_.push_back ({ std::move (p), c, width, within_ });
     }
     std::vector<InstrumentPicture::Mark>& marks_;
+    std::shared_ptr<const juce::Path> within_;
 };
 
 /** Parallel lines across an area, at an angle. */
@@ -499,237 +523,309 @@ void strokes (juce::Path& out, juce::Rectangle<float> area, float angle, float g
 //============================================================================== the bodies
 Shape bodyOf (const Instrument& i) { return { { i.body, i.heel() }, i.holes }; }
 
-/** Matte black: cut facets round the edge, and almost nothing on the flat. */
-void stone (Graver& g, const Shape& shape)
+//------------------------------------------------------------------------------ as manga inks it
+/** A shape cut out of the night: white, with a second line round it at a distance. */
+void cutOut (Graver& g, const Shape& shape)
 {
-    const Depth depth (shape);
-    const Light light { depth, 15, 15, false, [] (float d, P) { return juce::jlimit (0.0f, 34.0f, d - 15.0f) * 0.20f; } };
-    g.outline (shape, 1.3f);
-    juce::Path rim, flat, edge;
-    Graver::hatch (rim, depth.levels (1.6f, 15.0f, 1.9f), depth, 0, 1.9f, [&] (P p) { return std::pow (light (p), 1.6f); }, { 1.15f, -0.02f });
-    g.fill (rim, InstrumentPicture::ink);
-    for (const auto& l : depth.levels (15.0f, 15.1f, 1.0f))
-    {
-        const auto even = along (l, 1.5f);
-        for (std::size_t i = 0; i < even.size(); ++i)
-            if (i == 0) edge.startNewSubPath (even[i]); else edge.lineTo (even[i]);
-        edge.closeSubPath();
-    }
-    g.line (edge, 0.7f);
-    Graver::hatch (flat, straight (depth.area.reduced (15.0f), -0.62f, 3.4f), depth, 16.5f, 3.4f, [&] (P p) { return std::pow (juce::jmin (1.2f, light (p)), 1.7f); }, { 0.60f, -0.045f });
-    g.fill (flat, InstrumentPicture::ink);
+    juce::Path edges;
+    for (const auto& o : shape.solids) edges.addPath (pathOf (o));
+    g.line (edges, 11.0f);
+    g.line (edges, 8.0f, InstrumentPicture::night);
+    g.fill (edges, InstrumentPicture::ink);
+    juce::Path holes;
+    for (const auto& o : shape.holes) holes.addPath (pathOf (o));
+    g.fill (holes, InstrumentPicture::night);
 }
 
-/** Bone: level lines round the skull and its hollows, as frost would settle on it, and teeth. */
-void bone (Graver& g, const Instrument& inst, Shape shape)
+/** All of it in one path, with the holes left out. */
+juce::Path filled (const Shape& s)
 {
-    shape.holes.push_back (inst.mouth);
-    const Depth depth (shape);
+    juce::Path p;
+    for (const auto& o : s.solids) p.addPath (pathOf (o));
+    for (auto o : s.holes)
+    {
+        std::reverse (o.begin(), o.end());
+        p.addPath (pathOf (o));
+    }
+    return p;
+}
+
+/** A sheet of dots, the larger the darker. `tone` is 0 to 1. */
+juce::Path screentone (juce::Rectangle<float> area, float pitch, const Shade& tone)
+{
+    juce::Path out;
+    int row = 0;
+    for (float y = area.getY(); y < area.getBottom(); y += pitch * 0.5f, ++row)
+        for (float x = area.getX() + (row % 2 != 0 ? pitch * 0.5f : 0.0f); x < area.getRight(); x += pitch)
+            if (const float r = pitch * std::sqrt (juce::jlimit (0.0f, 0.42f, 0.5f * tone ({ x, y })) / pi); r > 0.35f)
+                out.addEllipse (juce::Rectangle<float> (2 * r, 2 * r).withCentre ({ x, y }));
+    return out;
+}
+
+/** The height of a round edge, `wide` across. */
+float dome (float depth, float wide, float high) noexcept { return high * std::sqrt (juce::jmax (0.0f, 1.0f - juce::square (1.0f - juce::jlimit (0.0f, 1.0f, depth / wide)))); }
+
+/** A white shape with its shade: dots, and black where it is darkest. Gives back how bright each place is; the lamp is
+    above, to the left. */
+Depth inked (Graver& g, const Shape& shape, const Depth& depth, const std::function<float (P)>& height, float black = 0.06f)
+{
+    cutOut (g, shape);
+    const Depth h (depth.area.expanded (12.0f), height);
+    const Depth light (depth.area.expanded (4.0f), [&] (P p)
+    {
+        constexpr float e = 3.0f;
+        const float gx = (h.at (p + P (e, 0)) - h.at (p - P (e, 0))) / (2 * e), gy = (h.at (p + P (0, e)) - h.at (p - P (0, e))) / (2 * e);
+        return (gx * 0.38f + gy * 0.72f + 0.58f) / std::sqrt (gx * gx + gy * gy + 1.0f);
+    });
+    g.only (filled (shape));
+    g.fill (screentone (light.area, 4.8f, [&] (P p) { return smoothstep (0.50f, 0.0f, light.at (p)); }), InstrumentPicture::night);
+    g.fillAsIs (Depth (light.area, [&] (P p) { return black - light.at (p); }).above(), InstrumentPicture::night);
+    g.only();
+    juce::Path edges; // or a hair of white would shine through where black meets black
+    for (const auto* list : { &shape.solids, &shape.holes })
+        for (const auto& o : *list) edges.addPath (pathOf (o));
+    g.line (edges, 1.2f, InstrumentPicture::night);
+    return light;
+}
+
+/** One stroke of a pen that is pressed at `from` and lifted at `to`, bent by `bow`. */
+void stroke (juce::Path& out, P from, P to, float width, float bow = 0)
+{
+    const P along = to - from, across { -along.y, along.x };
+    const P side = across * (0.5f * width / juce::jmax (1e-3f, along.getDistanceFromOrigin())), middle = (from + to) * 0.5f + across * bow;
+    out.startNewSubPath (from - side);
+    out.quadraticTo (middle - side * 0.6f, to);
+    out.quadraticTo (middle + side * 0.6f, from + side);
+    out.closeSubPath();
+}
+
+/** Strokes side by side from one line of places to another. */
+void strokesBetween (juce::Path& out, juce::Random& r, P a0, P a1, P b0, P b1, int count, float width, float bow = 0)
+{
+    for (int i = 0; i < count; ++i)
+    {
+        const float t = (static_cast<float> (i) + between (r, 0.2f, 0.8f)) / static_cast<float> (count);
+        const P from = a0 + (a1 - a0) * t, to = b0 + (b1 - b0) * t;
+        stroke (out, from, from + (to - from) * between (r, 0.55f, 1.0f), width * between (r, 0.7f, 1.2f), bow);
+    }
+}
+
+/** The skull: white bone, black shadow with torn edges, dots between the two. */
+void skull (Graver& g, const Instrument& inst, const Shape& shape)
+{
+    const auto ink = InstrumentPicture::ink, night = InstrumentPicture::night;
+    const Depth depth ({ { inst.body }, inst.holes });
     const auto lump = [] (float x, float y, float wide, float high) { return std::exp (-juce::square (x / wide) - juce::square (y / high)); };
-    const Light light { depth, 22, 19, true, [&] (float, P p)
+    const auto height = [&] (P p)
     {
-        const float y = std::abs (p.y), brow = 846.0f + 0.36f * (y - 20.0f);
-        return 22.0f * std::sqrt (juce::jmax (0.0f, 1.0f - juce::square ((p.x - 905.0f) / 130.0f) - juce::square (p.y / 190.0f))) // the crown
-             + 13.0f * std::exp (-juce::square ((p.x - brow) / 12.0f)) * smoothstep (4, 18, y) * smoothstep (128, 96, y)
-             + 15.0f * lump (p.x - 746.0f, y - 114.0f, 26, 24) - 20.0f * lump (p.x - 698.0f, y - 86.0f, 20, 18)     // cheekbone, and what is hollow under it
-             - 15.0f * lump (p.x - 846.0f, y - 126.0f, 18, 20) + 8.0f * lump (p.x - 606.0f, y - 92.0f, 40, 14);       // temple and jaw
-    }, 1.5f, false };
-    const auto tone = [&] (P p) // the crown lies farther from the lamp than an instrument usually goes, and is what one should see
-    {
-        const float crown = smoothstep (800, 900, p.x), strings = smoothstep (760, 740, p.x) * smoothstep (66, 54, std::abs (p.y));
-        return std::pow (light (p) * (1.0f + 0.55f * crown) + 0.06f * crown, 1.5f) * (1.0f - 0.5f * strings);
+        const float y = std::abs (p.y), brow = 850.0f + 0.62f * (y - 40.0f);
+        return dome (depth.at (p), 46, 30)
+             + 40.0f * std::sqrt (juce::jmax (0.0f, 1.0f - juce::square ((p.x - 890.0f) / 150.0f) - juce::square (p.y / 200.0f)))
+             + 12.0f * std::exp (-juce::square ((p.x - brow) / 13.0f)) * smoothstep (2, 16, y) * smoothstep (124, 90, y)
+             + 18.0f * lump (p.x - 752.0f, y - 124.0f, 34, 22) - 26.0f * lump (p.x - 696.0f, y - 92.0f, 24, 22)
+             - 18.0f * lump (p.x - 840.0f, y - 130.0f, 20, 20);
     };
-    constexpr float gap = 2.8f;
-    g.outline (shape, 1.4f);
-    juce::Path lines;
-    Graver::hatch (lines, depth.levels (2.2f, 190.0f, gap), depth, 0, gap, tone, { 1.15f, -0.01f, 0.86f });
-    g.fill (lines, InstrumentPicture::ink);
+    inked (g, shape, depth, height);
 
-    // The sockets are deep: the light still catches the far wall, and the rest is night.
-    juce::Path walls;
-    for (const auto& hole : inst.holes)
+    // The mouth, with teeth that are in the shadow of the lip on one side.
+    g.fill (pathOf (inst.mouth), night);
+    juce::Path teeth, plate;
+    for (const auto& t : inst.teeth) teeth.addPath (pathOf (t));
+    g.fill (teeth, ink);
+
+    // The pen: gums, the brow, the cheek, and the shadows' torn edges.
+    auto solid = shape;
+    solid.holes.push_back (inst.mouth);
+    g.only (filled (solid));
+    juce::Random r (5);
+    juce::Path pen;
+    for (const float side : { -1.0f, 1.0f })
     {
-        const Depth in ({ { hole }, {} });
-        const Light far { in, 26, -30, true, {}, 1.5f, false };
-        Graver::hatch (walls, in.levels (3.2f, 17.0f, 2.8f), in, 0, 2.8f, [&] (P p) { return std::pow (far (p), 2.0f) * smoothstep (18, 3, in.at (p)); }, { 0.75f });
+        const auto at = [side] (float x, float y) { return P (x, y * side); };
+        for (int i = 0; i < 6; ++i) // over the teeth
+        {
+            const float y = side * (6.0f + 11.0f * static_cast<float> (i));
+            stroke (pen, { 640.0f - 0.0021f * y * y, y }, { 656.0f - 0.004f * y * y + between (r, -2, 5), y * 1.03f }, 2.6f);
+        }
+        stroke (pen, at (812, -4), at (884, -104), 9.0f, -0.05f);                              // the brow
+        stroke (pen, at (826, -10), at (846, -28), 4.0f, 0.12f);                               // and its frown
+        stroke (pen, at (836, -5), at (862, -17), 3.2f, 0.12f);
+        stroke (pen, at (846, -122), at (874, -140), 5.0f, 0.1f);                              // temple
+        strokesBetween (pen, r, at (858, -112), at (886, -118), at (880, -138), at (910, -132), 5, 2.2f);
+        strokesBetween (pen, r, at (648, -112), at (690, -94), at (652, -88), at (690, -70), 7, 2.6f, 0.05f); // hollow cheek
+        strokesBetween (pen, r, at (728, -148), at (742, -146), at (748, -116), at (764, -118), 4, 2.6f, -0.06f); // cheekbone
+        strokesBetween (pen, r, at (550, -82), at (586, -98), at (566, -70), at (596, -84), 5, 2.2f);           // jaw
     }
-    g.fill (walls, InstrumentPicture::ink);
+    strokesBetween (pen, r, { 975, 96 }, { 988, 20 }, { 926, 74 }, { 934, 16 }, 13, 3.0f, -0.04f);              // crown, from below
+    strokesBetween (pen, r, { 906, 150 }, { 962, 112 }, { 884, 104 }, { 920, 84 }, 11, 3.0f, 0.04f);
+    g.fill (pen, night);
 
-    for (const auto& t : inst.teeth)
-    {
-        const Depth tooth ({ { t }, {} });
-        const Light shine { tooth, 5, 6, true, {}, 0.7f, false };
-        juce::Path enamel;
-        Graver::hatch (enamel, straight (tooth.area, 0, 1.5f), tooth, 0.9f, 1.5f, [&] (P p) { return std::pow (shine (p), 1.3f); }, { 1.0f });
-        g.outline (pathOf (t), 0.8f);
-        g.fill (enamel, InstrumentPicture::ink);
-    }
-
-    juce::Random r (13);
     juce::Path cracks;
-    for (const auto& [from, angle, pieces] : { std::tuple { P (990, -34), 4.95f, 17 }, { P (926, -46), 5.6f, 7 }, { P (948, -40), 4.2f, 6 } })
+    for (const auto& [from, angle, pieces, wide] : { std::tuple { P (984, -58), 4.75f, 13, 5.5f }, { P (934, -62), 5.5f, 6, 3.4f }, { P (946, -58), 3.9f, 6, 3.4f }, { P (722, 150), 0.35f, 5, 4.0f } })
     {
         Line l { from };
-        for (int i = 0; i < pieces; ++i) l.push_back (l.back() + P().getPointOnCircumference (between (r, 4, 10), angle + bell (r, 0, 0.55f)));
-        for (const auto& part : Graver::cut (l, depth, 0, 2.0f))
+        std::vector<float> widths { wide };
+        for (int i = 1; i <= pieces; ++i)
         {
-            std::vector<float> widths;
-            for (std::size_t i = 0; i < part.size(); ++i) widths.push_back (4.4f - 3.6f * static_cast<float> (i) / static_cast<float> (part.size() - 1));
-            Graver::swell (cracks, part, widths);
+            l.push_back (l.back() + P().getPointOnCircumference (between (r, 6, 12), angle + (i % 2 != 0 ? 0.55f : -0.55f) + bell (r, 0, 0.25f)));
+            widths.push_back (wide * (1.0f - static_cast<float> (i) / static_cast<float> (pieces)) + 0.3f);
         }
+        Graver::swell (cracks, l, widths);
     }
-    g.fill (cracks, InstrumentPicture::night);
+    g.fill (cracks, night);
+    g.only();
+
+    // The eyes wait in the dark.
+    for (const auto& e : inst.eyes) g.line (pathOf (e), 1.6f, juce::Colour (0xff6f8fae));
 }
 
-/** Raw wood: the lines are the grain. They rise in one flame and break at the sawn end. */
-void timber (Graver& g, const Shape& shape, float gap, bool body)
+/** White strings want black under them, from the end of the board to the bridge. */
+void underStrings (Graver& g, const Instrument& inst)
+{
+    const float e = inst.boardEnd() - 8.0f, b = inst.scale;
+    juce::Path plate;
+    plate.addRectangle (juce::Rectangle<float>::leftTopRightBottom (e, -inst.half (e) - 1, inst.teeth.empty() ? b : 580.0f, inst.half (e) + 1));
+    plate.addRectangle (juce::Rectangle<float>::leftTopRightBottom (inst.teeth.empty() ? e + 8 : 635.0f, -inst.half (b) - 7, b + 36, inst.half (b) + 9));
+    g.fill (plate, InstrumentPicture::night);
+}
+
+/** Lines side by side that swell in the shade: the grain of wood, or the seams of planks. */
+void grain (Graver& g, const std::vector<Line>& lines, const Depth& depth, float inset, float width, const Shade& tone)
+{
+    juce::Path out;
+    Graver::hatch (out, lines, depth, inset, width, tone, { 1.0f, 0, 1.0f });
+    g.fill (out, InstrumentPicture::night);
+}
+
+/** A crack that runs in from an edge, or a scar. */
+void crack (juce::Path& out, juce::Random& r, P from, float angle, int pieces, float width, float step = 9.0f)
+{
+    Line l { from };
+    std::vector<float> widths { width };
+    for (int i = 1; i <= pieces; ++i)
+    {
+        l.push_back (l.back() + P (std::cos (angle + bell (r, 0, 0.25f)), std::sin (angle + bell (r, 0, 0.25f))) * between (r, 0.7f * step, 1.3f * step));
+        widths.push_back (width * (1.0f - static_cast<float> (i) / static_cast<float> (pieces)) + 0.3f);
+    }
+    Graver::swell (out, l, widths);
+}
+
+/** Raw wood, hewn with an axe: pale, with the grain in black strokes that rise in one flame. */
+void timber (Graver& g, const Shape& shape, bool body)
 {
     const Depth depth (shape);
-    const Noise noise (8), slow (21), grain (34);
-    const Light light { depth, 14, 13, true, [&] (float, P p) { return 3.2f * noise (p, 110, 80, 2); } };
+    const Noise slow (21), knots (34);
+    const auto round = [&] (P p) { return dome (depth.at (p), 22, 17) + 5.0f * slow (p, 150, 90, 2); };
+    const auto light = inked (g, shape, depth, round);
+    const float gap = body ? 10.5f : 6.5f;
     std::vector<Line> lines;
-    const auto area = depth.area;
-    for (float y = area.getY() - 60; y < area.getBottom() + 60; y += gap)
+    for (float y = depth.area.getY() - 60; y < depth.area.getBottom() + 60; y += gap)
     {
         Line l;
-        for (float x = area.getX() - 2; x < area.getRight() + 2; x += 3.0f)
+        for (float x = depth.area.getX() - 2; x < depth.area.getRight() + 2; x += 3.0f)
         {
             float to = y + 46.0f * slow ({ x, y }, 380, 200, 2);
             if (body) // where the saw met the heart of the tree
-                to -= 30.0f * std::exp (-juce::square ((x - 770.0f) / 92.0f)) * std::exp (-juce::square ((y - 60.0f) / 95.0f));
+                to -= 34.0f * std::exp (-juce::square ((x - 770.0f) / 92.0f)) * std::exp (-juce::square ((y - 60.0f) / 95.0f));
             l.push_back ({ x, to });
         }
         lines.push_back (std::move (l));
     }
-    g.outline (shape, 1.6f);
-    juce::Path wood, cracks;
-    Graver::hatch (wood, lines, depth, 1.0f, gap, [&] (P p) { return juce::jlimit (0.03f, 1.0f, light (p) * (0.60f + 0.62f * grain (p, 70, 4, 3))); }, { 0.98f });
-    g.fill (wood, InstrumentPicture::ink);
-    if (! body) return;
-    for (const auto& [y, length, seed] : { std::tuple { -150.0f, 60.0f, 50 }, { 150.0f, 120.0f, 350 }, { 84.0f, 70.0f, 284 }, { 24.0f, 40.0f, 224 } })
+    g.only (filled (shape));
+    grain (g, lines, depth, body ? 7.0f : 3.0f, gap, [&] (P p) { return 0.05f + 0.52f * smoothstep (-0.02f, 0.62f, knots (p, 110, 17, 1) + 0.3f * smoothstep (0.8f, 0.2f, light.at (p))); });
+    if (body)
     {
-        juce::Random r (seed);
-        Line l;
-        float at = y;
-        for (float x = 890; x > 890 - length; x -= 7.0f, at += bell (r, 0, 1.0f)) l.push_back ({ x, at });
-        for (const auto& part : Graver::cut (l, depth, 0, 4.0f))
-        {
-            std::vector<float> widths;
-            for (std::size_t i = 0; i < part.size(); ++i) widths.push_back (4.2f - 3.8f * static_cast<float> (i) / static_cast<float> (part.size() - 1));
-            Graver::swell (cracks, part, widths);
-        }
+        juce::Random r (4);
+        juce::Path cracks;
+        for (const auto& [y, n, w] : { std::tuple { -146.0f, 6, 6.0f }, { -96.0f, 4, 4.0f }, { 132.0f, 10, 7.0f }, { 88.0f, 6, 5.0f } }) crack (cracks, r, { 892, y }, pi, n, w);
+        for (int i = 0; i < 5; ++i) crack (cracks, r, { 640.0f + 16.0f * static_cast<float> (i), -190.0f }, 1.9f, 3 + i % 3, 5.0f); // the axe
+        g.fill (cracks, InstrumentPicture::night);
     }
-    g.fill (cracks, InstrumentPicture::night);
+    g.only();
 }
 
-/** Frost: level lines, as wind draws them in a drift, and hoar grains along the edge. */
-void snow (Graver& g, const Shape& shape, float gap)
+/** Snow: white and round, with a cold shade of dots, sparks of ice, and grains blown off its edge. */
+void snow (Graver& g, const Shape& shape, bool body)
 {
     const Depth depth (shape);
-    const Light light { depth, 62, 46, true, {}, 3.5f };
-    g.outline (shape, 1.2f);
-    juce::Path drift, hoar;
-    Graver::hatch (drift, depth.levels (2.4f, 190.0f, gap), depth, 0, gap, [&] (P p) { return std::pow (light (p), 0.8f); }, { 0.86f, 0.02f, 0.86f });
-    g.fill (drift, InstrumentPicture::ink);
+    inked (g, shape, depth, [&] (P p) { return dome (depth.at (p), body ? 70.0f : 34.0f, body ? 50.0f : 22.0f); }, 0.0f);
+    juce::Path sparks, drifts, blown;
+    const auto spark = [&] (P p, float size)
+    {
+        juce::Path one;
+        one.startNewSubPath (p + P (0, -size));
+        for (const auto& [mid, to] : { std::pair { P (0.12f, -0.12f), P (0.8f, 0) }, { P (0.12f, 0.12f), P (0, 1) }, { P (-0.12f, 0.12f), P (-0.8f, 0) }, { P (-0.12f, -0.12f), P (0, -1) } }) one.quadraticTo (p + mid * size, p + to * size);
+        one.closeSubPath();
+        sparks.addPath (one);
+    };
+    if (body)
+    {
+        for (const auto& [x, y, size] : { std::tuple { 828.0f, -86.0f, 26.0f }, { 862.0f, -52.0f, 11.0f }, { 622.0f, -112.0f, 15.0f }, { 520.0f, 104.0f, 10.0f }, { 768.0f, -128.0f, 9.0f } }) spark ({ x, y }, size);
+        for (const auto& [x, y, w] : { std::tuple { 700.0f, -112.0f, 70.0f }, { 790.0f, -30.0f, 60.0f }, { 804.0f, -12.0f, 34.0f }, { 640.0f, 112.0f, 62.0f }, { 664.0f, 124.0f, 30.0f } }) stroke (drifts, { x, y }, { x + w, y - 0.12f * w }, 3.4f, -0.12f);
+    }
+    else spark ({ -166, -20 }, 10);
+    g.only (filled (shape));
+    g.fill (drifts, InstrumentPicture::night);
+    g.fill (sparks, InstrumentPicture::night);
+    g.only();
     juce::Random r (3);
     for (const auto& [a, b] : Shape { shape.solids, {} }.edges())
-    {
-        const float grains = a.getDistanceFrom (b) * 1.6f;
-        for (int i = 0; i < static_cast<int> (grains + r.nextFloat()); ++i)
+        for (int i = 0; i < static_cast<int> (a.getDistanceFrom (b) * 0.16f + r.nextFloat()); ++i)
         {
-            const P p = (a + (b - a) * r.nextFloat()).getPointOnCircumference (seldomLong (r, 2.4f), between (r, 0, 2.0f * pi));
-            const float s = between (r, 0.35f, 1.1f);
-            hoar.addPath (pathOf ({ p + P (-s, 0), p + P (0, -s), p + P (s, 0), p + P (0, s) }));
+            const float s = between (r, 0.8f, 2.4f), away = 9.0f + seldomLong (r, 5.0f);
+            const P at = (a + (b - a) * r.nextFloat()).getPointOnCircumference (away, between (r, 0, 2.0f * pi));
+            if (depth.at (at) < 0) blown.addEllipse (juce::Rectangle<float> (2 * s, 2 * s).withCentre (at));
         }
-    }
-    g.fill (hoar, InstrumentPicture::ink);
+    g.grains (blown);
 }
 
-/** Metal: level lines from the brush, broken by scars that show the night. */
-void iron (Graver& g, const Shape& shape, float gap, int scars, std::uint32_t seed, float gain, bool deep = false)
-{
-    const Depth depth (shape);
-    const Noise noise (seed);
-    const Light light { depth, 5, 5 };
-    const auto area = depth.area;
-    std::vector<Line> lines;
-    for (float y = area.getY() + 1; y < area.getBottom(); y += gap) lines.push_back ({ { area.getX(), y }, { area.getRight(), y } });
-    g.outline (shape, 1.3f);
-    juce::Path brush, dark, bright, bevel;
-    Graver::hatch (brush, lines, depth, 1.0f, gap, [&] (P p) { return juce::jlimit (0.0f, 1.0f, light (p) * (1.05f - 1.25f * juce::jlimit (0.0f, 0.75f, noise (p, 90, 60, 4, 0.6f) + 0.12f))); }, { gain });
-    g.fill (brush, InstrumentPicture::ink);
-
-    juce::Random r (static_cast<int> (seed));
-    const auto scar = [&] (P from, float angle, float length, float width)
-    {
-        for (const auto& l : Graver::cut ({ from, from + P (std::cos (angle), std::sin (angle)) * length }, depth, 2.0f, 4.0f))
-        {
-            std::vector<float> wide, thin;
-            Line beside;
-            for (std::size_t i = 0; i < l.size(); ++i)
-            {
-                const float w = std::sin (0.25f + (pi - 0.35f) * static_cast<float> (i) / static_cast<float> (l.size() - 1));
-                wide.push_back (width * w);
-                thin.push_back (w);
-                beside.push_back (l[i] + P (-1.9f, 0.6f));
-            }
-            Graver::swell (dark, l, wide);
-            if (width > 3) Graver::swell (bright, beside, thin);
-        }
-    };
-    for (int i = 0; i < scars; ++i)
-    {
-        const P from { between (r, area.getX(), area.getRight()), between (r, area.getY(), area.getBottom()) };
-        const float angle = bell (r, 0.6f, 0.35f);
-        scar (from, angle, seldomLong (r, 24), 1.9f);
-    }
-    for (int i = 0; i < 4 && deep; ++i) // side by side, from one claw
-        scar ({ 722.0f + 11.0f * static_cast<float> (i), 66.0f + 3.0f * static_cast<float> (i) }, 1.02f + 0.03f * static_cast<float> (i), 78.0f - 6.0f * static_cast<float> (i), 4.6f);
-    g.fill (dark, InstrumentPicture::night);
-    g.fill (bright, InstrumentPicture::ink);
-    for (const auto& l : depth.levels (4.4f, 4.5f, 1.0f))
-    {
-        const auto even = along (l, 1.2f);
-        for (std::size_t i = 0; i < even.size(); ++i)
-            if (i == 0) bevel.startNewSubPath (even[i]); else bevel.lineTo (even[i]);
-        bevel.closeSubPath();
-    }
-    g.line (bevel, 0.7f);
-}
-
-/** Dark wood in planks, as a boat is built. The lines follow each plank to the stern. */
+/** Dark wood in planks, as a boat is built. The seams follow each plank to the stern. */
 void hull (Graver& g, const Shape& shape)
 {
     const Depth depth (shape);
-    const Noise grain (11);
     const auto half = [] (float x) { return 134.0f * std::sqrt (juce::jlimit (0.0004f, 1.0f, 1.0f - std::pow (juce::jlimit (0.0f, 1.0f, (x - 660.0f) / 272.0f), 2.3f))) + 4.0f; };
-    const auto plank = [&] (P p) { const float u = (p.y - 3.0f) / half (p.x) * 4.5f + 9.5f; return u - std::floor (u); };
-    const Light light { depth, 12, 11, true, [&] (float, P p) { return 2.4f * plank (p); } };
-    g.outline (shape, 1.4f);
-
+    const Noise wear (11);
+    inked (g, shape, depth, [&] (P p) { return dome (depth.at (p), 30, 24); });
     const auto bent = [&] (float v) { Line l; for (float x = 380; x < 931; x += 3.0f) l.push_back ({ x, 3.0f + v * half (x) }); return l; };
-    juce::Path wood, seams, edges;
-    std::vector<float> widths;
-    for (int i = -6; i < 60; ++i)
+    std::vector<Line> seams, fine;
+    for (int i = 0; i < 8; ++i) seams.push_back (bent (-1.0f + static_cast<float> (i) * 2.0f / 7.0f));
+    for (int i = 0; i < 28; ++i) if (i % 4 != 0) fine.push_back (bent (-1.0f + static_cast<float> (i) * 2.0f / 28.0f));
+    g.only (filled (shape));
+    grain (g, seams, depth, 0.5f, 5.0f, [&] (P p) { return 0.8f + 0.5f * wear (p, 60, 40, 2); });
+    grain (g, fine, depth, 4.0f, 5.0f, [&] (P p) { return 0.62f * smoothstep (0.1f, 0.8f, wear (p, 110, 10, 2)); });
+    juce::Path nails;
+    for (int i = 0; i < 7; ++i)
+        for (const float x : { 612.0f, 760.0f, 850.0f })
+            if (const P at { x, 3.0f + (-1.0f + (static_cast<float> (i) + 0.5f) * 2.0f / 7.0f) * half (x) }; depth.at (at) > 8) nails.addEllipse (juce::Rectangle<float> (5, 5).withCentre (at));
+    g.fill (nails, InstrumentPicture::night);
+    g.only();
+}
+
+/** Black steel: a white bevel, dots where the light falls, gleams across it, and scars. */
+void steel (Graver& g, const Shape& shape, float bevel, const std::vector<std::pair<float, float>>& gleams, int scars, std::uint32_t seed, bool alone = true)
+{
+    const auto ink = InstrumentPicture::ink, night = InstrumentPicture::night;
+    if (alone) cutOut (g, shape);
+    else       g.outline (shape, 1.2f);
+    const Depth depth (shape);
+    const auto face = depth.above (bevel);
+    if (! alone) g.fillAsIs (depth.above (2.0f), ink);
+    g.fillAsIs (face, night);
+    g.only (face);
+    const auto a = depth.area;
+    g.fill (screentone (a, 4.8f, [&] (P p) { return 0.62f * smoothstep (0.55f, 0.05f, (p.y - a.getY()) / a.getHeight() + 0.25f * (p.x - a.getX()) / a.getWidth()); }), ink);
+    juce::Path shine, scratches;
+    for (const auto& [x, w] : gleams) shine.addPath (pathOf ({ { x + 90, a.getY() - 5 }, { x + 90 + w, a.getY() - 5 }, { x + w - 90, a.getBottom() + 5 }, { x - 90, a.getBottom() + 5 } }));
+    g.fill (shine, ink);
+    juce::Random r (static_cast<int> (seed));
+    for (int i = 0; i < scars; ++i)
     {
-        const float v = -1.02f + (static_cast<float> (i) + 0.5f) * 2.04f / 54.0f, f = plank ({ 700.0f, 3.0f + v * half (700.0f) });
-        for (const auto& l : Graver::cut (bent (v), depth, 1.0f))
-        {
-            widths.clear();
-            for (const auto p : l) widths.push_back (2.04f / 54.0f * half (p.x) * juce::jlimit (0.0f, 0.84f, light (p) * (0.70f + 0.55f * grain (p, 80, 6, 3)) * (0.45f + 0.75f * f)));
-            Graver::swell (wood, l, widths);
-        }
+        const P from { between (r, a.getX(), a.getRight()), between (r, a.getY(), a.getBottom()) };
+        const float angle = bell (r, 0.6f, 0.3f), length = between (r, 12, 44);
+        stroke (scratches, from, from + P (std::cos (angle), std::sin (angle)) * length, 2.2f);
     }
-    g.fill (wood, InstrumentPicture::ink);
-    for (int i = 0; i < 10; ++i)
-        for (const auto& l : Graver::cut (bent (-1.0f + static_cast<float> (i) * 2.0f / 9.0f), depth, 1.0f, 4.0f))
-            for (std::size_t k = 0; k < l.size(); ++k)
-            {
-                if (k == 0) { seams.startNewSubPath (l[k]); edges.startNewSubPath (l[k] + P (0, 1)); }
-                else        { seams.lineTo (l[k]); edges.lineTo (l[k] + P (0, 1)); }
-            }
-    g.line (seams, 2.1f, InstrumentPicture::night);
-    g.line (edges, 0.7f);
+    g.fill (scratches, ink);
+    g.only();
 }
 
 //============================================================================== the hardware
@@ -866,7 +962,7 @@ void ruled (juce::Path& out, const Outline& o, float gap)
 void neck (Graver& g, const Instrument& inst)
 {
     g.outline (pathOf (inst.board()), 1.1f);
-    juce::Path wires, shine, marks, lines;
+    juce::Path wires, shine, marks;
     for (int n = 1; n <= Instrument::frets; ++n)
     {
         const float x = inst.fretX (static_cast<float> (n)), h = inst.half (x);
@@ -881,10 +977,8 @@ void neck (Graver& g, const Instrument& inst)
         for (const auto& o : inlays (inst, n))
         {
             marks.addPath (pathOf (o));
-            ruled (lines, o, 1.5f);
         }
-    g.line (marks, 0.6f);
-    g.line (lines, 0.6f);
+    g.fill (marks, InstrumentPicture::ink);
     g.fill (pathOf (boxed (-5, -inst.half (0), 0, inst.half (0))), InstrumentPicture::ink);
 }
 
@@ -1017,23 +1111,24 @@ InstrumentPicture::InstrumentPicture (const Instrument& inst)
     keys (g, inst);
     switch (inst.kind)
     {
-        case InstrumentKind::Rhythm:     stone (g, head); bone (g, inst, body); break;
-        case InstrumentKind::Heavy:      timber (g, head, 2.6f, false); timber (g, body, 3.0f, true); break;
-        case InstrumentKind::Clean:      snow (g, head, 3.6f); snow (g, body, 4.0f); break;
+        case InstrumentKind::Rhythm:     steel (g, head, 6.5f, { { -118, 9 }, { -98, 3 }, { -40, 5 } }, 0, 1); skull (g, inst, { { inst.body }, inst.holes }); break;
+        case InstrumentKind::Heavy:      timber (g, head, false); timber (g, body, true); break;
+        case InstrumentKind::Clean:      snow (g, head, false); snow (g, body, true); break;
         case InstrumentKind::Industrial:
-            iron (g, head, 2.4f, 24, 4, 0.72f);
-            iron (g, body, 2.4f, 70, 6, 0.72f, true);
+            steel (g, head, 6.0f, { { -118, 8 }, { -100, 3 } }, 5, 24);
+            steel (g, body, 8.0f, { { 600, 16 }, { 632, 5 }, { 850, 10 } }, 26, 70);
             circuit (g, inst);
             for (const auto& p : { P (612, -128), P (846, -146), P (578, 152), P (846, 150), P (450, 92), P (556, 128), P (874, -40), P (874, 80), P (668, 130) }) bolt (g, p, 4.2f, p.x);
             break;
-        case InstrumentKind::FingerBass: timber (g, head, 2.4f, false); hull (g, body); break;
+        case InstrumentKind::FingerBass: timber (g, head, false); hull (g, body); break;
         case InstrumentKind::DriveBass:
-            stone (g, head);
-            stone (g, body);
-            iron (g, { { inst.plate }, {} }, 2.2f, 26, 5, 0.85f);
+            steel (g, head, 6.0f, { { -150, 9 }, { -130, 3 }, { -70, 5 } }, 0, 1);
+            steel (g, body, 8.0f, { { 560, 14 }, { 588, 4 } }, 0, 1);
+            inked (g, { { inst.plate }, {} }, Depth ({ { inst.plate }, {} }), [&, plate = Depth ({ { inst.plate }, {} })] (P p) { return juce::jmin (6.0f, plate.at (p)) * 0.9f; });
             for (const auto& p : { P (784, -118), P (866, -78), P (866, 82), P (802, 118), P (752, 118), P (738, -40) }) bolt (g, p, 5.0f, p.x);
             break;
     }
+    underStrings (g, inst);
     neck (g, inst);
     for (const auto& u : inst.pickups) pickup (g, inst, u);
     bridge (g, inst);
@@ -1043,18 +1138,26 @@ InstrumentPicture::InstrumentPicture (const Instrument& inst)
 
 void InstrumentPicture::draw (juce::Graphics& g) const
 {
-    for (const auto& m : marks_)
+    for (std::size_t i = 0; i < marks_.size();)
     {
-        g.setColour (m.colour);
-        if (m.width > 0) g.strokePath (m.path, juce::PathStrokeType (m.width));
-        else             g.fillPath (m.path);
+        const auto within = marks_[i].within;
+        const juce::Graphics::ScopedSaveState state (g);
+        if (within != nullptr) g.reduceClipRegion (*within);
+        for (; i < marks_.size() && marks_[i].within == within; ++i)
+        {
+            const auto& m = marks_[i];
+            g.setColour (m.colour);
+            if (m.width > 0) g.strokePath (m.path, juce::PathStrokeType (m.width));
+            else             g.fillPath (m.path);
+        }
     }
 }
 
 juce::Rectangle<float> InstrumentPicture::bounds() const
 {
     juce::Rectangle<float> all;
-    for (const auto& m : marks_) all = all.isEmpty() ? m.path.getBounds() : all.getUnion (m.path.getBounds());
+    for (const auto& m : marks_)
+        if (m.within == nullptr) all = all.isEmpty() ? m.path.getBounds() : all.getUnion (m.path.getBounds());
     return all.expanded (2.0f);
 }
 

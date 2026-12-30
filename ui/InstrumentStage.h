@@ -1,5 +1,6 @@
 #pragma once
 #include "InstrumentPicture.h"
+#include "Lightning.h"
 #include "Look.h"
 #include "Parts.h"
 #include "InstrumentStrings.h"
@@ -80,6 +81,9 @@ public:
     void setMuted (bool);                     ///< the switch on screen; a held Shift does the same
     bool isMuted() const noexcept { return muted_ || shift_; }
 
+    void setLightning (bool);
+    const Lightning& lightning() const noexcept { return lightning_; }
+
     std::function<float()> palmDepth;         ///< how tight the palm is, 0 to 1
     std::function<void (int)> stepRoot;       ///< from the keys, by semitones
     std::function<void (int)> chooseInstrument; ///< by number, from the keys
@@ -131,6 +135,7 @@ private:
     void drawAgain (juce::Rectangle<float> mm);
     juce::Rectangle<float> labelOf (const Instrument::Tuner&) const;
     void drawStill (juce::Graphics&) const;
+    void drawEyes (juce::Graphics&) const;
     void drawLabels (juce::Graphics&) const;
 
     PlayModel& model_;
@@ -140,6 +145,8 @@ private:
     float imageScale_ = 0;
     juce::Point<float> imageShift_; ///< of the stage against the screen's pixels, less than one
     Strings strings_;
+    Lightning lightning_;
+    float eyes_ = 0;                ///< how much they glow
     std::array<bool, tkt::kMaxStrings> labelLit_ {};
     float k_ = 1, ox_ = 0, oy_ = 0; ///< from millimetres to here
     bool muted_ = false, shift_ = false;

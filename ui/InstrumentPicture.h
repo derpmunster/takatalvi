@@ -1,5 +1,6 @@
 #pragma once
 #include "Instrument.h"
+#include <memory>
 
 namespace ui {
 
@@ -19,7 +20,13 @@ public:
 
     static inline const juce::Colour ink { 0xffdce8f6 }, night { 0xff080c17 };
 
-    struct Mark { juce::Path path; juce::Colour colour; float width; }; ///< a line of this width, or 0 for a filled shape
+    struct Mark
+    {
+        juce::Path path;
+        juce::Colour colour;
+        float width = 0;                        ///< a line of this width, or 0 for a filled shape
+        std::shared_ptr<const juce::Path> within {}; ///< seen only in here, or everywhere
+    };
 
 private:
     std::vector<Mark> marks_;

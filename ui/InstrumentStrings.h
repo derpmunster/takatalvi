@@ -2,6 +2,7 @@
 #include "Instrument.h"
 #include "Parts.h"
 #include <array>
+#include <utility>
 
 namespace ui {
 
@@ -28,6 +29,10 @@ public:
     /** `area` is what will be drawn: strings that are not in it are passed over. */
     void draw (juce::Graphics&, juce::Rectangle<float> area, const Pixels&) const;
 
+    /** How hard this string was struck since the last time this was asked, or 0. */
+    float takeStroke (int string) noexcept { return std::exchange (at (string).struck, 0.0f); }
+    float palm (int string) const noexcept { return at (string).palm; }
+
     bool isLit (int string) const noexcept { return at (string).rings; }
     bool isMoving (int string) const noexcept { return at (string).swing > 0; }
     /** Half the width of what is seen of the swinging string. */
@@ -42,6 +47,7 @@ private:
         bool rings = false, known = false, changed = true;
         bool whole = true;                      ///< and not only where it swings
         int fret = 0;
+        float struck = 0;
         float palm = 0, bend = 0, bendTo = 0;   ///< cents
         float swing = 0, tau = 1, phase = 0, glow = 0;
         juce::Rectangle<float> drawn;           ///< where its last picture is

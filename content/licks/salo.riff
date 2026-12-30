@@ -1,0 +1,25 @@
+# Sälö, "splinter". A lead lick: it falls in fours, turns on the tritone and jumps up. Original.
+format: 1
+name: Sälö
+type: solo
+bpm: 120
+meter: 4/4
+bars: 2
+tuning: standard
+root: C#1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1: the fall and the turn
+1.1.0      1 12 d 0    0.25  0.61
+1.1.240    1 9  u 0    0.25  0.52 pull
+1.1.480    2 12 d 0    0.25  0.54
+1.1.720    2 9  u 0    0.25  0.52 pull
+1.2.0      2 12 d 0    0.25  0.56
+1.2.240    2 9  u 0    0.25  0.53 pull
+1.2.480    3 11 d 0    0.25  0.55
+1.2.720    3 9  u 0    0.25  0.54 pull
+1.3.0      3 11 d 0    0.5   0.58
+1.3.480    3 12 u 0    0.5   0.54
+1.4.0      2 9  d 0    1     0.56 vibrato
+# Bar 2: the jump
+2.1.0      1 9  d 0    1.5   0.67 bend=200

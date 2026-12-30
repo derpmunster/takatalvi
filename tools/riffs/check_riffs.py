@@ -29,6 +29,7 @@ KICK_RATE = 13.0           # double kick
 HAND_RATE = 8.0            # the same drum again; two hands
 SEAM_BEATS = 1.0           # a pickup into bar 1 starts within this many quarter notes of the end
 STANDARD = {'riff': [25, 30, 35, 40, 45, 50, 55, 59, 64], 'bass': [23, 28, 33, 38, 43]}
+STANDARD['solo'] = STANDARD['riff']
 EPS = 1e-6
 
 
@@ -207,7 +208,10 @@ def check_bars(p):
 
 
 def check_turn(p):
-    """The last bar is its own bar, moves, and leads by a step, or by a quick pickup, into bar 1."""
+    """The last bar is its own bar, moves, and leads by a step, or by a quick pickup, into bar 1. A solo or a lead lick
+    is not played round and round: it may end where it likes."""
+    if p.head['type'] == 'solo':
+        return []
     bars, out = by_bar(p), []
     if not bars[-1] or not p.notes:
         return ['the last bar is empty']

@@ -157,22 +157,37 @@ static Outline mirrored (std::vector<Corner> upper)
     return cornered (upper);
 }
 
-/** A skull with the neck in its jaw: the strings run over its teeth, one for each, and end where its nose begins. */
+static Outline flipped (Outline o)
+{
+    for (auto& p : o) p.y = -p.y;
+    std::reverse (o.begin(), o.end());
+    return o;
+}
+
+/** A skull with the neck in its jaw, as manga draws one: a hard brow, sharp cheekbones and clenched teeth. The strings
+    run between the teeth and end where the nose begins. */
 static void makeSkull (Instrument& i)
 {
-    i.body = mirrored ({ { 562, -50, 4 }, { 547, -86, 10 }, { 644, -118, 24 }, { 694, -100, 16 }, { 732, -146, 12 }, { 786, -142, 14 }, { 816, -126, 18 },
-                         { 870, -156, 44 }, { 930, -147, 60 }, { 972, -98, 60 }, { 986, -36, 80 } });
-    const std::vector<Corner> eye { { 768, -36, 12 }, { 822, -19, 10 }, { 856, -92, 12 }, { 812, -112, 24 }, { 764, -88, 24 } };
-    auto other = eye;
-    for (auto& c : other) c.y = -c.y;
-    i.holes = { cornered (eye), cornered (other), cornered ({ { 750, -4, 1 }, { 753, -18, 6 }, { 774, -13, 8 }, { 804, 0, 2 }, { 774, 13, 8 }, { 753, 18, 6 }, { 750, 4, 1 }, { 764, 0, 2 } }) };
-    i.mouth = mirrored ({ { 571, -58, 10 }, { 588, -71, 8 }, { 627, -73, 8 }, { 641, -60, 10 } });
-    for (int s = -1; s <= i.strings; ++s) // and one more at either end
+    i.body = mirrored ({ { 562, -50, 3 }, { 545, -84, 6 }, { 642, -118, 16 }, { 690, -98, 10 }, { 730, -152, 5 }, { 786, -146, 10 }, { 818, -124, 14 },
+                         { 868, -160, 46 }, { 930, -150, 60 }, { 974, -100, 60 }, { 988, -36, 80 } });
+    const auto socket = cornered ({ { 764, -42, 12 }, { 774, -20, 8 }, { 812, -14, 5 }, { 870, -98, 6 }, { 848, -119, 14 }, { 790, -117, 22 }, { 761, -84, 24 } });
+    const auto nostril = cornered ({ { 751, -5, 1 }, { 753, -19, 5 }, { 772, -16, 6 }, { 800, -3, 1 } });
+    i.holes = { socket, flipped (socket), nostril, flipped (nostril) };
+
+    // The upper lid is the brow, drawn down towards the nose.
+    const P brow { 812, -14 }, over { 0.823f, 0.568f }, eye = brow + P (12.0f, -17.4f) * 2.6f - over * 15.0f;
+    Outline iris;
+    for (const auto& p : disc (eye, 24, 72)) iris.push_back (p - over * juce::jmax (0.0f, (p - brow).getDotProduct (over) + 6.0f));
+    i.eyes = { iris, flipped (iris) };
+
+    i.mouth = mirrored ({ { 572, -60, 8 }, { 588, -72, 8 }, { 628, -73, 8 }, { 642, -62, 8 } });
+    for (int s = -1; s <= i.strings + 1; ++s) // and one more at either end
         for (const bool upper : { false, true })
         {
-            const float at = upper ? 621.5f : 591.5f, y = i.stringY (s, at), w = i.spacing (at) * 0.45f, back = 0.0022f * y * y;
-            const float root = upper ? 638.0f - back : 574.5f + back, edge = upper ? 608.5f : 605.0f, r = upper ? 1.0f : -1.0f;
-            i.teeth.push_back (cornered ({ { root, y - w * 0.72f, 3.2f }, { edge + 5 * r, y - w, 5 }, { edge, y - w * 0.9f, 2.2f }, { edge, y + w * 0.9f, 2.2f }, { edge + 5 * r, y + w, 5 }, { root, y + w * 0.72f, 3.2f } }));
+            const auto between = [&] (float x) { return (i.stringY (s, x) + i.stringY (s - 1, x)) * 0.5f; };
+            const float y = between (606), w = i.spacing (606) * 0.40f, back = 0.0021f * y * y, r = upper ? 1.0f : -1.0f;
+            const float root = upper ? 640.0f - back : 574.0f + back, edge = 607.0f + 1.1f * r;
+            i.teeth.push_back (cornered ({ { root, y - w * 0.8f, 2.5f }, { edge + 7 * r, y - w, 5 }, { edge, y - w * 0.84f, 1.8f }, { edge, y + w * 0.84f, 1.8f }, { edge + 7 * r, y + w, 5 }, { root, y + w * 0.8f, 2.5f } }));
         }
 }
 

@@ -130,3 +130,15 @@ What to listen for: Routa, sudden silence between chugs. Paine, full chugs with 
 ## Listening point 2: the look
 
 2026-12-30, the owner's words: "Frost engraving, but let's shape the guitar closer to the shape of a skull".
+
+Then, the same day: "I like the look, let's make it manga/anime-like", "We could animate the string when it is playing as well. And have anime lightning effects as a toggle there too.", and after a video of it: "Looks great!" On the sound: "good starting point I will listen more and we can fine tune the sound with a listening page for the presets, riffs, licks, and solos."
+
+| Manga ink and lightning | Result |
+| --- | --- |
+| Every string struck 25 times a second for 4 s: large bolts, the least time between two | 12, 0.35 s |
+| The same with a palm on the strings | 5, 0.7 s |
+| Drawn in ten seconds of silence | nothing |
+| One string that swings with the lightning off: what is drawn again | 536 by 18 of 1180 by 424 points |
+| A picture with nine strings that swing, at 1 and 2.5 times the size | 5.6 and 21 ms, on one slow core without a graphics card |
+| An instrument that is shown for the first time | 55 to 165 ms, once |
+| Four licks and three solos: `check_riffs.py` | all pass |

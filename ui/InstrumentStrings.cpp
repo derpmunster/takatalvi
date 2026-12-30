@@ -41,14 +41,15 @@ void Strings::set (int string, const PlayModel::Sounding& now)
     const float low = 1.0f - static_cast<float> (string) / static_cast<float> (instrument_->strings - 1);
     if (struck)
     {
-        s.swing = (1.9f + 2.7f * low) * (0.35f + 0.65f * now.velocity) * (1.0f - 0.6f * now.palm);
+        s.swing = (3.4f + 5.6f * low) * (0.35f + 0.65f * now.velocity) * (1.0f - 0.5f * now.palm);
         s.glow = 1;
+        s.struck = now.velocity;
     }
     else if (! s.known && now.rings)
         s.glow = 1;
     s.known = true;
     // A hand that damps the string stops it nearly at once; one that is only touched by the palm goes on for a moment.
-    s.tau = ! s.rings ? 0.05f : (0.5f + 0.9f * low) * (1.0f - 0.85f * s.palm);
+    s.tau = ! s.rings ? 0.05f : (0.6f + 0.9f * low) * (1.0f - 0.85f * s.palm);
 }
 
 void Strings::advance (double seconds)
@@ -121,10 +122,11 @@ void Strings::drawBed (juce::Graphics& g) const
 {
     const auto& i = *instrument_;
     juce::Path bed;
+    const bool white = i.kind == InstrumentKind::Heavy || i.kind == InstrumentKind::Clean || i.kind == InstrumentKind::FingerBass; // the head
     for (const auto& t : i.tuners)
     {
         const float w = i.gauge (t.string) * 0.88f + 2.2f, end = i.scale + bridgeReach;
-        bed.addLineSegment ({ t.post, { 0, i.stringY (t.string, 0) } }, w);
+        bed.addLineSegment ({ t.post, { 0, i.stringY (t.string, 0) } }, white ? w + 3.0f : w);
         bed.addLineSegment ({ { 0, i.stringY (t.string, 0) }, { end, i.stringY (t.string, end) } }, w);
     }
     bed.setUsingNonZeroWinding (true);
@@ -174,8 +176,9 @@ void Strings::drawString (juce::Graphics& g, int string, const Pixels& pixels) c
     g.fillPath (loud);
 }
 
-/** A moving string is a bundle of fine lines between the two ends of its swing. They are so nearly level that it is
-    many times quicker to find their height in each column of the screen than to fill their outlines. */
+/** A moving string is one bold line that goes to and fro, and the fine lines that it leaves behind between the two ends
+    of its swing. They are so nearly level that it is many times quicker to find their height in each column of the
+    screen than to fill their outlines. */
 void Strings::drawSwing (juce::Graphics& g, int string, P from, P to, juce::Colour colour, const Pixels& pixels) const
 {
     const auto& s = at (string);
@@ -206,7 +209,8 @@ void Strings::drawSwing (juce::Graphics& g, int string, P from, P to, juce::Colo
             for (int y = static_cast<int> (top); static_cast<float> (y) < bottom; ++y)
                 column[static_cast<std::size_t> (y)] += juce::jmin (bottom, static_cast<float> (y + 1)) - juce::jmax (top, static_cast<float> (y));
         };
-        const float half = (0.22f + 0.07f * gauge) * scale, length = b.x - a.x;
+        const float half = (0.16f + 0.05f * gauge) * scale, length = b.x - a.x;
+        const float there = std::cos (tau * s.phase), fro = std::sin (tau * s.phase * 2.0f);
         for (int x = 0; x < width; ++x)
         {
             const float u = juce::jlimit (0.0f, 1.0f, (static_cast<float> (x + x0) + 0.5f - a.x) / length);
@@ -215,6 +219,7 @@ void Strings::drawSwing (juce::Graphics& g, int string, P from, P to, juce::Colo
             std::fill (bright.begin(), bright.end(), 0.0f);
             cover (dark, middle, swing * first + (gauge * 0.5f + 0.6f) * scale);
             for (std::size_t l = 0; l < static_cast<std::size_t> (lines); ++l) cover (bright, middle + way[l] * first + sway[l] * second, half);
+            cover (bright, middle + swing * (0.86f * there * first + 0.22f * fro * second), gauge * 0.5f * scale);
             for (std::size_t y = 0; y < dark.size(); ++y)
                 if (dark[y] > 0 || bright[y] > 0)
                 {
