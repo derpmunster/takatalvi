@@ -14,7 +14,7 @@ const std::string riffFile = std::string (TKT_TEST_DATA) + "/../../content/riffs
 const Places& riff (int rate = 48000) { return places (riffFile, rate, 2, 0.5); }
 
 struct Voice { PedalType type; int mode; };
-constexpr std::array mine { PedalType::Kide, PedalType::Avanto, PedalType::Tuisku, PedalType::Revontuli, PedalType::Napa };
+constexpr std::array mine { PedalType::Kide, PedalType::Avanto, PedalType::Tuisku, PedalType::Revontuli, PedalType::Napa, PedalType::Kaiku };
 /** All of them, or the one named in TKT_PEDAL while working on it. */
 std::vector<PedalType> chosen()
 {
@@ -518,5 +518,129 @@ TEST ("pedals_b", "Revontuli: deep notches that move, wide, with the bottom in p
         const auto wide = through (*pedal (PedalType::Revontuli, 48000, {}, mode), mono);
         CHECK_NEAR (which + ", likeness of the sides over 300 Hz for a mono riff", likeness (wide, 300, 6000), 0.6, 0.3);
         CHECK_NEAR (which + ", level of the riff under 120 Hz, dB", band (wide, 25, 120) - band (mono, 25, 120), 0, 1.6);
+    }
+}
+
+/** Where `sound` comes back in `out`, in samples after it was played: the best likeness within `reach` of `expected`. */
+static double foundLate (const Buffer& in, const Buffer& out, std::size_t start, std::size_t length, double expected, int reach)
+{
+    double best = -1;
+    int place = 0;
+    std::vector<double> found (static_cast<std::size_t> (2 * reach + 1));
+    for (int d = -reach; d <= reach; ++d)
+    {
+        double sum = 0;
+        for (std::size_t i = 0; i < length; ++i) sum += static_cast<double> (in[start + i]) * out[start + i + static_cast<std::size_t> (std::lround (expected) + d)];
+        found[static_cast<std::size_t> (d + reach)] = sum;
+        if (sum > best) { best = sum; place = d; }
+    }
+    if (std::abs (place) == reach) return 1e9;
+    const auto i = static_cast<std::size_t> (place + reach);
+    const double a = found[i - 1], b = found[i], c = found[i + 1];
+    return std::round (expected) + place + 0.5 * (a - c) / (a - 2 * b + c);
+}
+
+TEST ("pedals_b", "Kaiku: echoes on the beat, darker each time, and behind the playing")
+{
+    enum { Time, Repeats, Tone, Drift, Duck, Blend };
+    const std::array names { "1/32", "1/16", "1/8 triplet", "dotted 1/16", "1/8", "1/4 triplet", "dotted 1/8", "1/4", "1/2 triplet", "dotted 1/4", "1/2", "dotted 1/2", "a bar" };
+    const std::array beats { 0.125, 0.25, 1.0 / 3, 0.375, 0.5, 2.0 / 3, 0.75, 1.0, 4.0 / 3, 1.5, 2.0, 3.0, 4.0 };
+    const auto burst = [] (double when, double seconds, int rate)
+    {
+        auto s = silence (seconds, rate);
+        const auto n = sine (0, 0, 0.03, rate);
+        Rng rng (6);
+        double low = 0;
+        for (std::size_t i = 0; i < n.size(); ++i) { low += 0.2 * (0.3 * rng.gaussian() - low); s.l[at (when, rate) + i] = static_cast<float> (low); }
+        s.r = s.clean = s.l;
+        return s;
+    };
+    double worst = 0;
+    for (const int rate : { 44100, 48000, 96000 })
+        for (std::size_t k = 0; k < beats.size(); ++k)
+        {
+            const double seconds = beats[k] * 60 / 108;
+            const auto in = burst (0.5, seconds + 0.8, rate);
+            const auto out = through (*pedal (PedalType::Kaiku, rate, { { Time, static_cast<double> (k) / 12 }, { Blend, 1 }, { Repeats, 0 } }), in);
+            const double ms = 1000 * (foundLate (in.l, out.l, at (0.5, rate), at (0.03, rate), seconds * rate, 200) / rate - seconds);
+            if (std::abs (ms) > std::abs (worst)) worst = ms;
+            if (rate == 48000) std::cout << "    " << names[k] << ": " << ms << " ms off\n";
+        }
+    CHECK_NEAR ("worst of all divisions at three rates, with the default drift, ms", worst, 0, 1);
+    for (const double knob : { 0.0, 0.5, 1.0 })
+    {
+        const double seconds = 0.025 * std::pow (80, knob);
+        const auto in = burst (0.5, seconds + 0.8, 48000);
+        const auto out = through (*pedal (PedalType::Kaiku, 48000, { { Time, knob }, { Blend, 1 }, { Repeats, 0 }, { Drift, 0 } }, 1), in);
+        CHECK_NEAR ("free, " + std::to_string (seconds) + " s, ms off", 1000 * (foundLate (in.l, out.l, 24000, 1440, seconds * 48000, 200) / 48000 - seconds), 0, 0.2);
+    }
+
+    // While the tempo moves and the song jumps: a burst that is played on a beat comes back three quarters of a beat later.
+    for (const auto& s : songs())
+    {
+        double off = 0;
+        for (double when = 0.6; when < s.song.end - 1.2; when += 0.77)
+        {
+            const auto in = burst (when, s.song.end, 48000);
+            const auto start = at (when, 48000);
+            double passed = 0;
+            std::size_t then = start;
+            for (; passed < 0.75; ++then) passed += s.song.tempo (then) / 60 / 48000;
+            bool jumpsTempo = false; // the echo of a note from before a new tempo has no right place
+            for (const auto& p : s.song.parts) jumpsTempo = jumpsTempo || (at (p.from, 48000) >= start && at (p.from, 48000) <= then && p.from > 0 && s.song.tempo (at (p.from, 48000) - 1) != p.bpm);
+            if (jumpsTempo) continue;
+            const auto out = through (*pedal (PedalType::Kaiku, 48000, { { Blend, 1 }, { Repeats, 0 } }), in, s.song.run (s.cut));
+            const double ms = (foundLate (in.l, out.l, start, 1440, static_cast<double> (then - start), 400) - static_cast<double> (then - start)) / 48;
+            if (std::abs (ms) > std::abs (off)) off = ms;
+        }
+        CHECK_NEAR (s.name + ": echo off by ms", off, 0, 1);
+    }
+
+    // Each echo is weaker, darker and thinner than the one before, and they change sides.
+    {
+        const auto in = burst (0.1, 3, 48000);
+        const auto out = through (*pedal (PedalType::Kaiku, 48000, { { Blend, 1 }, { Repeats, 0.5 }, { Drift, 0 } }), in);
+        std::vector<double> loud, bright, lean;
+        for (int k = 1; k <= 3; ++k)
+        {
+            const double t = 0.1 + k * 0.75 * 60 / 108;
+            Sound one = silence (0.05, 48000);
+            for (std::size_t i = 0; i < one.size(); ++i) { one.l[i] = out.l[at (t, 48000) + i]; one.r[i] = out.r[at (t, 48000) + i]; }
+            loud.push_back (level (one));
+            bright.push_back (band (one, 3000, 8000) - band (one, 300, 1500));
+            lean.push_back (measure::rmsDb (one.l) - measure::rmsDb (one.r));
+        }
+        std::cout << "    three echoes: " << loud[0] << ", " << loud[1] << ", " << loud[2] << " dBFS; highs over middle " << bright[0] << ", " << bright[1] << ", " << bright[2] << " dB; left over right " << lean[0] << ", " << lean[1] << ", " << lean[2] << " dB\n";
+        CHECK (loud[1] < loud[0] - 5 && loud[2] < loud[1] - 5);
+        CHECK (bright[1] < bright[0] - 4 && bright[2] < bright[1] - 4);
+        CHECK (lean[0] > 4 && lean[1] < -4 && lean[2] > 4);
+    }
+
+    // The untouched sound is untouched, to the bit until the first echo comes, and the echo only adds to it.
+    const auto& in = riff().after;
+    const auto normal = through (*pedal (PedalType::Kaiku, 48000), in), wet = through (*pedal (PedalType::Kaiku, 48000, { { Blend, 1 } }), in);
+    const auto first = at (0.75 * 60 / 108, 48000) - 200;
+    CHECK (std::equal (in.l.begin(), in.l.begin() + static_cast<std::ptrdiff_t> (first), normal.l.begin()));
+    double error = 0;
+    for (std::size_t i = 0; i < in.size(); ++i) error = std::max<double> (error, std::abs (normal.l[i] - in.l[i] - std::pow (0.6, 1.5) * wet.l[i]));
+    CHECK_NEAR ("the default is the untouched sound plus echoes, largest error", error, 0, 1e-5);
+
+    // Ducking: under the riff the echoes step back, after it they return.
+    const auto loud = through (*pedal (PedalType::Kaiku, 48000, { { Blend, 1 }, { Duck, 0 } }), in);
+    const double during = level (wet, 1, 4) - level (loud, 1, 4), after = level (wet, 4.9) - level (loud, 4.9);
+    CHECK_NEAR ("echoes under the riff at the default duck, dB", during, -4.5, 2);
+    CHECK_NEAR ("almost half a second after it", after, 0, 1.5);
+
+    // With the repeats fully up they stay, and do not grow without end.
+    {
+        auto in20 = silence (20, 48000);
+        const auto hiss = noise (0.3, 10, 48000);
+        std::copy (hiss.l.begin(), hiss.l.end(), in20.l.begin());
+        in20.r = in20.clean = in20.l;
+        const auto out = through (*pedal (PedalType::Kaiku, 48000, { { Blend, 1 }, { Repeats, 1 }, { Duck, 0 } }), in20);
+        std::cout << "    repeats fully up: noise at " << level (in20, 0, 10) << " dBFS gives " << level (out, 8, 10) << ", then " << level (out, 11, 12) << " after 1 s and " << level (out, 19, 20) << " after 9 s\n";
+        CHECK (level (out, 8, 10) < 3);
+        CHECK (level (out, 19, 20) < level (out, 11, 12));
+        CHECK (level (out, 19, 20) > -40);
     }
 }
