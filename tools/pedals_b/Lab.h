@@ -169,6 +169,33 @@ inline Sound silence (double seconds, int rate)
     s.r = s.clean = s.l;
     return s;
 }
+/** A picked low string written as a formula, so that it is the same sound at every sample rate, which a rendered
+    string is not quite: 250 partials of 34.65 Hz, struck again every `every` seconds. Left and right are two takes. */
+inline Sound formula (double seconds, int rate, double every = 0.25)
+{
+    Sound s = silence (seconds, rate);
+    std::vector<double> l (s.size()), r (s.size());
+    Rng rng (11);
+    for (int k = 1; k <= 250; ++k)
+    {
+        const double hz = 34.65 * k * std::sqrt (1 + 2e-5 * k * k), size = 0.12 / std::pow (k, 0.7), fall = 2.0 + 0.05 * k;
+        if (hz > 11000) break;
+        const auto turn = std::polar (1.0, 2 * std::numbers::pi * hz / rate);
+        auto a = std::polar (1.0, 2 * std::numbers::pi * rng.uniform()), b = std::polar (1.0, 2 * std::numbers::pi * rng.uniform());
+        for (std::size_t i = 0; i < s.size(); ++i)
+        {
+            const double t = std::fmod (static_cast<double> (i) / rate, every);
+            // Rises in about 2 ms and is back at nothing when the next one starts.
+            const double shape = size * std::exp (-fall * t) * (1 - std::exp (-t / 0.001)) * (1 - std::exp ((t - every) / 0.004));
+            l[i] += shape * a.imag();
+            r[i] += shape * b.imag();
+            a *= turn;
+            b *= turn;
+        }
+    }
+    for (std::size_t i = 0; i < s.size(); ++i) { s.l[i] = static_cast<float> (l[i]); s.r[i] = static_cast<float> (r[i]); s.clean[i] = 0.5f * (s.l[i] + s.r[i]); }
+    return s;
+}
 inline Sound noise (double level, double seconds, int rate, std::uint64_t seed = 3)
 {
     Sound s = silence (seconds, rate);
@@ -249,14 +276,14 @@ inline double likeness (const Sound& s, double low, double high)
 /** What a pedal does to each third octave, against what it does at another rate: the largest difference from
     40 Hz to 9 kHz, in the bands that hold more than `floor` dB of the whole. The strings themselves differ a
     little from rate to rate where they are quiet, so either the change or the result has to agree. */
-inline Worst apart (const Sound& inA, const Sound& outA, const Sound& inB, const Sound& outB, double floor = -50)
+inline Worst apart (const Sound& inA, const Sound& outA, const Sound& inB, const Sound& outB, double floor = -50, double top = 9000)
 {
     const auto a = thirds (inA), b = thirds (outA), c = thirds (inB), d = thirds (outB);
     double most = -200;
     for (const auto& t : b) most = std::max (most, t.db);
     Worst w;
     for (std::size_t i = 0; i < std::min (a.size(), c.size()); ++i)
-        if (a[i].hz > 40 && a[i].hz < 9000 && b[i].db > most + floor)
+        if (a[i].hz > 40 && a[i].hz < top && b[i].db > most + floor)
         {
             const double result = d[i].db - b[i].db, change = result - (c[i].db - a[i].db), e = std::abs (result) < std::abs (change) ? result : change;
             if (std::abs (e) > std::abs (w.db)) w = { e, a[i].hz };

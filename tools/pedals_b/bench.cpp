@@ -8,6 +8,7 @@
 //   set <pedal> <mode> [knob=value ...]   the same figures for one setting
 #include "Lab.h"
 #include "measure/Wav.h"
+#include <immintrin.h>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -80,6 +81,14 @@ static void rates (const std::string& only)
 
 static double seconds() { timespec t; clock_gettime (CLOCK_THREAD_CPUTIME_ID, &t); return static_cast<double> (t.tv_sec) + 1e-9 * static_cast<double> (t.tv_nsec); }
 
+/** Lets very small numbers be as slow as they are, for as long as it lives. */
+struct NoGuard
+{
+    NoGuard() noexcept : old (_mm_getcsr()) { _mm_setcsr (old & ~0x8040u); }
+    ~NoGuard() { _mm_setcsr (old); }
+    unsigned old;
+};
+
 static void cpu (int rate)
 {
     const DenormalGuard guard;
@@ -105,8 +114,36 @@ static void cpu (int rate)
                 }
                 costs.push_back (100 * spent / (static_cast<double> (l.size()) / rate));
             }
+            // Then half a minute of nothing, twice: with the guard that the Engine has, and without. The dearest second.
+            const auto silence = [&]
+            {
+                std::vector<float> l (static_cast<std::size_t> (rate)), r (l);
+                const std::vector<float> none (l);
+                double most = 0;
+                for (int second = 0; second < 30; ++second)
+                {
+                    std::fill (l.begin(), l.end(), 0.0f);
+                    std::fill (r.begin(), r.end(), 0.0f);
+                    Context c;
+                    c.sampleRate = rate; c.bpm = 108; c.clean = none.data();
+                    const double t = seconds();
+                    p->process (l.data(), r.data(), rate, c);
+                    most = std::max (most, 100 * (seconds() - t));
+                }
+                return most;
+            };
+            const double silent = silence();
+            auto l = in.l, r = in.r;
+            Context c;
+            c.sampleRate = rate; c.clean = in.clean.data();
+            p->process (l.data(), r.data(), static_cast<int> (l.size()), c);
+            double bare = 0;
+            {
+                const NoGuard none;
+                bare = silence();
+            }
             std::sort (costs.begin(), costs.end());
-            std::printf ("%-22s %5.2f %% of a core (%.2f to %.2f), %6.0f KB, latency %d\n", label (type, mode).c_str(), costs[3], costs.front(), costs.back(), kb, p->latencySamples());
+            std::printf ("%-22s %5.2f %% of a core (%.2f to %.2f), in silence at most %.2f (%.2f unguarded), %6.0f KB, latency %d\n", label (type, mode).c_str(), costs[3], costs.front(), costs.back(), silent, bare, kb, p->latencySamples());
         }
 }
 
