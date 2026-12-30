@@ -231,7 +231,7 @@ struct Channel
     explicit Channel (int rate = script::kRate) : plugin (create (&host, 42))
     {
         plugin->Dispatcher (FPD_SetSampleRate, 0, rate);
-        const float bpm = 130;
+        const auto bpm = static_cast<float> (script::kTempo);
         int bits;
         std::memcpy (&bits, &bpm, sizeof bits);
         plugin->ProcessEvent (FPE_Tempo, bits, 0);

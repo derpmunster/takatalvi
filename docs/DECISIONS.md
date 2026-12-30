@@ -19,3 +19,4 @@ D1 to D11 are in the owner's brief (see `STATUS.md`). Later ones go here.
 | D24 | 2026-12-30 | Pedals have no latency | Keeps the reported latency the same for every order, and the effect playable live. |
 | D25 | 2026-12-30 | A mode switch on eight pedals, beside the six knobs | Covers a treble-booster drive (Pakkanen) and an equalised saw distortion (Ahjo) from the tone study without adding pedals. |
 | D26 | 2026-12-30 | The FL shell drives the same `PluginProcessor` as the VST3; the window is resized only from its own corner | Sample-identical sound, one state format, and the JUCE window works inside a host's. |
+| D27 | 2026-12-30 | A new pedal order copies the pedals, plays the copy unheard for 50 ms, then fades over 20 ms | Overshoot on a loud riff was 3.2, 0.6 and 0.2 dB with 0, 50 and 100 ms unheard. 50 ms is enough and still feels immediate. |

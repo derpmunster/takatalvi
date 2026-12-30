@@ -71,3 +71,8 @@ Header `format`, `name`, `type: drums`, `meter`, `bars`; then `bar.beat.tick kic
 - Parameters: `ped_<type>_<copy>_<knob>`, `ped_<type>_<copy>_on`, and `ped_<type>_<copy>_mode` where there is a switch. All 28 exist from the start and are independent of the order. The order is not a parameter; it is saved with the project and the preset, and can be undone.
 - Preset text: `board: routa.1 pakkanen.1 | kaiku.1` and `bass_board: ...`. The bar is the amp. A line without a bar is an error unless it is empty.
 - A new order is built off the audio thread, swapped in and crossfaded. Echoes that are ringing do not break off.
+- Every pedal implements `copyStateFrom`, which runs on the audio thread: no pointers into itself, and every buffer gets its full size in `prepare`.
+- A pedal does not invert polarity. The echo (Kaiku) and the reverb (Usva) add to the untouched sound.
+- Behind the amp, `Context::clean` is about 116 samples ahead of the sound at 48 kHz, because of the amp's latency.
+- The guitar and bass level controls come after the pedals behind the amp.
+- In preset text a pedal's mode counts from 0, and `_on` is 0 or 1.

@@ -15,3 +15,4 @@ Every dependency and every reference recording. If a licence is unclear, it is n
 | Growlybass | GitHub, 2026-12-29 | https://github.com/sfzinstruments/karoryfer.growlybass | CC0 1.0 | Measuring only (tone study), never shipped |
 | FL Studio SDK (Image-Line) | from the `fpsdk` 1.0.3 crate, pinned by SHA-256 | https://crates.io/crates/fpsdk | No open-source licence. **Its terms must be read before the first release** | Headers fetched at build time into git-ignored `third_party/flsdk/`, never committed. `-DTKT_BUILD_FL=OFF` builds without it |
 | Wine, mingw-w64 | Ubuntu packages | https://www.winehq.org, https://www.mingw-w64.org | LGPL 2.1; various | Test tools only, never shipped |
+| Inter | 4.000, two weights, subset to Latin | https://github.com/rsms/inter | SIL Open Font License 1.1 (`ui/fonts/Inter-LICENSE.txt`) | The window's typeface, compiled in. Ship the licence file with the plugin |

@@ -6,6 +6,21 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <iostream>
 
+namespace {
+/** The song of the stand-in FL Studio: its tempo, and standing still. */
+struct Song final : juce::AudioPlayHead
+{
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo p;
+        p.setBpm (script::kTempo);
+        p.setPpqPosition (0.0);
+        p.setIsPlaying (false);
+        return p;
+    }
+};
+}
+
 int main (int argc, char** argv)
 {
     if (argc < 4) return 2;
@@ -36,6 +51,8 @@ int main (int argc, char** argv)
     juce::AudioProcessor::copyXmlToBinary (xml, state);
     plugin->setStateInformation (state.getData(), static_cast<int> (state.getSize()));
 
+    Song song;
+    plugin->setPlayHead (&song);
     plugin->enableAllBuses();
     plugin->setRateAndBufferSizeDetails (script::kRate, 480);
     plugin->prepareToPlay (script::kRate, 480);
@@ -80,6 +97,7 @@ int main (int argc, char** argv)
               << 100.0 * equal / (2.0 * script::kLength) << " % of the samples are the same number" << std::endl;
     if (loudest < 0.05) return fail ("the VST3 is silent");
     if (worst > 1e-5) return fail ("the native plugin and the VST3 sound different"); // -100 dBFS
+    plugin->setPlayHead (nullptr);
     std::cout << "PASS  the native plugin and the VST3 sound the same" << std::endl;
     return 0;
 }

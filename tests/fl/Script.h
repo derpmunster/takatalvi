@@ -9,6 +9,7 @@
 namespace script {
 
 inline constexpr int kRate = 48000, kLength = 12 * kRate;
+inline constexpr double kTempo = 130; ///< pedals that keep time go by it, also while the song stands still
 
 struct Note { int at, length, key, velocity; };
 
