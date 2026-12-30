@@ -38,10 +38,13 @@ struct InstrumentSpec
     double click, thud, slap, winding;  ///< contact sounds against the stroke
 
     Hand hand = Hand::Pick;             ///< what is left out below is the pick's
-    double hold = 0, rise = 0;          ///< seconds: a finger rests longer on the string, and lets it go little by little
+    double hold = 0, loose = 0;         ///< seconds: how much longer it rests on the string, and how gradually it lets go
     double hammer = 0;                  ///< a blow gives partial n more than a pluck does: sqrt (1 + hammer n^2)
     double tap = 1;                     ///< pitch of the click, against a pick's
 };
+
+/** No edge at all is sharper than this. A string that is free from one sample to the next ticks over 10 kHz. */
+inline constexpr double kSoft = 0.00006;
 
 /** Every kind of one instrument has the same strings and is as loud as the first. */
 extern const InstrumentSpec kTightHumbucker, kThickHumbucker, kClearPickup;

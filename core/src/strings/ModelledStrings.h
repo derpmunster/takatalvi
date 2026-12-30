@@ -107,8 +107,9 @@ private:
         Kick kicks[kKicks];
         int kickCount = 0, nextRing = 0;
         Burst pick, slide;
-        int swell = 0, swellLength = 0;     // samples until a finger has let go of the string altogether; 0 for a pick
-        int held = 0;                       // how long it lay on the string first
+        int portions = 0, portionsNext = 0; // a finger lets go little by little: portions of `next` still to come; 0 for a pick
+        int every = 1, until = 0;           // samples from one to the next
+        double keep = 0, freeing = 0, free = 0;
         Shake shake;
         Scrape scrape;
         std::uint64_t strokes = 0;
@@ -126,9 +127,9 @@ private:
     void startScrape (Voice&, const Stroke&, float level) noexcept;
     void steerScrape (Scrape&) noexcept;
     void renderScrape (Scrape&, float* out, int n) noexcept;
-    static float opened (const Voice&) noexcept;
-    void renderSwelling (Voice&, float* out, int n) noexcept;
     void strikeContacts (Voice&, const Stroke&, const StringSpec&, double hz, float level, bool frets) noexcept;
+    void loosen (Voice&, double seconds) noexcept;
+    static void letGo (Voice&) noexcept;
     void commit (Voice&) noexcept;
     void tick (Voice&) noexcept;
     void tune (Voice&) noexcept;

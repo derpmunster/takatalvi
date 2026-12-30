@@ -1,5 +1,6 @@
-// Parts of this file (the palm's n-squared law, the signed pickup comb and the way strokes differ from
-// each other) are adapted from TapparSAW's engine/GuitarString.h, GuitarPickup.h and Guitar.h, under this licence:
+// Parts of this file (the palm's n-squared law, the signed pickup comb, the way strokes differ from each other,
+// the scrape's knock for every turn of the winding with its speeds, and two fingers that take turns) are adapted
+// from TapparSAW's engine/GuitarString.h, GuitarPickup.h and Guitar.h, under this licence:
 //
 // MIT License
 //
@@ -30,6 +31,7 @@
 #include <limits>
 #include <numbers>
 #include <numeric>
+#include <utility>
 
 namespace tkt {
 
@@ -39,6 +41,7 @@ static constexpr double kTopHz = 6500;        // the last partial; recordings ho
 static constexpr float kGone = 1.0e-7f;       // -140 dB
 static constexpr float kSteepest = 2.0f;      // radians a sample: 14 kHz at 44.1 kHz
 static constexpr double kBite = 450;          // dB a second: how fast a thumb takes what it stops
+static constexpr double kScrape = 14;         // a scrape is about as loud as a chug
 static constexpr double kFirst = 0.45;        // seconds of a note over which kinds and techniques are equally loud
 
 namespace {
@@ -60,7 +63,6 @@ struct Meeting
     }
 };
 
-double smooth (double x) noexcept { return x * x * (3 - 2 * x); }
 }
 
 //============================================================================== setting up
@@ -231,7 +233,7 @@ ModelledStrings::Way ModelledStrings::touchFinger (int fret) const noexcept
             const double share = static_cast<double> (m) / n, away = std::abs (fret + 12 * std::log2 (1 - share)) + 0.08 * n;
             if (away < best) { best = away; way.partial = n; way.node = share; }
         }
-    way.share = 0.7f;
+    way.share = 0.6f;
     return way;
 }
 
@@ -242,19 +244,13 @@ ModelledStrings::Way ModelledStrings::touchThumb (const Stroke& s, double hz) co
     double place = (spec_->pickNear + spec_->pickSpan * std::clamp (static_cast<double> (s.position), 0.0, 1.0) + 0.012) * std::exp2 (s.fret / 12.0);
     place = std::min (place, 1.0);
     if (place > 0.5) place = 1 - place;
-    const int most = std::clamp (static_cast<int> (4000 / hz), 3, 24); // above that the pickup hears little
+    const int most = std::clamp (static_cast<int> (1400 / hz), 3, 24); // higher ones die before they are heard as a squeal
     Way way;
-    double best = 1000;
-    for (int n = 3; n <= most; ++n)
-        for (int m = 1; m <= 3 && 2 * m < n; ++m)
-        {
-            if (std::gcd (m, n) != 1) continue;
-            const double share = static_cast<double> (m) / n, away = std::abs (place - share) + 0.0015 * n;
-            if (away < best) { best = away; way.partial = n; way.node = share; }
-        }
+    way.partial = std::clamp (static_cast<int> (std::lround (1 / std::max (place, 0.01))), 3, most);
+    way.node = 1.0 / way.partial;
     way.thumb = true;
-    way.edge = 1.3;
-    way.share = 0.85f;
+    way.edge = 1.1;
+    way.share = 0.6f;
     return way;
 }
 
@@ -262,7 +258,7 @@ ModelledStrings::Way ModelledStrings::touchThumb (const Stroke& s, double hz) co
     until they are gone. A thumb has passed after a moment: a little of each stays, the start is whole. */
 void ModelledStrings::touch (Partials& p, int n, const Way& way, float* bite) const noexcept
 {
-    const auto squeal = std::abs (p.level[std::min (kPlane + way.partial, kLanes) - 1]);
+    const auto rings = std::abs (p.level[std::min (kPlane + way.partial, kLanes) - 1]);
     const double least = std::pow (std::sin (pi / way.partial), 2);
     for (int k = 1; k <= n; ++k)
     {
@@ -271,12 +267,12 @@ void ModelledStrings::touch (Partials& p, int n, const Way& way, float* bite) co
         const double moves = std::pow (std::sin (k * pi * way.node), 2);
         if (! way.thumb)
         {
-            p.level[i] *= 0.4f;
-            p.open[i] += static_cast<float> (1100 * std::max (0.35, moves) / kNeper / rate_);
+            p.level[i] = std::copysign (std::min (0.4f * std::abs (p.level[i]), 0.8f * rings), p.level[i]);
+            p.open[i] += static_cast<float> (1100 * std::max (0.6, moves) / kNeper / rate_);
             continue;
         }
         const float whole = std::abs (p.level[i]);
-        const float cut = std::min (0.5f * whole, 0.6f * squeal), stays = std::min (whole * static_cast<float> (std::pow (10.0, -std::min (46.0, 30 * moves / least) / 20)), (k == 1 ? 0.05f : 0.16f) * squeal);
+        const float cut = std::min (0.5f * whole, 0.35f * rings), stays = std::min (whole * static_cast<float> (std::pow (10.0, -std::min (46.0, 30 * moves / least) / 20)), (k == 1 ? 0.04f : 0.07f) * rings);
         if (k <= kPlane)
         {
             bite[k - 1] = std::copysign (cut, p.level[i]);
@@ -284,7 +280,7 @@ void ModelledStrings::touch (Partials& p, int n, const Way& way, float* bite) co
         }
         else // up here a partial has one place only
         {
-            p.level[i] = std::copysign (cut, p.level[i]);
+            p.level[i] = std::copysign (0.6f * cut, p.level[i]); // skin takes the top first
             p.open[i] += static_cast<float> (kBite / kNeper / rate_);
         }
     }
@@ -313,16 +309,11 @@ void ModelledStrings::stroke (const Stroke& asked) noexcept
     v.scrape.leaving = true;
     v.shake.depth = 0;
 
-    const bool rings = v.active && v.contact == 0 && ! v.lifted && v.live > 0;
+    const bool rings = v.active && v.contact == 0 && v.portions == 0 && ! v.lifted && v.live > 0;
     // A dead note is a hand lying lightly along the string, not a palm at the bridge.
     if (s.art == Articulation::Dead) s.palm = 0.6f;
 
     const double was = v.hz * v.ratio;
-    if (const float open = opened (v); open < 1) // a finger was still letting go: what is heard now is where the string goes on from
-    {
-        for (int i = 0; i < v.live; ++i) { v.re[i] *= open; v.im[i] *= open; }
-        v.held = v.swell = 0;
-    }
     v.active = true;
     v.lifted = false;
     v.wound = string.wound;
@@ -355,6 +346,7 @@ void ModelledStrings::stroke (const Stroke& asked) noexcept
     }
 
     if (s.art == Articulation::PinchHarmonic) way = touchThumb (s, hz);
+    const double gently = 1.3 - 0.6 * static_cast<double> (velocity);
     if (spec_->hand == Hand::Finger)
     {
         // Two fingers take turns. The second is a little weaker and rounder, and plucks a little further out.
@@ -367,11 +359,11 @@ void ModelledStrings::stroke (const Stroke& asked) noexcept
     if (s.art == Articulation::Vibrato) startShake (v, s.string, velocity);
 
     // The pick lies on the string for a moment before it slips off: less for a hard stroke. A finger takes longer.
-    const double gently = 1.3 - 0.6 * static_cast<double> (velocity);
     const double contact = 0.0022 - 0.001 * static_cast<double> (velocity) + 0.0002 * static_cast<double> (late) + spec_->hold * gently;
     v.contact = std::max (8, static_cast<int> (contact * rate_));
-    v.swellLength = scrape ? 0 : static_cast<int> (spec_->rise * gently * rate_);
-    v.held = v.swellLength > 0 ? v.contact : 0;
+    // Skin is on the string as the pick leaves a harmonic, too, and most of all under a thumb.
+    const double loose = spec_->loose * (spec_->hand == Hand::Finger ? gently : 1);
+    loosen (v, way.partial > 0 ? std::max (loose, way.thumb ? 2 * kSoft : kSoft) : loose);
     v.contactLow = static_cast<float> (32 / kNeper / v.contact);
     v.contactHigh = static_cast<float> (50 / kNeper / v.contact);
     // A hard stroke stretches the string: it starts a little sharp and settles. Fingers press unevenly.
@@ -385,6 +377,32 @@ void ModelledStrings::stroke (const Stroke& asked) noexcept
     tune (v);
 }
 
+/** Spreads a stroke over a few time constants of `seconds`, in portions like the answer of two equal low passes.
+    That turns and weakens each partial by a known amount, which is made up for here: only the start gets rounder. */
+void ModelledStrings::loosen (Voice& v, double seconds) noexcept
+{
+    v.portions = v.portionsNext = 0;
+    if (seconds <= 0) return;
+    v.every = std::max (1, static_cast<int> (std::lround (seconds * rate_ / 8)));
+    v.keep = std::exp (-v.every / (seconds * rate_));
+    v.portionsNext = static_cast<int> (12 * seconds * rate_ / v.every); // what is left then is 80 dB down
+    const double a = v.keep, whole = 1 / ((1 - a) * (1 - a));
+    for (int i = 0; i < v.next.lanes; ++i)
+        v.next.level[i] *= static_cast<float> ((1 - 2 * a * std::cos (static_cast<double> (v.next.turn[i]) * v.every) + a * a) * whole);
+}
+
+/** The next portion of a stroke. Added at the zero of the swing like a whole one, so nothing jumps. */
+void ModelledStrings::letGo (Voice& v) noexcept
+{
+    const double before = v.free;
+    v.freeing += (1 - v.keep) * (1 - v.freeing);
+    v.free += (1 - v.keep) * (v.freeing - v.free);
+    if (--v.portions == 0) v.free = 1;
+    v.until = v.every;
+    const float part = static_cast<float> (v.free - before);
+    for (int i = 0; i < v.next.lanes; ++i) v.re[i] += v.next.level[i] * part;
+}
+
 /** The pick has let go (or a finger has landed): the string takes its new shape. */
 void ModelledStrings::commit (Voice& v) noexcept
 {
@@ -394,7 +412,7 @@ void ModelledStrings::commit (Voice& v) noexcept
         if (i >= before) v.re[i] = v.im[i] = 0;
         if (i < after)
         {
-            v.re[i] += v.next.level[i]; // from the zero of its swing, so nothing jumps
+            if (v.portionsNext == 0) v.re[i] += v.next.level[i]; // from the zero of its swing, so nothing jumps
             v.now.turn[i] = v.next.turn[i];
             v.now.open[i] = v.next.open[i];
             v.now.palm[i] = v.next.palm[i];
@@ -405,7 +423,13 @@ void ModelledStrings::commit (Voice& v) noexcept
     }
     v.live = std::max (before, after);
     v.contact = 0;
-    if (v.held > 0) { v.held = 0; v.swell = v.swellLength; }
+    if (v.portionsNext > 0)
+    {
+        v.portions = v.portionsNext;
+        v.portionsNext = 0;
+        v.freeing = v.free = 0;
+        letGo (v);
+    }
     v.palm = v.palmNext;
     v.hand = 0;
     v.moved = true;
@@ -497,14 +521,17 @@ void ModelledStrings::strikeContacts (Voice& v, const Stroke& s, const StringSpe
     if (string.wound)
         burst (v.pick, 2300 + 900 * static_cast<double> (f), 0.8, 0.004, level * static_cast<float> (spec_->winding) * (0.5f + a) * force);
 
-    // The thumb throws the string on the frets, and it bounces there once or twice before it is free.
-    if (spec_->hand == Hand::Slap && frets)
+    // The thumb throws the string on the frets, and it bounces there twice before it is free. A knock takes a
+    // fifth of a millisecond: metal on metal, but nothing over the pickup's reach.
+    if (spec_->hand == Hand::Slap)
     {
         const int metal = ring (v, 1700 + 700 * static_cast<double> (d), 0.0016);
         float knock = level * static_cast<float> (spec_->slap) * (0.35f + 0.65f * force) * (1 - 0.55f * palm) * (0.8f + 0.4f * c);
+        const auto apart = static_cast<std::int64_t> (std::lround (0.000045 * rate_));
         double at = 0;
-        for (int i = 0; i < 5; ++i, at += 0.45 + 0.1 * static_cast<double> (rng.bipolar()), knock *= 0.45f)
-            kick (v, letGo + static_cast<std::int64_t> (at / hz * rate_), metal, i % 2 == 0 ? knock : -knock);
+        for (int i = 0; i < 3; ++i, at += 0.45 + 0.1 * static_cast<double> (rng.bipolar()), knock *= -0.45f)
+            for (int j = 0; j < 4 && frets; ++j)
+                kick (v, letGo + static_cast<std::int64_t> (at / hz * rate_) + j * apart, metal, knock * (j == 0 || j == 3 ? 0.125f : 0.375f));
         return;
     }
 
@@ -564,7 +591,7 @@ void ModelledStrings::tick (Voice& v) noexcept
     }
     if (v.scrape.on) steerScrape (v.scrape);
 
-    while (v.live > 0) // what has died away costs nothing, highest partials first
+    while (v.live > 0 && v.portions == 0) // what has died away costs nothing, highest partials first
     {
         float e = 0;
         for (int i = v.live - 4; i < v.live; ++i) e = std::max (e, std::abs (v.re[i]) + std::abs (v.im[i]));
@@ -662,24 +689,6 @@ void ModelledStrings::render (Voice& v, float* out, int n) noexcept
         out[i] += (sum[4 * i] + sum[4 * i + 1]) + (sum[4 * i + 2] + sum[4 * i + 3]);
 }
 
-/** Share of the string that is free: a finger closes on it, and lets go again little by little. */
-float ModelledStrings::opened (const Voice& v) noexcept
-{
-    if (v.contact > 0) return v.held > 0 ? static_cast<float> (smooth (static_cast<double> (v.contact) / v.held)) : 1.0f;
-    return v.swell > 0 ? static_cast<float> (smooth (1 - static_cast<double> (v.swell) / v.swellLength)) : 1.0f;
-}
-
-void ModelledStrings::renderSwelling (Voice& v, float* out, int n) noexcept
-{
-    float string[4 * kGrid] {};
-    render (v, string, n);
-    const bool on = v.contact > 0; // process() counts these down itself
-    const double from = on ? static_cast<double> (v.contact) / v.held : 1 - static_cast<double> (v.swell) / v.swellLength;
-    const double step = on ? -1.0 / v.held : 1.0 / v.swellLength;
-    for (int i = 0; i < n; ++i) out[i] += string[i] * static_cast<float> (smooth (std::min (1.0, from + i * step)));
-    if (! on) v.swell = std::max (0, v.swell - n);
-}
-
 //============================================================================== vibrato and the pick along the string
 void ModelledStrings::startShake (Voice& v, int string, float velocity) noexcept
 {
@@ -711,21 +720,34 @@ double ModelledStrings::shaken (Shake& s, double seconds) noexcept
 /** The speed over the winding, 90 to 950 turns a second, is TapparSAW's. */
 void ModelledStrings::startScrape (Voice& v, const Stroke& s, float level) noexcept
 {
+    const auto last = v.scrape;
     auto& k = v.scrape;
     k = {};
+    k.gain = last.gain; // one scrape may cut into another: its sound goes on from there
+    k.carry = last.carry;
+    k.s1 = last.s1; k.s2 = last.s2; k.c1 = last.c1; k.c2 = last.c2; k.z = last.z;
     k.on = true;
     k.wound = v.wound;
-    k.turns.reset (seed_, 32 * v.strokes + s.string);
-    k.hiss.reset (seed_, 32 * v.strokes + s.string + 16u);
+    const auto stream = 32 * v.strokes + static_cast<std::uint64_t> (s.string);
+    k.turns.reset (seed_, stream);
+    k.hiss.reset (seed_, stream + 16);
     const auto dice = [&] (double much) { return std::exp2 (much * static_cast<double> (k.turns.bipolar())); };
     k.step = grid_ / (0.5 * dice (0.15) * rate_);
     const double slow = 90 * dice (0.3), fast = 950 * dice (0.3);
     k.bend = 1.2 * dice (0.3);
     k.from = s.up ? slow : fast;
     k.octaves = std::log2 (s.up ? fast / slow : slow / fast);
-    k.fromHz = s.up ? 1300 : 3300;
-    k.hzOctaves = std::log2 (s.up ? 3300.0 / 1300 : 1300.0 / 3300);
-    k.level = level;
+    k.fromHz = s.up ? 900 : 3400;
+    k.hzOctaves = std::log2 (s.up ? 3400.0 / 900 : 900.0 / 3400);
+    double through = 0; // as loud through every pickup: the scrape's band on its way, and what the coil lets by
+    for (const auto& [centre, share] : { std::pair { 3000.0, 0.55 }, std::pair { 2000.0, 0.3 }, std::pair { 1300.0, 0.15 } })
+        for (double hz = 500; hz < 10000; hz *= 1.5)
+        {
+            const double x = hz / centre, f = hz / spec_->coilHz, c = hz / spec_->cableHz;
+            const double band = 0.36 * x * x / ((1 - x * x) * (1 - x * x) + 0.36 * x * x);
+            through += share * hz / 5000 * band / (((1 - f * f) * (1 - f * f) + f * f / (spec_->coilQ * spec_->coilQ)) * (1 + c * c));
+        }
+    k.level = level * static_cast<float> (kScrape / std::sqrt (through));
     const double g = std::tan (pi * std::min (spec_->coilHz, 0.4 * rate_) / rate_);
     k.cg = static_cast<float> (g);
     k.ca = static_cast<float> (1 / (1 + g * (g + 1 / spec_->coilQ)));
@@ -778,7 +800,7 @@ void ModelledStrings::renderScrape (Scrape& k, float* out, int n) noexcept
         k.c1 = 2 * c1 - k.c1;
         k.c2 = 2 * c2 - k.c2;
         k.z += k.cable * (c2 - k.z);
-        out[i] += 4 * k.z;
+        out[i] += k.z;
     }
 }
 
@@ -838,15 +860,18 @@ void ModelledStrings::process (float* mono, int n) noexcept
             if (! v.active) continue;
             for (int done = 0; done < run;)
             {
-                const int part = v.contact > 0 ? std::min (run - done, v.contact) : run - done;
-                if (v.held > 0 || v.swell > 0) renderSwelling (v, mono + done, part);
-                else render (v, mono + done, part);
+                const int part = v.contact > 0 ? std::min (run - done, v.contact) : v.portions > 0 ? std::min (run - done, v.until) : run - done;
+                render (v, mono + done, part);
                 if (v.contactSound) renderContacts (v, mono + done, part);
                 if (v.scrape.on) renderScrape (v.scrape, mono + done, part);
                 v.clock += part;
                 done += part;
-                if (v.contact > 0 && (v.contact -= part) == 0)
-                    commit (v);
+                if (v.contact > 0)
+                {
+                    if ((v.contact -= part) == 0) commit (v);
+                }
+                else if (v.portions > 0 && (v.until -= part) == 0)
+                    letGo (v);
             }
         }
         position_ += run;

@@ -30,6 +30,7 @@ static InstrumentSpec with (InstrumentSpec s, double place, double coils, double
     s.coilHz = coilHz;
     s.coilQ = coilQ;
     s.cableHz = cableHz;
+    s.loose = kSoft;
     return s;
 }
 
@@ -51,7 +52,7 @@ static InstrumentSpec fingers()
     s.thud = 0.14;
     s.winding = 0;
     s.hold = 0.004;
-    s.rise = 0.012;
+    s.loose = 0.0005;
     s.tap = 0.35;
     return s;
 }
@@ -69,6 +70,7 @@ static InstrumentSpec thumb()
     s.slap = 0.5;
     s.winding = 0;
     s.hammer = 0.05;
+    s.loose = kSoft;
     s.tap = 0.7;
     return s;
 }
