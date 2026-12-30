@@ -330,7 +330,7 @@ TEST ("pedals_a", "Paine evens the playing out, keeps the pick, and at no blend 
     CHECK_NEAR ("change of the highest peak, dB", measure::samplePeakDb (y) - measure::samplePeakDb (x), 0, 1);
 }
 
-TEST ("pedals_a", "Isku in the middle is a wire, and at its default hits harder without much higher peaks")
+TEST ("pedals_a", "Isku in the middle is a wire, and at its default hits harder without higher peaks")
 {
     CHECK (pedal (PedalType::Isku, { { 0, 0.5f }, { 1, 0.5f } }, { guitar(), guitar() }, guitar(), 48000).l == guitar());
 
@@ -347,7 +347,7 @@ TEST ("pedals_a", "Isku in the middle is a wire, and at its default hits harder 
         const double hit = mean (y, 0, 0.02) - mean (*x, 0, 0.02), rest = mean (y, 0.1, 0.4) - mean (*x, 0.1, 0.4);
         std::cout << "    " << where << "first 20 ms " << hit << " dB, 0.1 to 0.4 s " << rest << " dB\n";
         CHECK (hit - rest > 2);
-        CHECK_NEAR (where + "change of the highest peak, dB", measure::samplePeakDb (y) - measure::samplePeakDb (*x), 0, x == &clean ? 0.8 : 1.5); // see DriveCeiling
+        CHECK_NEAR (where + "change of the highest peak, dB", measure::samplePeakDb (y) - measure::samplePeakDb (*x), 0, 0.8);
         CHECK (change (*x, { { 0, 0.0f } }, 0, 0.02) < -12);             // softer
         CHECK_NEAR (where + "softer strokes keep their tail, dB", change (*x, { { 0, 0.0f } }, 0.1, 0.4), 0, 0.1);
         CHECK (change (*x, { { 0, 0.5f }, { 1, 1.0f } }, 0.3, 0.45) > 8); // a longer body

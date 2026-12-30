@@ -177,16 +177,16 @@ private:
 /** Keeps a boost from making new peaks. Loud samples are lifted less the nearer they come to the highest one of
     the last second, on the curve g u / (1 + (g - 1) u): slope g at the bottom, 1 at the top, and a straight line
     without a boost, so a pedal that boosts nothing changes nothing.
-    The curve lets go of a peak over half a millisecond, and the gain never jumps: a gain that follows every
-    sample squares the wave off where it crosses zero, and behind the cabinet that is a digital tick on every hard
-    stroke. The price is that a new stroke may come out about 1 dB over the highest peak before the curve has it. */
+    The curve lets go of a peak over 0.6 ms, and the gain glides: a gain that follows every sample squares the
+    wave off where it crosses zero, and behind the cabinet that is a digital tick on every hard stroke. Slower than
+    this, new strokes come out over the highest peak before the curve has them. */
 struct DriveCeiling
 {
     void prepare (double rate) noexcept
     {
         fall_ = std::exp (-1.0 / rate);
-        letGo_ = std::exp (-1.0 / (0.0005 * rate));
-        glide_ = 1 - std::exp (-1.0 / (0.00005 * rate));
+        letGo_ = std::exp (-1.0 / (0.0006 * rate));
+        glide_ = 1 - std::exp (-1.0 / (0.00004 * rate));
     }
     void reset() noexcept { peak_ = top_ = 0; now_ = 1; }
     /** `size`: the louder channel of what comes in, and `shaped` the same after filters with a gain of 1 or less,

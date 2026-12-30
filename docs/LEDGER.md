@@ -51,8 +51,8 @@ What to listen for: Routa, sudden silence between chugs. Paine, full chugs with 
 
 - Found while packaging listening point 2: on hard strokes both pedals made a step of one sample, up to -15 dBFS above 12 kHz, where the cabinet lets nothing through. The tests had looked only at knobs that move and at steady tones.
 - Cause: their shared ceiling (`DriveCeiling`) worked the gain out anew for every sample, which squares the wave off where it crosses zero.
-- Changed: the ceiling lets go over 0.5 ms and the gain glides over 0.05 ms. Isku takes back less level (0.8 dB at full strike instead of 1.5).
-- Above 12 kHz, under the peak, before and after: Paine -32 to -43 dB, Paine at full -16 to -32, Isku -25 to -42, Isku at full -10 to -33. The distortion pedals lie at -32 (Pakkanen, Halla) and -39 (Ahjo).
-- Price: after the cabinet Isku's highest peak rises by 1.4 dB at the defaults instead of 0.4, and its test allows 1.5 now instead of 0.8. Softer edges and lower peaks exclude each other as long as a pedal may not delay the sound. The limiter in the master takes that peak.
-- Before the amp Isku hits 2.1 dB harder than the rest of the note, where it was 2.2.
+- Changed: the ceiling lets go over 0.6 ms and the gain glides over 0.04 ms.
+- Above 12 kHz, under the peak, before and after: Paine -32 to -41 dB, Paine at full -16 to -31, Isku -25 to -41, Isku at full -10 to -33. The distortion pedals lie at -32 (Pakkanen, Halla) and -39 (Ahjo).
+- What must not move: before the amp Isku still hits 2.1 dB harder than the rest of the note (2.2 before). After the cabinet its highest peak rises by 0.7 dB instead of 0.4, inside its limit of 0.8.
+- A first version glided over 0.05 ms and needed that limit raised to 1.5 dB. That was wrong, and this one replaced it.
 - Kept. A test holds it: at most -40 dB at the defaults and -30 at full.
