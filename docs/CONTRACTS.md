@@ -124,3 +124,9 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 - Everything can be reached with the keyboard and has a name for a screen reader.
 - A view draws again only what has changed, and nothing at all when nothing moves. A still window costs no CPU.
 - The instrument's look is not chosen yet (listening point 2). Keep the drawing of the body apart from the places of strings and frets, from the hands and from what lights up, so that another look replaces one file.
+- `offerControllers (parent, model)` gives a component and all in it the menu to learn a controller; the window calls it once.
+- `InstrumentPicture` alone is the look. `InstrumentStage` has the hands and what lights up, `Strings` the places and the swing. The instrument on screen follows the parameters that make its sound (`InstrumentChoice`); only whether it is the guitar or the bass is saved apart.
+
+**The mouse on the strings.** The string that the button goes down on is struck alone. Once the hand crosses another, it is a strum of the chord, once for each direction, and again after a turn or a rest of 0.15 s. A click beside the strings damps what the window struck. What is let go rings until 2 s after its stroke, or as long as it was held if that is longer, and the pedal holds it. What keys, riffs or a controller take over is theirs. A fret above 24 means "as fingered, or open". On a bass the mouse plays the bass; the keys play the guitar.
+
+**A riff as MIDI** (`RiffMidi.h`). Guitar and bass are two files of one track each. Played back into the instrument, pitches, techniques and places are those of the riff player. Notes cannot say: the string, where a pitch lies on several; the direction of a stroke; a palm mute together with a technique; two techniques in one chord. Natural harmonics go out as plain notes at the pitch that sounds.

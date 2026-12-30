@@ -79,3 +79,19 @@ What to listen for: Routa, sudden silence between chugs. Paine, full chugs with 
 - Artificial harmonics sound a partial of the open string, whatever key is held.
 
 **An amp that is changed under a ringing note** was too loud at first, 1.0 dB on average in the first 10 ms (worst 3.2). Three things were tried. All followers of the level catch up in a hurry while nobody hears the amp yet: 0.7 dB. The new amp runs unheard for 40 ms instead of 8: 0.7 dB, no better, and dropped. The last follower found, the one that gives a stroke its front, hurries too: 0.2 dB (worst 2.2). Kept, and the change still takes 20 ms.
+
+## 2026-12-30: phase 3 in the window, measured only
+
+| | Result |
+| --- | --- |
+| Play view, one picture at 1180 by 692 / 2.5 times that: still | 2.2 / 5.0 ms |
+| The same with nine strings swinging | 2.5 / 8.4 ms |
+| Riffs view, whole / while a riff plays, at 200 % | 4.5 / 0.02 ms |
+| Pictures drawn while nothing moves | 0 |
+| 10,000 random mouse, key and host events, 120 runs | nothing hangs |
+| The same strum by mouse and by controller | same times, force within 2e-7 |
+| 3 riffs as MIDI against the riff player | same pitches and techniques, 0 samples apart, force within 0.003 |
+| Window opened and closed 100 times in the stand-in FL Studio (Windows, under Wine) | 0 KB kept |
+
+- The random events found a real hang: a strum key over a string that the window had let ring. Fixed, with its own test.
+- Lightly muted notes need a harder stroke as MIDI, up to 0.8 dB. Slides on higher strings may be picked again.
