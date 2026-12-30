@@ -11,12 +11,12 @@ if grep -q PlaceholderString "$strings/Models.cpp"; then
 fi
 flags="-std=c++20 -O3 -DNDEBUG -Wall -Wextra -ffp-contract=off -I$root/core/include -I$root/tools"
 make -s -j2 -f - <<EOF
-srcs := $(echo "$root"/core/src/tone/*.cpp "$strings"/*.cpp "$root/tools/measure/Wav.cpp" "$root/tools/tone/bench.cpp")
+srcs := $(echo "$root"/core/src/tone/*.cpp "$strings"/*.cpp "$root/core/src/RiffText.cpp" "$root/core/src/TextUtil.cpp" "$root/core/src/Params.cpp" "$root/tools/measure/Wav.cpp" "$root/tools/tone/bench.cpp")
 objs := \$(addprefix $out/o/,\$(notdir \$(srcs:.cpp=.o)))
-vpath %.cpp $root/core/src/tone $strings $root/tools/measure $root/tools/tone
+vpath %.cpp $root/core/src/tone $strings $root/core/src $root/tools/measure $root/tools/tone
 $out/bench: \$(objs)
 	g++ \$^ -o \$@
-$out/o/%.o: %.cpp $(echo "$root"/core/src/tone/*.h "$root"/core/include/tkt/*.h)
+$out/o/%.o: %.cpp $(echo "$root"/core/src/tone/*.h "$root"/core/include/tkt/*.h "$root/tools/pedals_a/Play.h")
 	g++ $flags -c \$< -o \$@
 EOF
 if [ "$1" = proof ]; then shift; exec python3 -I "$root/tools/tone/proof.py" "$out/bench" "$out" "$@"; fi
