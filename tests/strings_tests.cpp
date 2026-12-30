@@ -633,6 +633,76 @@ TEST ("strings", "vibrato: held first, then 5 to 6 Hz, 20 to 40 cents, only upwa
     CHECK_NEAR ("on a bend of 200: where it rests", bent.rest - straight.rest, 0, 3);
 }
 
+TEST ("strings", "a bend takes its time, shakes once it has arrived, goes back, and a fall slides down as the note is let go")
+{
+    const auto play = [] (const Stroke& s, double ring, double after, float touch = 0)
+    {
+        const auto i = makeKind (false, 0, 48000, 3);
+        i->setTouch (touch);
+        Samples x;
+        i->stroke (s);
+        run (*i, x, ring);
+        i->release ({ 0, s.string });
+        run (*i, x, after);
+        return pitchTrack (x, stiffHz (false, 6, 7, 1));
+    };
+    const auto at = [] (const std::vector<double>& c, double t) { return c[static_cast<std::size_t> (t * 100)]; };
+    auto s = technique (Articulation::Open, 6, 7, 0.8f);
+    s.bendCents = 200;
+    s.finger = { 0.5f, 1.2f, 0, 0 };
+    const auto back = play (s, 1.8, 0);
+    std::cout << "    bent over 0.5 s, back at 1.2 s: " << at (back, 0.12) << ", " << at (back, 0.25) << ", " << at (back, 0.7) << ", " << at (back, 1.6) << " cents\n";
+    CHECK (at (back, 0.12) > 5 && at (back, 0.12) < 60);
+    CHECK_NEAR ("halfway, cents", at (back, 0.25), 100, 25);
+    CHECK_NEAR ("arrived, cents", at (back, 0.7), 200, 6);
+    CHECK_NEAR ("gone back, cents", at (back, 1.6), 0, 6);
+
+    s.finger = { 0.3f, 0, 60, 0 };
+    const auto wide = play (s, 2.2, 0);
+    double low = 1000, high = 0;
+    for (double t = 1.2; t < 2.1; t += 0.01) { low = std::min (low, at (wide, t)); high = std::max (high, at (wide, t)); }
+    CHECK_NEAR ("a shake on top of the bend, lowest, cents", low, 200, 12);
+    CHECK_NEAR ("and how far it goes, cents", high - low, 60, 14);
+
+    s.bendCents = 0;
+    s.finger = { 0, 0, 0, 300 };
+    const auto falls = play (s, 0.8, 0.12);
+    CHECK_NEAR ("held, cents", at (falls, 0.7), 0, 6);
+    CHECK (at (falls, 0.88) < -60);
+}
+
+TEST ("strings", "a finger with touch shakes a long note that rings alone, and nothing else")
+{
+    const auto play = [] (std::vector<Stroke> strokes, float touch)
+    {
+        const auto i = makeKind (false, 0, 48000, 5);
+        i->setTouch (touch);
+        Samples x;
+        for (const auto& s : strokes) i->stroke (s);
+        run (*i, x, 2.2);
+        return x;
+    };
+    const auto shape = [] (const Samples& x, int fret)
+    {
+        const auto c = pitchTrack (x, stiffHz (false, 6, fret, 1));
+        const std::vector<double> early (c.begin() + 20, c.begin() + 32), late (c.begin() + 120, c.begin() + 210);
+        return std::pair { *std::max_element (early.begin(), early.end()) - *std::min_element (early.begin(), early.end()),
+                           *std::max_element (late.begin(), late.end()) - *std::min_element (late.begin(), late.end()) };
+    };
+    const auto fretted = technique (Articulation::Open, 6, 7, 0.7f), open = technique (Articulation::Open, 6, 0, 0.7f), beside = technique (Articulation::Open, 5, 7, 0.7f);
+    const auto [early, late] = shape (play ({ fretted }, 1), 7);
+    const auto [heldEarly, heldLate] = shape (play ({ fretted }, 0), 7);
+    std::cout << "    touch 1: " << early << " cents at first, " << late << " later; touch 0: " << heldEarly << " and " << heldLate << "\n";
+    CHECK (early < 6);
+    CHECK (late > 12 && late < 40);
+    CHECK (heldLate < 5);
+    CHECK (play ({ open }, 1) == play ({ open }, 0));
+    auto muted = fretted;
+    muted.palm = 0.9f;
+    CHECK (play ({ muted }, 1) == play ({ muted }, 0));
+    CHECK (play ({ fretted, beside }, 1) != play ({ fretted }, 1));
+}
+
 TEST ("strings", "a pick scrape falls, or rises with an up stroke, has no pitch and no note, and does not click")
 {
     const auto centre = [] (const Samples& x, double from)

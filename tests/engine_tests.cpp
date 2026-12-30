@@ -524,8 +524,8 @@ TEST ("engine", "four takes: two more performances, as loud as two, that join wi
         const std::array<measure::Signal, 2> both { mix[0], mix[1] };
         return std::pair { measure::loudness (both, 48000).value_or (-200), strings };
     };
-    const auto [two, strings2] = play (0);
-    const auto [four, strings4] = play (1);
+    const auto [two, strings2] = play (1);
+    const auto [four, strings4] = play (2);
     CHECK_NEAR ("four takes against two, LU", four - two, 0, 1.0);
     CHECK (strings2[0] == strings4[0] && strings2[1] == strings4[1]); // the first two play what they always play
     CHECK (measure::samplePeakDb (strings2[3]) < -190);
@@ -541,20 +541,60 @@ TEST ("engine", "four takes: two more performances, as loud as two, that join wi
     const auto inner = [&] { return b.part[at (Part::GuitarInnerLeft)]->ran + b.part[at (Part::GuitarInnerRight)]->ran; };
     e.noteOn (0, 25, 1.0f);
     b.run (4800);
-    e.setParam (ParamId::GuitarTakes, 1);
+    e.setParam (ParamId::GuitarTakes, 2);
     b.run (4800);
     CHECK (inner() == 0); // nothing to join yet
     e.noteOn (100, 32, 1.0f);
     b.run (4800);
     CHECK_NEAR ("they run from the stroke on, samples", static_cast<double> (inner()), 2 * 4700, 0);
     CHECK (b.part[at (Part::GuitarInnerLeft)]->strokes == 1 && b.part[at (Part::GuitarLeft)]->strokes == 2);
-    e.setParam (ParamId::GuitarTakes, 0);
+    e.setParam (ParamId::GuitarTakes, 1);
     b.run (4800);
     CHECK_NEAR ("and 20 ms after the change, samples", static_cast<double> (inner() - 2 * 4700), 2 * 960, 0);
     CHECK (measure::clicks (b.l, 48000).empty() && measure::clicks (b.r, 48000).empty());
     const auto [most, least] = levels (measure::Signal (b.l).subspan (4320, 4800));
     CHECK_NEAR ("the note that rang on while they were asked for, dB", most - least, 0, 0.3);
     CHECK (e.droppedEvents() == 0);
+}
+
+TEST ("engine", "one take: a single player in the middle, about as loud as two, and two come back at once")
+{
+    const auto play = [] (std::vector<int> takes)
+    {
+        const auto e = createEngine (Engine::Mode::Instrument);
+        e->prepare (48000, 512);
+        e->setParam (ParamId::GuitarTakes, static_cast<float> (takes[0]));
+        e->reset (7);
+        std::vector<float> l (480), r (480), left, right;
+        for (int b = 0; b < 800; ++b)
+        {
+            if (b == 400) e->setParam (ParamId::GuitarTakes, static_cast<float> (takes[1]));
+            if (b % 25 == 0) { e->allNotesOff (0); e->noteOn (0, 25 + (b / 25) % 4, 0.8f); }
+            e->process (l.data(), r.data(), 480, {});
+            left.insert (left.end(), l.begin(), l.end());
+            right.insert (right.end(), r.begin(), r.end());
+        }
+        return std::pair { left, right };
+    };
+    const auto loud = [] (const auto& x, std::size_t from, std::size_t n)
+    {
+        const std::array<measure::Signal, 2> both { measure::Signal (x.first).subspan (from, n), measure::Signal (x.second).subspan (from, n) };
+        return measure::loudness (both, 48000).value_or (-200);
+    };
+    const auto side = [] (const auto& x, std::size_t from, std::size_t n)
+    {
+        double apart = 0, all = 0;
+        for (std::size_t i = from; i < from + n; ++i) { apart += std::pow (static_cast<double> (x.first[i] - x.second[i]), 2); all += std::pow (static_cast<double> (x.first[i] + x.second[i]), 2); }
+        return 10 * std::log10 ((apart + 1e-12) / all);
+    };
+    const std::size_t half = 192000, second = 48000;
+    const auto one = play ({ 0, 1 }), two = play ({ 1, 1 });
+    CHECK_NEAR ("one take against two, LU", loud (one, second, half - second) - loud (two, second, half - second), 0, 1.5);
+    std::cout << "    left against right: one take " << side (one, second, half - second) << " dB, then two " << side (one, half + second, half - second) << " dB\n";
+    CHECK (side (one, second, half - second) < -60);
+    CHECK (side (one, half + second, half - second) > -20);
+    // A hard stroke through the amp counts as a click to the measure, so only the change itself is looked at.
+    for (const auto& c : measure::clicks (one.first, 48000)) CHECK (c.seconds < 4.0 || c.seconds > 4.1);
 }
 
 TEST ("engine", "with the lock the bass plays the lowest note of the guitars, in unison or octaves up")
@@ -1252,7 +1292,7 @@ TEST ("engine", "a board that empties under four takes gives the same bytes at e
     {
         const auto e = createEngine (Engine::Mode::Instrument);
         e->prepare (48000, blockSize);
-        e->setParam (ParamId::GuitarTakes, 1); // four
+        e->setParam (ParamId::GuitarTakes, 2); // four
         e->setParam (ParamId::GuitarLevel, -3.3f); // a level is applied before or after the sum, which rounds in another way
         std::vector<float> l (12 * 4000), r (l.size());
         for (int step = 0; step < 12; ++step)

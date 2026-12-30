@@ -247,16 +247,18 @@ TEST ("machine", "a bend and a slide arrive in tune, and move as the string move
     const auto tuning = Tuning::guitarStandard();
     const double open = tuning.frequency (4, 0); // 110 Hz: enough turns to follow, and the string's first partial is easy to cut out
 
-    struct Case { const char* what; Articulation art; int from, to; float stroke, later; };
+    struct Case { const char* what; Articulation art; int from, to; float stroke, later; Finger finger {}; };
     for (const auto& c : { Case { "slide up 7", Articulation::Slide, 2, 9, 0, 0 }, Case { "slide down 5", Articulation::Slide, 7, 2, 0, 0 },
                            Case { "hammer-on", Articulation::HammerOn, 2, 5, 0, 0 }, Case { "pull-off", Articulation::PullOff, 5, 2, 0, 0 },
-                           Case { "bent by the stroke", Articulation::Open, 2, 2, 200, 0 }, Case { "bent later", Articulation::Open, 2, 2, 0, 300 } })
+                           Case { "bent by the stroke", Articulation::Open, 2, 2, 200, 0 }, Case { "bent later", Articulation::Open, 2, 2, 0, 300 },
+                           Case { "bent slowly", Articulation::Open, 2, 2, 200, 0, { 0.45f, 0, 0, 0 } } })
     {
         const auto play = [&] (StringInstrument& i)
         {
             Samples x;
             auto s = hit (4, c.from);
             s.bendCents = c.stroke;
+            s.finger = c.finger;
             i.stroke (s);
             run (i, x, 0.3);
             if (c.from != c.to) i.stroke (hit (4, c.to, 1, 0, c.art));

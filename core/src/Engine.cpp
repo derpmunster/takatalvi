@@ -292,7 +292,7 @@ void Engine::reset (std::uint64_t seed) noexcept
     riffTo_ = 0;
 
     joinAt_ = leaveAt_ = kNever;
-    four_ = innerBoard_ != nullptr && choice (ParamId::GuitarTakes) == 1;
+    four_ = innerBoard_ != nullptr && choice (ParamId::GuitarTakes) == 2;
     applyLevels();
 
     std::uint64_t index = 0;
@@ -427,7 +427,8 @@ void Engine::applyParam (ParamId p) noexcept
         case ParamId::AmpModel:
         case ParamId::CabModel:
         case ParamId::BassAmp:       chooseKinds (false); break;
-        case ParamId::GuitarTakes:   setTakes (choice (p) == 1); break;
+        case ParamId::GuitarTakes:   setTakes (choice (p) == 2); break;
+        case ParamId::GuitarTouch:   everyGuitar ([&] (PartState& g, std::size_t) { g.strings->setTouch (value); }); break;
         case ParamId::StrumMode:     hand().setStrumMode (choice (p) == 1); break;
         case ParamId::KeysPlay:      takeUp (choice (p) == 1); break;
         case ParamId::BassLock:      if (choice (p) == 0) letBassGo (0); break;
@@ -463,8 +464,16 @@ void Engine::applyLevels() noexcept
     const bool four = four_ && leaveAt_ == kNever;
     const float share = four ? 1.0f / std::numbers::sqrt2_v<float> : 1.0f, inner = four ? share : 0.0f;
     const float level = value (ParamId::GuitarLevel), width = value (ParamId::GuitarWidth);
-    aim (Part::GuitarLeft, level, -width, share);
-    aim (Part::GuitarRight, level, width, share);
+    if (choice (ParamId::GuitarTakes) == 0) // one player in the middle, as loud as two. The second plays on unheard, ready to come back
+    {
+        aim (Part::GuitarLeft, level, 0.0f, std::numbers::sqrt2_v<float>);
+        aim (Part::GuitarRight, level, width, 0.0f);
+    }
+    else
+    {
+        aim (Part::GuitarLeft, level, -width, share);
+        aim (Part::GuitarRight, level, width, share);
+    }
     aim (Part::GuitarInnerLeft, level, -kInnerWidth * width, inner);
     aim (Part::GuitarInnerRight, level, kInnerWidth * width, inner);
     aim (Part::Bass, value (ParamId::BassLevel), 0.0f, 1.0f);
@@ -474,11 +483,11 @@ void Engine::applyLevels() noexcept
 void Engine::setTakes (bool four) noexcept
 {
     if (innerBoard_ == nullptr)
-        return;
+        return applyLevels();
     if (four)
     {
         if (leaveAt_ == kNever)
-            return; // they play, or they join with the next stroke
+            return applyLevels(); // they play, or they join with the next stroke
         leaveAt_ = kNever;
     }
     else

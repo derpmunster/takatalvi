@@ -32,6 +32,10 @@ public:
         not cut off and does not jump. An unknown number changes nothing. */
     virtual void setKind (int kind) noexcept { (void) kind; }
 
+    /** How much the finger does by itself on a long note that rings alone, 0 to 1: it settles into the note and then
+        shakes it a little. From the next stroke. */
+    virtual void setTouch (float touch) noexcept { (void) touch; }
+
     virtual void stroke (const Stroke&) noexcept = 0;
     virtual void release (const Release&) noexcept = 0;
     /** Moves a held string to `cents` from its fret's pitch, smoothly. Called right after stroke(), the

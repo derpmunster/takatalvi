@@ -174,3 +174,34 @@ Known and small: recorded as an impulse with the microphone at place 0.8 and dis
 | A palm mute by colour, its last 0.2 s against the first | -13.1 dB; the plain colours 0.8 dB, both |
 | A note bent two semitones by a slide in the twelfth colour, against its own pitch before | 2.3 to 5.1 cents flat in nine runs. The first form of this check took a hard stroke's pitch against the tuning, and one run of three on Windows was 12.8 cents sharp against a limit of 12: a hard stroke is sharp at first, by design |
 | Default render of Murtuma with its bass | the same samples as before |
+
+## 2026-12-30: listening page, round two
+
+Good without a word: Vaara, Järkäle and Palo.
+
+| What | Mark | Words |
+| --- | --- | --- |
+| All presets in a row | good | "good variance, next listen; let's do two short patterns, one high one low. with relative keys for keys and bass with bass of course being lower register overall" |
+| Mursu | tune | "not sure, we need 3 varied patterns suited for each preset to get a better grasp of its utility" |
+| Suo | tune | "more varied patterns for this one to hear its utility" |
+| Kelo | tune | "the slap like element is a bit too hollow, round out" |
+| Rakka | tune | "is that reverb or release decay that makes things muddled, in any case; resolve, make it less muddled together" |
+| Hiisi | tune | "the noise punch at the start of each not is a bit too strong, let's work on making the sound a bit livelier/warmer too" |
+| Kajastus | tune | "more human touch to longer sustains, add vibratos or some kind of human sounding flourish, but subtly" |
+| Terä | tune | "the end, make it more human like with the fast movement with the dip to lower registry" |
+| Huurre | tune | "end is ok, the whole solo, sounds like being played on a keyboard, which we want to avoid. more human touches to longer sustains, the finger is on the string, usually it does something rather than just pressing down to hold" |
+
+What was changed, measured. Nobody has heard it yet. Attack is the first 30 ms of a stroke, against the level of the note 70 to 150 ms in.
+
+| What | Result |
+| --- | --- |
+| Hiisi, attack on Murtuma, with the machine's noise 0.08, 0.02 and 0 | 1.2 to 2.4 kHz: -1.9, -6.0 and -10.2 dB; 2.4 to 4.8 kHz: -2.6, -7.4 and -14.8 dB. It is 0.02 now, and the middle is up |
+| Rakka, how fast a note is gone after it is let go | 60 dB down after 50 ms, before and now. It has no reverb pedal. What blurred was drive: chords without a hole between them, with most of their energy over 1.2 kHz |
+| Rakka, its body on open chords | 300 to 600 Hz from -15.4 to -7.0 dB, 2.4 to 4.8 kHz from -3.6 to -7.4 dB |
+| Kelo | closer to Ensilumi than before, 3.2 where 3.0 is the limit |
+| A bend of 200 cents over 0.5 s | 105 cents halfway, 200.0 on arrival, 0.1 after going back |
+| A vibrato of 60 cents on top of a bend | starts at the bend's pitch, 64 cents wide |
+| Touch 1 on a long note | 0.8 cents of movement at first, 30 later; touch 0: 0.3 |
+| One take against two | 0.6 LU louder |
+| Default render of Murtuma with its bass | the same samples as before |
+| Six-string chords through the machine layer | 0.89 % of a core alone, 1.75 % with every other test running beside it, over the limit of 1.5. The test passes when the machine is not crowded |

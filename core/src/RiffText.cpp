@@ -7,6 +7,7 @@
 namespace tkt {
 
 static constexpr int kTicks = 960;
+static constexpr std::size_t kColumns = 13;
 
 std::string describe (const TextError& e, std::string_view fileName)
 {
@@ -168,9 +169,9 @@ private:
         const int line = static_cast<int> (at_) + 1;
         const auto w = text::words (text::withoutComment (lines_[at_]));
         if (w.empty()) return;
-        if (w.size() != 7 && w.size() != 8)
+        if (w.size() < 7 || w.size() > kColumns)
         {
-            error (line, "expected 7 or 8 columns (bar.beat.tick string fret stroke palm length accent [articulation]), found " + std::to_string (w.size()));
+            error (line, "expected 7 or 8 columns (bar.beat.tick string fret stroke palm length accent [articulation]), and what the finger does after them, found " + std::to_string (w.size()));
             return;
         }
 
@@ -223,14 +224,41 @@ private:
         else e.length = *length;
 
         e.art = e.palm > 0 ? Articulation::PalmMute : Articulation::Open;
-        if (w.size() == 8)
-            readArticulation (line, w[7], e);
+        for (std::size_t i = 7; i < w.size(); ++i)
+            readFinger (line, w[i], i == 7, e);
+        if (errors_.size() == before && e.bendCents == 0 && (e.over > 0 || e.back > 0))
+            error (line, "over= and back= belong to a bend, such as bend=200 over=0.5 back=2");
+        if (errors_.size() == before && e.back > 0 && (e.back < e.over || e.back >= e.length))
+            error (line, "a bend goes back after it has arrived and before the note ends");
 
         const double end = riff_.bars * riff_.beatsPerBar;
         if (errors_.size() == before && e.start + e.length > end + 1e-6)
             error (line, "the note runs past the end of the riff");
         if (errors_.size() == before)
             riff_.events.push_back (e);
+    }
+
+    /** What the finger does beside or after the articulation: bend, over, back, vibrato=<cents> and fall. */
+    void readFinger (int line, std::string_view s, bool first, RiffEvent& e)
+    {
+        const auto part = [&] (std::string_view key, double least, double most, const char* help) -> std::optional<double>
+        {
+            const auto n = text::number (s.substr (key.size()));
+            if (n && *n >= least && *n <= most) return n;
+            error (line, std::string (help) + ", not " + quoted (s));
+            return {};
+        };
+        const auto starts = [&] (std::string_view key) { return s.substr (0, key.size()) == key; };
+        if (starts ("vibrato="))
+        {
+            if (const auto n = part ("vibrato=", 5, 200, "a vibrato is 5 to 200 cents wide, such as vibrato=60")) e.shakeCents = static_cast<float> (*n);
+            if (e.art == Articulation::Open) e.art = Articulation::Vibrato;
+        }
+        else if (starts ("over=")) { if (const auto n = part ("over=", 0.01, 64, "over is how long a bend takes in beats, such as over=0.5")) e.over = *n; }
+        else if (starts ("back=")) { if (const auto n = part ("back=", 0.01, 64, "back is when a bend goes back, in beats after the stroke, such as back=2")) e.back = *n; }
+        else if (starts ("fall=")) { if (const auto n = part ("fall=", 20, 1200, "a fall is 20 to 1200 cents, such as fall=300")) e.fallCents = static_cast<float> (*n); }
+        else if (first || starts ("bend=") || (s == "vibrato" && e.bendCents != 0 && e.art == Articulation::Open)) readArticulation (line, s, e);
+        else error (line, quoted (s) + " cannot follow another articulation; what can is bend=, over=, back=, vibrato= and fall=");
     }
 
     void readArticulation (int line, std::string_view s, RiffEvent& e)
@@ -314,6 +342,7 @@ std::vector<TimedEvent> scheduleRiff (const Riff& riff, double sampleRate, float
         t.stroke.up = e.up;
         t.stroke.position = pickPosition;
         t.stroke.bendCents = e.bendCents;
+        t.stroke.finger = e.finger (riff.secondsPerBeat());
         out.push_back (t);
 
         const auto end = toSamples (e.start + e.length);

@@ -3,7 +3,7 @@ format: 1
 name: Tunturi
 group: wall
 use: Four guitars and a bass in unison from one key. Open chords and slow riffs, 60 to 120 bpm.
-guitar_takes: 1
+guitar_takes: 2
 guitar_pickup: 1
 amp_model: 2
 amp_drive: 0.5

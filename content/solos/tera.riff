@@ -8,7 +8,7 @@ bars: 16
 tuning: standard
 root: C#1
 
-# position string fret stroke palm length accent [articulation]
+# position string fret stroke palm length accent [articulation] [bend= over= back= vibrato= fall=]
 # Bar 1: the flick, and its answer
 1.1.0      1 9  d 0    0.5   0.65
 1.1.480    1 10 u 0    0.5   0.49 hammer
@@ -17,7 +17,7 @@ root: C#1
 1.3.0      2 9  d 0    1     0.56
 1.4.0      2 12 d 0    1     0.61
 # Bar 2: it holds, and steps up through the chord
-2.1.0      1 9  d 0    2     0.68 vibrato
+2.1.0      1 9  d 0    2     0.68 vibrato=30
 2.3.0      2 9  d 0    0.5   0.55
 2.3.480    2 12 u 0    0.5   0.51
 2.4.0      1 9  d 0    0.5   0.59
@@ -30,7 +30,7 @@ root: C#1
 3.3.0      2 10 d 0    1     0.57
 3.4.0      1 9  d 0    1     0.56
 # Bar 4: a long note
-4.1.0      1 12 d 0    2.5   0.69 vibrato
+4.1.0      1 10 d 0    2.5   0.69 bend=200 over=0.4 vibrato=30
 4.4.0      1 12 d 0    0.5   0.55
 4.4.480    1 14 u 0    0.5   0.51
 # Bar 5: the light comes in
@@ -41,14 +41,14 @@ root: C#1
 # Bar 6: and stays
 6.1.0      1 12 d 0    0.5   0.66
 6.1.480    1 14 u 0    0.5   0.54 hammer
-6.2.0      1 16 d 0    3     0.66 vibrato
+6.2.0      1 14 d 0    3     0.68 bend=200 over=0.4 vibrato=34
 # Bar 7: one step down
 7.1.0      1 14 d 0    1.5   0.69
 7.2.480    1 11 u 0    0.5   0.54
 7.3.0      2 12 d 0    1     0.61
 7.4.0      1 11 d 0    1     0.62
 # Bar 8: and up the stairs
-8.1.0      1 14 d 0    2     0.72
+8.1.0      1 14 d 0    2     0.72 vibrato=28
 8.3.0      1 11 d 0    0.5   0.65
 8.3.480    1 12 u 0    0.5   0.59 hammer
 8.4.0      1 14 d 0    0.5   0.62
@@ -69,42 +69,46 @@ root: C#1
 9.4.0      1 17 d 0    0.5   0.67
 9.4.480    1 19 u 0    0.5   0.6  hammer
 # Bar 10: the wheel turns higher
-10.1.0      1 19 d 0    0.25  0.73
-10.1.240    1 17 u 0    0.25  0.59 pull
-10.1.480    1 16 d 0    0.25  0.6  pull
-10.1.720    1 17 u 0    0.25  0.57 hammer
-10.2.0      1 19 d 0    0.25  0.67
-10.2.240    1 17 u 0    0.25  0.62 pull
-10.2.480    1 16 d 0    0.25  0.57 pull
-10.2.720    1 17 u 0    0.25  0.61 hammer
-10.3.0      1 19 d 0    0.25  0.66
-10.3.240    1 17 u 0    0.25  0.63 pull
-10.3.480    1 19 d 0    0.25  0.59 hammer
-10.3.720    1 17 u 0    0.25  0.62 pull
-10.4.0      1 19 d 0    1     0.67 vibrato
+10.1.0     1 19 d 0    0.25  0.73
+10.1.240   1 17 u 0    0.25  0.59 pull
+10.1.480   1 16 d 0    0.25  0.6  pull
+10.1.720   1 17 u 0    0.25  0.57 hammer
+10.2.0     1 19 d 0    0.25  0.67
+10.2.240   1 17 u 0    0.25  0.62 pull
+10.2.480   1 16 d 0    0.25  0.57 pull
+10.2.720   1 17 u 0    0.25  0.61 hammer
+10.3.0     1 19 d 0    0.25  0.66
+10.3.240   1 17 u 0    0.25  0.63 pull
+10.3.480   1 19 d 0    0.25  0.59 hammer
+10.3.720   1 17 u 0    0.25  0.62 pull
+10.4.0     1 19 d 0    1     0.67 vibrato=36
 # Bar 11: the top
-11.1.0      1 21 d 0    4     0.85 vibrato
+11.1.0     1 19 d 0    4     0.85 bend=200 over=0.5 vibrato=46
 # Bar 12: and down the chord
 12.1.0      1 21 d 0    1     0.69
 12.2.0      1 19 d 0    1     0.68
 12.3.0      1 16 d 0    1     0.67
 12.4.0      1 12 d 0    1     0.67
 # Bar 13: the tune again, lower
-13.1.0      1 17 d 0    1.5   0.71
-13.2.480    1 16 u 0    0.5   0.54
-13.3.0      1 12 d 0    1     0.62
-13.4.0      1 9  d 0    1     0.61
+13.1.0     1 17 d 0    1.5   0.71 vibrato=26
+13.2.480   1 16 u 0    0.5   0.54 pull
+13.3.0     1 12 d 0    1     0.62
+13.4.0     1 9  d 0    1     0.61 pull
 # Bar 14: the note that wants to go home
-14.1.0      1 11 d 0    1.5   0.71
-14.2.480    1 9  u 0    0.5   0.59
-14.3.0      2 13 d 0    1     0.6
-14.4.0      1 11 d 0    1     0.62
-# Bar 15: the flick, as it began
-15.1.0      1 9  d 0    0.5   0.61
-15.1.480    1 10 u 0    0.5   0.55 hammer
-15.2.0      1 9  d 0    0.5   0.59 pull
-15.2.480    2 12 u 0    0.5   0.52
-15.3.0      2 9  d 0    1     0.61
-15.4.0      2 12 d 0    1     0.62
-# Bar 16: home
-16.1.0      1 9  d 0    3     0.71 vibrato
+14.1.0     1 9  d 0    1.5   0.71 bend=200 over=0.4 vibrato=26
+14.2.480   1 9  u 0    0.5   0.59
+14.3.0     2 11 d 0    1     0.62 bend=200 over=0.3
+14.4.0     1 11 d 0    1     0.62 vibrato=24
+# Bar 15: the flick, quicker now, falls down the strings and swings back up
+15.1.0     1 9  d 0    0.5   0.66
+15.1.480   1 10 u 0    0.25  0.55 hammer
+15.1.720   1 9  u 0    0.25  0.56 pull
+15.2.0     2 12 d 0    0.5   0.57
+15.2.480   2 9  u 0    0.5   0.54 pull
+15.3.0     3 11 d 0    0.25  0.62
+15.3.240   3 9  u 0    0.25  0.54 pull
+15.3.480   4 11 d 0    0.75  0.7
+15.4.240   3 9  u 0    0.25  0.55
+15.4.480   2 9  d 0    0.5   0.6
+# Bar 16: home, pushed up to from below
+16.1.0     1 7  d 0    3     0.75 bend=200 over=0.35 vibrato=36

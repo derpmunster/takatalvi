@@ -92,7 +92,7 @@ def load(path):
         raise ValueError('only standard tuning is known here')
     beats, unit = map(int, head['meter'].split('/'))
     notes = [Note(no, position(w[0], beats), int(w[1]), int(w[2]), w[3] == 'u', float(w[4]), float(w[5]),
-                  float(w[6]), w[7] if len(w) > 7 else '') for no, w in events]
+                  float(w[6]), next((a for a in w[7:] if a.split('=')[0] not in ('over', 'back', 'vibrato', 'fall')), 'vibrato' if any(a.startswith('vibrato=') for a in w[7:]) else '')) for no, w in events]
     notes.sort(key=lambda n: n.start)
     return Piece(Path(path), head, beats, unit, int(head['bars']), 60 / float(head['bpm']) * 4 / unit, notes)
 
@@ -180,7 +180,9 @@ def check_shifts(p):
 
 def check_picking(p):
     out = []
-    picked = [(s, ns[0]) for s, ns in strokes(p) if ns[0].art not in ('hammer', 'pull')]
+    ends = {(n.string, round(n.start + n.length, 4)) for n in p.notes}
+    # A slide from a note that still rings is the left hand's.
+    picked = [(s, ns[0]) for s, ns in strokes(p) if ns[0].art not in ('hammer', 'pull') and not (ns[0].art == 'slide' and (ns[0].string, round(s, 4)) in ends)]
     end = p.bars * p.beats
     picked += [(s + end, n) for s, n in picked[:BURST_STROKES + 1]]
     run = 1
@@ -214,8 +216,9 @@ def check_bars(p):
 
 def check_turn(p):
     """The last bar is its own bar, moves, and leads by a step, or by a quick pickup, into bar 1. A solo or a lead lick
-    is not played round and round: it may end where it likes, and so may the chords under it."""
-    if p.head['type'] == 'solo' or under_a_solo(p):
+    is not played round and round: it may end where it likes, and so may the chords under it. The patterns that show a
+    preset, content/patterns, are played once too."""
+    if p.head['type'] == 'solo' or under_a_solo(p) or p.path.parent.name == 'patterns':
         return []
     bars, out = by_bar(p), []
     if not bars[-1] or not p.notes:

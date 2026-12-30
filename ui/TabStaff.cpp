@@ -365,7 +365,7 @@ void TabStaff::paintNote (juce::Graphics& g, int event) const
     if (n.end > n.number.getRight() + 1 && ! n.slidAway)
     {
         g.setColour (trail);
-        if (e.art == Articulation::Vibrato)
+        if (e.art == Articulation::Vibrato || e.shakeCents > 0)
         {
             juce::Path wave;
             const float from = n.number.getRight() + 1;

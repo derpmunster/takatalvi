@@ -9,6 +9,7 @@
 #include <memory>
 #include <numbers>
 #include <numeric>
+#include <utility>
 
 namespace tkt {
 namespace {
@@ -144,6 +145,19 @@ private:
     struct Asked
     {
         double hz = 0, bend = 0, bendAt = 0, bendStep = 0;
+        double backIn = 0;              ///< seconds until a bend goes back, or 0
+        double curve = 1, curveStep = 0, curveFrom = 0, curveTo = 0; ///< a bend that starts and arrives softly, as the string's
+        double fall = 0;                ///< octaves down as it is let go
+        double first = 0.6, more = 0.25, wait = 0.27; ///< the vibrato's first push, what each one adds, and when it starts
+
+        void curveOver (double octaves, double seconds, double tick) noexcept
+        {
+            curve = 0;
+            curveStep = tick / std::max (seconds, 0.02);
+            curveFrom = bend;
+            curveTo = octaves;
+            bendAt = bend;
+        }
         double shake = 0;               ///< how far a vibrato goes, in octaves
         float level = 0, noise = 0, palm = 0, opens = 0;
         bool dead = false;
@@ -162,6 +176,7 @@ private:
         double from = 0, glide = 0, glideStep = 0; ///< hammer-ons and slides: octaves away, share still to go
         bool slides = false;
         double shaken = 0;              ///< seconds of vibrato so far
+        double handIn = 0;              ///< seconds until a note that falls is damped, or 0
         std::int64_t bentAt = 0;
         double sineOctave = 0, sineOctaveTo = 0, octaveSeen = 0;
 
@@ -261,7 +276,8 @@ void Machine::stroke (const Stroke& s) noexcept
     a.hz = tuning_.frequency (s.string, std::min<int> (s.fret, kMaxFret));
     if (s.art == Articulation::NaturalHarmonic)
         a.hz = tuning_.frequency (s.string, 0) * partialAt (s.fret);
-    if (s.art == Articulation::Vibrato) a.shake = (21 + 17 * static_cast<double> (velocity)) / 1200;
+    if (s.finger.shakeCents > 0) a.shake = static_cast<double> (s.finger.shakeCents) / 1200;
+    else if (s.art == Articulation::Vibrato) a.shake = (21 + 17 * static_cast<double> (velocity)) / 1200;
     a.palm = palm;
     a.dead = s.art == Articulation::Dead;
     // The strings' own law, so that both answer a player alike.
@@ -270,10 +286,20 @@ void Machine::stroke (const Stroke& s) noexcept
     a.opens = 0.35f + 0.65f * velocity;
     a.bendAt = std::isfinite (s.bendCents) ? static_cast<double> (s.bendCents) / 1200 : 0;
     a.bendStep = std::abs (a.bendAt) * tick_ / 0.14;
+    if (a.bendAt != 0) a.backIn = std::max (0.0, static_cast<double> (s.finger.backSeconds));
+    a.fall = std::max (0.0, static_cast<double> (s.finger.fallCents)) / 1200;
+    if (s.finger.shakeCents > 0)
+    {
+        a.first = 0.45;
+        a.more = 0.2;
+        a.wait = std::max (0.6 * a.wait, (a.bendAt == 0 ? 0 : s.finger.bendSeconds > 0 ? static_cast<double> (s.finger.bendSeconds) : 0.14) + 0.06);
+    }
+    if (s.finger.bendSeconds > 0 && a.bendAt != 0) a.curveOver (a.bendAt, static_cast<double> (s.finger.bendSeconds), tick_);
     if (s.art == Articulation::Scrape) a.level = 0; // the edge of a pick has no note
 
     const bool legato = s.art == Articulation::HammerOn || s.art == Articulation::PullOff || s.art == Articulation::Slide;
-    if (legato && v.active && v.choke == 0 && ! v.lifted)
+    const bool falling = std::exchange (v.handIn, 0.0) > 0;
+    if (legato && v.active && v.choke == 0 && ! v.lifted && ! falling)
     {
         const float added = s.art == Articulation::Slide ? 0.0f : s.art == Articulation::HammerOn ? 0.3f : 0.42f;
         v.from = std::log2 (pitchOf (v) / a.hz);
@@ -307,7 +333,16 @@ void Machine::stroke (const Stroke& s) noexcept
 void Machine::release (const Release& r) noexcept
 {
     if (r.string >= kMaxStrings) return;
-    voices_[r.string].lifted = true;
+    auto& v = voices_[r.string];
+    if (v.note.fall > 0 && v.choke == 0 && v.active && ! v.lifted)
+    {
+        if (v.handIn > 0) return;
+        v.note.curveOver (v.note.bend - v.note.fall, 0.22, tick_);
+        v.note.backIn = 0;
+        v.handIn = 0.13;
+        return;
+    }
+    v.lifted = true;
     rank();
 }
 
@@ -316,11 +351,13 @@ void Machine::bend (int string, float cents) noexcept
 {
     if (string < 0 || string >= kMaxStrings || ! std::isfinite (cents)) return;
     auto& v = voices_[static_cast<std::size_t> (string)];
-    if (! v.active || v.lifted) return;
+    if (! v.active || v.lifted || v.handIn > 0) return;
     const double to = std::clamp (static_cast<double> (cents) / 1200, -3.0, 3.0), since = static_cast<double> (position_ - v.bentAt) / rate_;
     v.bentAt = position_;
     if (v.choke > 0) { v.next.bend = v.next.bendAt = to; return; }
     v.note.bendAt = to;
+    v.note.backIn = 0;
+    v.note.curve = 1;
     v.note.bendStep = std::abs (to - v.note.bend) * tick_ / (since > 0.04 ? 0.01 : std::max (since, 0.004));
 }
 
@@ -494,7 +531,19 @@ void Machine::aim (Voice& v) noexcept
         moves = true;
     }
     auto& n = v.note;
-    if (n.bend != n.bendAt)
+    if (v.handIn > 0 && (v.handIn -= tick_) <= 0)
+    {
+        v.lifted = true;
+        rank();
+    }
+    if (n.backIn > 0 && (n.backIn -= tick_) <= 0) n.curveOver (0, 0.16, tick_);
+    if (n.curve < 1)
+    {
+        n.curve = std::min (1.0, n.curve + n.curveStep);
+        n.bend = n.bendAt = n.curveFrom + (n.curveTo - n.curveFrom) * n.curve * n.curve * (3 - 2 * n.curve);
+        moves = true;
+    }
+    else if (n.bend != n.bendAt)
     {
         n.bend += std::clamp (n.bendAt - n.bend, -n.bendStep, n.bendStep);
         if (std::abs (n.bendAt - n.bend) < 1e-9) n.bend = n.bendAt;
@@ -503,8 +552,8 @@ void Machine::aim (Voice& v) noexcept
     if (n.shake > 0) // the finger waits, then pulls the string up and lets it back, wider each time
     {
         v.shaken += tick_;
-        const double turn = std::max (0.0, (v.shaken - 0.27) * 5.5);
-        octaves += n.shake * std::min (1.0, 0.6 + 0.25 * std::floor (turn)) * 0.5 * (1 - std::cos (2 * pi * turn));
+        const double turn = std::max (0.0, (v.shaken - n.wait) * 5.5);
+        octaves += n.shake * std::min (1.0, n.first + n.more * std::floor (turn)) * 0.5 * (1 - std::cos (2 * pi * turn));
         moves = true;
     }
     if (moves) v.ratio = std::exp2 (octaves + n.bend);

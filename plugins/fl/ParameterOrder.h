@@ -86,6 +86,9 @@ inline constexpr std::string_view kInstrumentKeys[] = { "keys_play" };
 /** The eight knobs of a preset. */
 inline constexpr std::string_view kMacros[] = { "macro_1", "macro_2", "macro_3", "macro_4", "macro_5", "macro_6", "macro_7", "macro_8" };
 
+/** The finger on a long note. */
+inline constexpr std::string_view kInstrumentTouch[] = { "guitar_touch" };
+
 template <std::size_t... N>
 constexpr auto join (const std::string_view (&... lists)[N])
 {
@@ -95,7 +98,7 @@ constexpr auto join (const std::string_view (&... lists)[N])
     (add (lists), ...);
     return all;
 }
-inline constexpr auto kInstrumentOrder = join (kInstrumentFirst, kPedals, kInstrumentKinds, kInstrumentKeys, kMacros);
+inline constexpr auto kInstrumentOrder = join (kInstrumentFirst, kPedals, kInstrumentKinds, kInstrumentKeys, kMacros, kInstrumentTouch);
 inline constexpr auto kEffectOrder = join (kEffectFirst, kPedals, kEffectKinds, kMacros);
 
 } // namespace tkt::fl

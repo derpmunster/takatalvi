@@ -1,4 +1,4 @@
-# Shaped towards a spectrum of its own by measurement. Nobody has listened to it yet.
+# Shaped by measurement, then changed after a listening round: less drive, more middle, and a quicker gate.
 format: 1
 name: Rakka
 group: rhythm
@@ -8,26 +8,27 @@ amp_model: 2
 cab_model: 1
 guitar_pickup: 2
 master_amount: 0.75
-ped_pakkanen_1_drive: 0.3
-ped_pakkanen_1_mode: 1
-amp_drive: 0.3
+ped_pakkanen_1_drive: 0.05
+ped_pakkanen_1_mode: 0
+amp_drive: 0.12
 amp_low: 0.66
-amp_mid: 0.73
+amp_mid: 0.85
 amp_high: 0.29
 amp_tight: 0.78
 cab_position: 0.34
 ped_napa_1_cut: 0.6
 ped_napa_1_low: 0.51
-ped_napa_1_mud: 0.14
+ped_napa_1_mud: 0.4
 ped_napa_1_bite: 0.16
-ped_napa_1_high: 0.6
+ped_napa_1_high: 0.45
 ped_pakkanen_1_tight: 0.14
 ped_pakkanen_1_tone: 0.44
-guitar_level: 12.0
-macro 1: Drive 0.3 | amp_drive 0.7
+gate_release: 0.15
+guitar_level: 10.6
+macro 1: Drive 0.15 | amp_drive 0.7
 macro 2: Air 0.5 | ped_napa_1_high 0.5 | amp_high 0.4
 macro 3: Bite 0.16 | ped_napa_1_bite 0.6
-macro 4: Body 0.73 | amp_mid 0.6 | ped_napa_1_mud 0.18
+macro 4: Body 0.77 | amp_mid 0.6 | ped_napa_1_mud 0.18
 macro 5: Weight 0.5 | amp_low 0.5 | ped_napa_1_low 0.4
 macro 6: Tight 0.78 | amp_tight 0.6 | ped_napa_1_cut 0.4
 macro 7: Mic 0.34 | cab_position 0.8

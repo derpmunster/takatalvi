@@ -1,0 +1,35 @@
+# One chord falls, and the room waits. Original. Written by tools/riffs/make_patterns.py
+format: 1
+name: Jarkale 1
+type: riff
+bpm: 62
+meter: 4/4
+bars: 4
+tuning: standard
+root: C#1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1
+1.1.0      9 0  d 0    3     0.70
+1.1.0      8 2  d 0    3     0.68
+1.1.0      7 2  d 0    3     0.66
+1.4.0      9 1  d 0    1     0.53
+# Bar 2
+2.1.0      9 3  d 0    2     0.70
+2.1.0      8 5  d 0    2     0.68
+2.1.0      7 5  d 0    2     0.66
+2.3.0      9 1  d 0    2     0.53
+2.3.0      8 3  d 0    2     0.51
+2.3.0      7 3  d 0    2     0.49
+# Bar 3
+3.1.0      9 0  d 0    3     0.70
+3.1.0      8 2  d 0    3     0.68
+3.1.0      7 2  d 0    3     0.66
+3.4.0      9 6  d 0    1     0.53
+# Bar 4
+4.1.0      9 5  d 0    2     0.70
+4.1.0      8 7  d 0    2     0.68
+4.1.0      7 7  d 0    2     0.66
+4.3.0      9 1  d 0    2     0.53
+4.3.0      8 3  d 0    2     0.51
+4.3.0      7 3  d 0    2     0.49

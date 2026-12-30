@@ -4,6 +4,8 @@ name: Kaukovalo
 group: lead
 use: A singing solo over a dense mix, slow or fast, with a wide echo that steps back while you play.
 guitar_pickup: 1
+guitar_takes: 0
+guitar_touch: 0.7
 amp_model: 2
 amp_drive: 0.6
 amp_low: 0.4

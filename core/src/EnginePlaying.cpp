@@ -341,7 +341,7 @@ void Engine::push (PartState& p, const EventQueue::Event& e) noexcept
 void Engine::Fan::stroke (const Stroke& s) noexcept
 {
     const auto time = engine.clock_ + std::max (0, s.sampleOffset);
-    if (! bass && ! engine.four_ && engine.innerBoard_ != nullptr && engine.choice (ParamId::GuitarTakes) == 1)
+    if (! bass && ! engine.four_ && engine.innerBoard_ != nullptr && engine.choice (ParamId::GuitarTakes) == 2)
         engine.join (time);
     engine.everyListener (bass, [&] (PartState& p)
     {

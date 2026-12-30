@@ -1,0 +1,25 @@
+# The same key, up on the thin strings. Original. Written by tools/riffs/make_patterns.py
+format: 1
+name: Row high
+type: riff
+bpm: 112
+meter: 4/4
+bars: 2
+tuning: standard
+root: C#1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1
+1.1.0      3 6  d 0    1     0.70
+1.2.0      2 5  d 0    0.5   0.53
+1.2.480    2 7  d 0    0.5   0.50
+1.3.0      2 5  d 0    0.5   0.53
+1.3.480    3 6  d 0    0.5   0.50
+1.4.0      3 9  d 0    1     0.53 vibrato=24
+# Bar 2
+2.1.0      4 11 d 0    1.5   0.70
+2.1.0      3 13 d 0    1.5   0.68
+2.2.480    3 9  d 0    0.5   0.50
+2.3.0      3 8  d 0    0.5   0.53
+2.3.480    3 6  d 0    0.5   0.50 pull
+2.4.0      4 9  d 0    1     0.53 vibrato=26

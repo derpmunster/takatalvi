@@ -38,7 +38,7 @@ Settled in phase 0:
 - `--riff` metre: a beat is the metre's lower number, and bpm counts quarter notes. Ticks run 0 to 959.
 - `#` starts a comment only at a line start or after a space, because of names like C#1.
 - `type` is riff, bass or solo. `tuning` is standard, drop (guitar) or a list of notes.
-- Articulations: open, mute, dead, hammer, pull, slide, vibrato, harmonic, pinch, scrape, `bend=<cents>`.
+- Articulations: open, mute, dead, hammer, pull, slide, vibrato, harmonic, pinch, scrape, `bend=<cents>`. What the finger does may follow, see "The finger".
 - Velocity = 0.5 + 0.5 x accent. Notes past the end and stretches over 5 frets are errors.
 - Preset text: `format: 1`, `name:`, then `<parameter id>: value`.
 - Each plugin copy gets a random performance seed, saved in the project.
@@ -93,7 +93,8 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 | ID | Values | Default |
 | --- | --- | --- |
 | `guitar_pickup` | tight, thick, clear | 0 |
-| `guitar_takes` | two, four | 0 |
+| `guitar_takes` | one, two, four | 1 |
+| `guitar_touch` | 0 to 1 | 0 |
 | `amp_model` | clean, crunch, modern, industrial | 3 |
 | `cab_model` | closed four, open two, boxy, old four, fifteens, own | 0 |
 | `strum_mode` | off, on | 0 |
@@ -105,6 +106,12 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 | `machine_level`, `_sine`, `_saw`, `_noise`, `_octave`, `_decay`, `_tone` | 0 to 1; `_octave` down, as played, up | 0, 0.5, 0.5, 0.2, 0, 0.5, 0.5 |
 
 `amp_model` and `cab_model` are in the effect too. `ParamInfo` gets `steps` (0 for a knob) and the names of the choices.
+
+**One take.** A single player in the middle, as loud as two. The second take plays on unheard.
+
+**The finger** (`Finger` in `Performance.h`, part of a `Stroke`). `bendSeconds` is how long the stroke's bend takes (0 is the usual 0.14 s), `backSeconds` when it goes back, `shakeCents` how wide a vibrato grows, which starts after the bend has arrived, and `fallCents` how far the pitch slides down as the note is let go. The machine layer follows the same curves. In a riff's text they stand after the articulation, timed in beats of the metre: `bend=200 over=0.5 back=2 vibrato=40 fall=300`. A riff turned into MIDI loses them, except the bend itself.
+
+**Touch** (`guitar_touch`, `StringInstrument::setTouch`). What the finger does by itself: a fretted, open-handed note lands a little under its pitch and settles, and if it rings alone, it starts to shake gently after about 0.4 s. At 0 every sample is as before.
 
 **Four takes.** Two more performances of the same strokes with their own seeds, panned inside the first two. As loud as two.
 

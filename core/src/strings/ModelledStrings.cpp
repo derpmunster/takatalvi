@@ -308,6 +308,8 @@ void ModelledStrings::stroke (const Stroke& asked) noexcept
     ++v.strokes;
     v.scrape.leaving = true;
     v.shake.depth = 0;
+    for (auto& other : voices_) // a finger shakes a note on its own, not a chord
+        if (other.shake.own && other.shake.wait > 0) other.shake.depth = 0;
 
     const bool rings = v.active && v.contact == 0 && v.portions == 0 && ! v.lifted && v.live > 0;
     // A dead note is a hand lying lightly along the string, not a palm at the bridge.
@@ -320,6 +322,12 @@ void ModelledStrings::stroke (const Stroke& asked) noexcept
     v.bend = 0;
     v.bendAt = static_cast<double> (s.bendCents) / 1200; // moved into place by tick()
     v.bendStep = std::abs (v.bendAt) * (grid_ / rate_) / 0.14; // a bend takes the string there in a seventh of a second
+    const double arrives = v.bendAt == 0 ? 0 : s.finger.bendSeconds > 0 ? static_cast<double> (s.finger.bendSeconds) : 0.14;
+    v.backIn = v.bendAt != 0 ? std::max (0.0, static_cast<double> (s.finger.backSeconds)) : 0;
+    v.curve = 1;
+    if (s.finger.bendSeconds > 0 && v.bendAt != 0) curveTo (v, v.bendAt, static_cast<double> (s.finger.bendSeconds));
+    v.fall = std::max (0.0, static_cast<double> (s.finger.fallCents)) / 1200;
+    v.handIn = 0;
     v.palmNext = s.art == Articulation::Dead ? 1.0f : std::clamp (s.palm, 0.0f, 1.0f);
 
     if (legato && rings)
@@ -337,6 +345,8 @@ void ModelledStrings::stroke (const Stroke& asked) noexcept
         v.hz = hz;
         v.sharp = 0;
         v.contact = 0;
+        if (s.finger.shakeCents > 0) startShake (v, s.string, velocity, static_cast<double> (s.finger.shakeCents), arrives);
+        else startTouch (v, s);
         commit (v);
         if (! v.slides)
             kick (v, v.clock, ring (v, 900, 0.0018), energy * 0.1f * static_cast<float> (spec_->click));
@@ -356,7 +366,7 @@ void ModelledStrings::stroke (const Stroke& asked) noexcept
     }
     shape (v.next, s, string, hz, v.strokeRng, velocity, energy, true, way); // for a scrape too: every stroke makes the same draws
     if (scrape) { v.next.lanes = 0; v.palmNext = 0; startScrape (v, s, energy); }
-    if (s.art == Articulation::Vibrato) startShake (v, s.string, velocity);
+    if (s.art == Articulation::Vibrato || s.finger.shakeCents > 0) startShake (v, s.string, velocity, static_cast<double> (s.finger.shakeCents), arrives);
 
     // The pick lies on the string for a moment before it slips off: less for a hard stroke. A finger takes longer.
     const double contact = 0.0022 - 0.001 * static_cast<double> (velocity) + 0.0002 * static_cast<double> (late) + spec_->hold * gently;
@@ -368,6 +378,7 @@ void ModelledStrings::stroke (const Stroke& asked) noexcept
     v.contactHigh = static_cast<float> (50 / kNeper / v.contact);
     // A hard stroke stretches the string: it starts a little sharp and settles. Fingers press unevenly.
     v.sharp = 3.5 / 1200 * static_cast<double> (velocity * velocity);
+    if (s.art != Articulation::Vibrato && s.finger.shakeCents <= 0) startTouch (v, s);
     v.glide = 0;
     v.slides = false;
     v.hz = hz;
@@ -445,6 +456,14 @@ void ModelledStrings::release (const Release& r) noexcept
     if (! v.active || v.lifted) return;
     v.lifted = true;
     v.scrape.leaving = true;
+    if (v.fall > 0 && v.contact == 0)
+    {
+        // The finger lets the pressure go on its way down the neck, and the note dies on the way.
+        curveTo (v, v.bend - v.fall, 0.22);
+        v.backIn = 0;
+        v.handIn = 0.13;
+        return;
+    }
     // The hand coming down on the string: a dull knock, no more.
     if (v.live > 0 && v.contact == 0)
     {
@@ -464,6 +483,8 @@ void ModelledStrings::bend (int string, float cents) noexcept
     if (! v.active || v.lifted) return;
     const double to = std::clamp (static_cast<double> (cents) / 1200, -3.0, 3.0);
     v.bendAt = to;
+    v.curve = 1;
+    v.backIn = 0;
     const double since = static_cast<double> (v.clock - v.bentAt) / rate_;
     v.bentAt = v.clock;
     if (v.contact > 0) { v.bend = to; return; } // the pick still holds the string: it starts there
@@ -556,7 +577,8 @@ void ModelledStrings::tick (Voice& v) noexcept
 
     if (v.contact == 0)
     {
-        if (v.lifted && v.hand < 1) { v.hand = std::min (1.0f, v.hand + static_cast<float> (dt / 0.004)); v.moved = true; }
+        if (v.lifted && v.handIn > 0) v.handIn -= dt;
+        else if (v.lifted && v.hand < 1) { v.hand = std::min (1.0f, v.hand + static_cast<float> (dt / 0.004)); v.moved = true; }
         const float step = static_cast<float> (dt / 0.005);
         if (v.palm != v.palmNext) { v.palm = v.palm < v.palmNext ? std::min (v.palmNext, v.palm + step) : std::max (v.palmNext, v.palm - step); v.moved = true; }
 
@@ -579,7 +601,14 @@ void ModelledStrings::tick (Voice& v) noexcept
             octaves = v.from;
             if (std::abs (v.sharp) > 1e-6) { v.sharp *= std::exp (-dt / 0.09); octaves += v.sharp; v.moved = true; }
         }
-        if (v.bend != v.bendAt)
+        if (v.backIn > 0 && (v.backIn -= dt) <= 0) curveTo (v, 0, 0.16);
+        if (v.curve < 1)
+        {
+            v.curve = std::min (1.0, v.curve + v.curveStep);
+            v.bend = v.bendAt = v.curveFrom + (v.curveTo - v.curveFrom) * v.curve * v.curve * (3 - 2 * v.curve);
+            v.moved = true;
+        }
+        else if (v.bend != v.bendAt)
         {
             v.bend += std::clamp (v.bendAt - v.bend, -v.bendStep, v.bendStep);
             if (std::abs (v.bendAt - v.bend) < 1e-9) v.bend = v.bendAt;
@@ -690,17 +719,58 @@ void ModelledStrings::render (Voice& v, float* out, int n) noexcept
 }
 
 //============================================================================== vibrato and the pick along the string
-void ModelledStrings::startShake (Voice& v, int string, float velocity) noexcept
+void ModelledStrings::startShake (Voice& v, int string, float velocity, double cents, double after) noexcept
 {
     auto& s = v.shake;
+    s.own = false;
     s.rng.reset (seed_, 32 * v.strokes + static_cast<std::uint64_t> (string)); // its own: how long it lasts must not move the next stroke
     s.wait = 0.22 + 0.1 * static_cast<double> (s.rng.uniform());
     s.depth = (21 + 17 * static_cast<double> (velocity)) / 1200;
     s.usual = 5.5 + 0.3 * static_cast<double> (s.rng.bipolar());
     s.speed = s.usual;
-    s.reach = 0.6;
+    s.first = s.reach = 0.6;
+    s.more = 0.25;
     s.turn = 0;
     s.count = 0;
+    if (cents <= 0) return;
+    // As wide as it is written, and it grows into that. A bend arrives first.
+    s.depth = cents / 1200;
+    s.first = s.reach = 0.45;
+    s.more = 0.2;
+    s.wait = std::max (0.6 * s.wait, after + 0.06);
+}
+
+/** A finger never only holds a note. It lands a little under the pitch and settles, and once the note has rung for a
+    while on its own it starts to shake it, less and slower than a written vibrato. */
+void ModelledStrings::startTouch (Voice& v, const Stroke& s) noexcept
+{
+    if (touch_ <= 0 || s.fret == 0 || s.palm > 0.15f || s.art == Articulation::Dead || s.art == Articulation::Scrape || s.art == Articulation::NaturalHarmonic)
+        return;
+    for (const auto& other : voices_)
+        if (&other != &v && other.active && ! other.lifted) return;
+    const double touch = static_cast<double> (touch_);
+    auto& k = v.shake;
+    k.rng.reset (seed_, 32 * v.strokes + static_cast<std::uint64_t> (s.string));
+    k.wait = 0.34 + 0.22 * static_cast<double> (k.rng.uniform());
+    k.depth = touch * (20 + 10 * static_cast<double> (k.rng.uniform())) / 1200;
+    k.usual = k.speed = 4.9 + 0.4 * static_cast<double> (k.rng.bipolar());
+    k.first = k.reach = 0.3;
+    k.more = 0.14;
+    k.turn = 0;
+    k.count = 0;
+    k.own = true;
+    if (s.art == Articulation::Open || s.art == Articulation::PalmMute || s.art == Articulation::PinchHarmonic)
+        v.sharp -= touch * (5 + 7 * static_cast<double> (k.rng.uniform())) / 1200;
+}
+
+/** A bend that takes its own time: it starts and arrives softly. */
+void ModelledStrings::curveTo (Voice& v, double octaves, double seconds) const noexcept
+{
+    v.curve = 0;
+    v.curveStep = grid_ / rate_ / std::max (seconds, 0.02);
+    v.curveFrom = v.bend;
+    v.curveTo = octaves;
+    v.bendAt = v.bend;
 }
 
 double ModelledStrings::shaken (Shake& s, double seconds) noexcept
@@ -712,7 +782,7 @@ double ModelledStrings::shaken (Shake& s, double seconds) noexcept
         s.turn -= 1;
         ++s.count;
         s.speed = s.usual * (1 + 0.09 * static_cast<double> (s.rng.bipolar()));
-        s.reach = std::min (1.0, 0.6 + 0.25 * s.count) * (1 + 0.13 * static_cast<double> (s.rng.bipolar()));
+        s.reach = std::min (1.0, s.first + s.more * s.count) * (1 + 0.13 * static_cast<double> (s.rng.bipolar()));
     }
     return s.depth * s.reach * 0.5 * (1 - std::cos (2 * pi * s.turn));
 }

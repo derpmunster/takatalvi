@@ -190,6 +190,7 @@ RiffPlayer::ProgramPtr RiffPlayer::compile (const Riff& guitar, const Riff* bass
             m.event.stroke.palm = e.palm;
             m.event.stroke.up = e.up;
             m.event.stroke.bendCents = e.bendCents;
+            m.event.stroke.finger = e.finger (1 / p.beatsPerQuarter); // in quarter notes until it is played
             made.push_back (m);
 
             // A note that runs into the next one on its string gets no release: the new stroke takes the string
@@ -354,6 +355,8 @@ struct RiffPlayer::State
                 s.fret = static_cast<std::uint8_t> (program->fret (key.note, next));
                 s.velocity = 0.5f + 0.5f * e.accent * (1.0f - 0.3f * (1.0f - key.velocity));
                 s.position = place;
+                s.finger.bendSeconds *= static_cast<float> (60 / bpm);
+                s.finger.backSeconds *= static_cast<float> (60 / bpm);
                 sounding[part] |= bit;
                 sinks[part]->stroke (s);
             }

@@ -33,7 +33,7 @@ static constexpr std::array<ParamInfo, kNumParams> table { {
     { ParamId::BassTone,     "bass_tone",     "Bass tone",     "",     0.0f,  1.0f, 0.5f, true,  false },
     { ParamId::MasterAmount, "master_amount", "Master",        "",     0.0f,  1.0f, 0.5f, true,  false },
     { ParamId::GuitarPickup, "guitar_pickup", "Pickup",        "",     0.0f,  2.0f, 0.0f, true,  false, 3, { "Tight", "Thick", "Clear" }, 3 },
-    { ParamId::GuitarTakes,  "guitar_takes",  "Takes",         "",     0.0f,  1.0f, 0.0f, true,  false, 2, { "Two", "Four" }, 3 },
+    { ParamId::GuitarTakes,  "guitar_takes",  "Takes",         "",     0.0f,  2.0f, 1.0f, true,  false, 3, { "One", "Two", "Four" }, 3 },
     { ParamId::AmpModel,     "amp_model",     "Amp",           "",     0.0f,  3.0f, 3.0f, true,  true,  4, { "Clean", "Crunch", "Modern", "Industrial" }, 3 },
     { ParamId::CabModel,     "cab_model",     "Cabinet",       "",     0.0f,  5.0f, 0.0f, true,  true,  6, { "Closed four", "Open two", "Boxy", "Old four", "Fifteens", "Own" }, 3 },
     { ParamId::StrumMode,    "strum_mode",    "Strum mode",    "",     0.0f,  1.0f, 0.0f, true,  false, 2, { "Off", "On" }, 3 },
@@ -57,6 +57,7 @@ static constexpr std::array<ParamInfo, kNumParams> table { {
     { ParamId::Macro6,       "macro_6",       "Macro 6",       "",     0.0f,  1.0f, 0.5f, true,  true, 0, {}, 4 },
     { ParamId::Macro7,       "macro_7",       "Macro 7",       "",     0.0f,  1.0f, 0.5f, true,  true, 0, {}, 4 },
     { ParamId::Macro8,       "macro_8",       "Macro 8",       "",     0.0f,  1.0f, 0.5f, true,  true, 0, {}, 4 },
+    { ParamId::GuitarTouch,  "guitar_touch",  "Touch",         "",     0.0f,  1.0f, 0.0f, true,  false, 0, {}, 5 },
 } };
 
 const std::array<ParamInfo, kNumParams>& paramTable() noexcept { return table; }

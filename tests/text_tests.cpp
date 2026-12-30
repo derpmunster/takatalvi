@@ -57,6 +57,11 @@ TEST ("text", "mistakes name the file, the line and the cure")
     expect (eventError ("1.1.0 9 0 d 1,0 0.5 1"), "x.riff:10: palm must be 0 to 1");
     expect (eventError ("1.1.0 9 0 d 1 0 1"), "x.riff:10: length must be");
     expect (eventError ("1.1.0 9 0 d 1 0.5 1 wobble"), "x.riff:10: unknown articulation 'wobble'");
+    expect (eventError ("1.1.0 3 7 d 0 2 1 slide bend=100 pull"), "x.riff:10: 'pull' cannot follow another articulation");
+    expect (eventError ("1.1.0 3 7 d 0 2 1 over=1"), "x.riff:10: over= and back= belong to a bend");
+    expect (eventError ("1.1.0 3 7 d 0 2 1 bend=200 over=1 back=0.5"), "x.riff:10: a bend goes back after it has arrived");
+    expect (eventError ("1.1.0 3 7 d 0 2 1 vibrato=900"), "x.riff:10: a vibrato is 5 to 200 cents wide");
+    expect (eventError ("1.1.0 3 7 d 0 2 1 fall=1"), "x.riff:10: a fall is 20 to 1200 cents");
     expect (eventError ("2.4.0 9 0 d 1 2 1"), "x.riff:10: the note runs past the end");
     expect (eventError ("1.1.0 9 0 d 1 1 1\n1.1.0 9 3 d 1 1 1"), "x.riff:11: string 9 is already struck");
     expect (eventError ("1.1.0 9 1 d 0 2 1\n1.2.0 8 9 d 0 1 1"), "x.riff:11: one hand cannot hold fret 1 (line 10) and fret 9 (line 11)");
@@ -65,6 +70,23 @@ TEST ("text", "mistakes name the file, the line and the cure")
     CHECK (! parseRiff ("format: 2\nname: T\ntype: riff\nbpm: fast\nmeter: 4/4\nbars: 2\ntuning: H1\nspeed: 3\n\n", errors));
     CHECK (errors.size() == 5); // unknown key, no root, format, bpm, tuning
     for (const auto& e : errors) std::cout << "    " << describe (e, "y.riff") << "\n";
+}
+
+TEST ("text", "what a finger does stands after the articulation, and is timed in beats")
+{
+    std::vector<TextError> errors;
+    const auto riff = parseRiff ("format: 1\nname: T\ntype: solo\nbpm: 120\nmeter: 4/4\nbars: 1\ntuning: standard\nroot: C#1\n\n"
+                                 "1.1.0 3 7 d 0 2 0.6 slide bend=200 over=0.5 back=1.5 vibrato=40 fall=300\n1.3.0 3 9 d 0 1 0.6 vibrato=25\n1.4.0 3 9 d 0 1 0.6 vibrato", errors);
+    CHECK (riff && errors.empty());
+    if (! riff) return;
+    const auto timed = scheduleRiff (*riff, 48000, 0.2f);
+    const auto& s = timed[0].stroke;
+    CHECK (s.art == Articulation::Slide && s.bendCents == 200.0f);
+    CHECK_NEAR ("the bend, s", s.finger.bendSeconds, 0.25, 1e-6);
+    CHECK_NEAR ("back, s", s.finger.backSeconds, 0.75, 1e-6);
+    CHECK (s.finger.shakeCents == 40.0f && s.finger.fallCents == 300.0f);
+    CHECK (riff->events[1].art == Articulation::Vibrato && riff->events[1].shakeCents == 25.0f);
+    CHECK (riff->events[2].art == Articulation::Vibrato && riff->events[2].shakeCents == 0.0f);
 }
 
 TEST ("text", "an odd metre counts its own beats, and a new stroke takes a string over")
@@ -232,5 +254,5 @@ TEST ("text", "parameter IDs are unique and still the published ones")
                   "guitar_level guitar_width bass_level bass_drive bass_low bass_high bass_tone master_amount "
                   "guitar_pickup guitar_takes amp_model cab_model strum_mode bass_hand bass_amp bass_lock "
                   "machine_level machine_sine machine_saw machine_noise machine_octave machine_decay machine_tone "
-                  "keys_play macro_1 macro_2 macro_3 macro_4 macro_5 macro_6 macro_7 macro_8 "); // add at the end, never change
+                  "keys_play macro_1 macro_2 macro_3 macro_4 macro_5 macro_6 macro_7 macro_8 guitar_touch "); // add at the end, never change
 }

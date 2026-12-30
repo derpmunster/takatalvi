@@ -24,6 +24,15 @@ enum class Articulation : std::uint8_t
     Scrape = 9
 };
 
+/** What the finger does while a note rings. All zero is a finger that only holds it. */
+struct Finger
+{
+    float bendSeconds = 0;       ///< how long the stroke's bend takes, or 0 for the usual seventh of a second
+    float backSeconds = 0;       ///< when it starts back to the fret's own pitch, or 0 for never
+    float shakeCents = 0;        ///< how wide a vibrato grows, together with any articulation, or 0 for the articulation's own
+    float fallCents = 0;         ///< how far the pitch slides down as the note is let go
+};
+
 /** One hit on one string. Mouse, MIDI and riffs all become this. String 0 is the LOWEST. */
 struct Stroke
 {
@@ -36,6 +45,7 @@ struct Stroke
     bool up = false;
     float position = 0.2f;       ///< 0 at the bridge to 1 at the neck
     float bendCents = 0.0f;
+    Finger finger {};
 };
 
 /** A riff's stroke with the `palm_depth` knob at `depth`: at 1 as it is written, at 0 without a mute. */

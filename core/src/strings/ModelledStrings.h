@@ -25,6 +25,7 @@ public:
     void reset (std::uint64_t seed) noexcept override;
     void setTuning (const Tuning& t) noexcept override { tuning_ = t; }
     /** The pickup and the hand are part of what a stroke gives its partials, so what rings keeps its own. */
+    void setTouch (float touch) noexcept override { touch_ = touch; }
     void setKind (int kind) noexcept override { if (kind >= 0 && kind < static_cast<int> (kinds_.size())) spec_ = kinds_[static_cast<std::size_t> (kind)]; }
     void stroke (const Stroke&) noexcept override;
     void release (const Release&) noexcept override;
@@ -67,7 +68,9 @@ private:
         double wait = 0, depth = 0;         // seconds before it starts; octaves
         double usual = 0;                   // pushes a second
         double turn = 0, speed = 0, reach = 0; // this push: how far through it is, its own speed, share of the depth
+        double first = 0.6, more = 0.25;    // the first push as a share of the depth, and what each one adds
         int count = 0;
+        bool own = false;                   // the finger's own idea: only for a note that rings alone
         Rng rng;
     };
     /** The edge of the pick dragged along the winding: every turn of the wire is a small knock. */
@@ -99,6 +102,8 @@ private:
         double bend = 0, bendAt = 0, sharp = 0;    // octaves: now, where it is going, and the stroke's own
         double bendStep = 0;                // octaves a tick
         std::int64_t bentAt = 0;            // clock of the last bend()
+        double curve = 1, curveStep = 0, curveFrom = 0, curveTo = 0; // a bend with a time of its own: how far through it is
+        double backIn = 0, fall = 0, handIn = 0; // seconds until it comes back; octaves as it is let go; seconds until the hand is down
         double hz = 0;                      // of the fret, without bends
         bool slides = false, wound = false;
         float struck = 0;                   // level of the last stroke
@@ -122,7 +127,9 @@ private:
     Way touchFinger (int fret) const noexcept;
     Way touchThumb (const Stroke&, double hz) const noexcept;
     void touch (Partials&, int n, const Way&, float* bite) const noexcept;
-    void startShake (Voice&, int string, float velocity) noexcept;
+    void startShake (Voice&, int string, float velocity, double cents, double after) noexcept;
+    void startTouch (Voice&, const Stroke&) noexcept;
+    void curveTo (Voice&, double octaves, double seconds) const noexcept;
     static double shaken (Shake&, double seconds) noexcept;
     void startScrape (Voice&, const Stroke&, float level) noexcept;
     void steerScrape (Scrape&) noexcept;
@@ -139,6 +146,7 @@ private:
     void kick (Voice&, std::int64_t at, int ring, float level) noexcept;
     void burst (Burst&, double hz, double width, double seconds, float level) noexcept;
 
+    float touch_ = 0;
     std::span<const InstrumentSpec* const> kinds_;
     const InstrumentSpec* spec_;
     Tuning tuning_;

@@ -29,6 +29,10 @@ struct RiffEvent
     bool up = false;
     float palm = 0, accent = 0, bendCents = 0;
     Articulation art = Articulation::Open;
+    double over = 0, back = 0;                 ///< of the bend, in beats: how long it takes, and when it goes back; 0 is the usual, and never
+    float shakeCents = 0, fallCents = 0;       ///< as in Finger
+
+    Finger finger (double secondsPerBeat) const noexcept { return { static_cast<float> (over * secondsPerBeat), static_cast<float> (back * secondsPerBeat), shakeCents, fallCents }; }
 };
 
 struct Riff
