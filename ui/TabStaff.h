@@ -39,6 +39,7 @@ public:
         juce::String text;
         float end = 0;             ///< of the trail
         juce::Rectangle<float> carried; ///< the rest of it at the start of the next line of bars, if it is that long
+        juce::Rectangle<float> palm;    ///< below the lines, the higher the tighter; empty for none
         int system = 0, from = -1; ///< from: the note before it on its string, if this one is slid or hammered out of it
         bool slidAway = false;     ///< the next one on its string slides out of it
     };

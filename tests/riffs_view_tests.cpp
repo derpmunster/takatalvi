@@ -6,12 +6,14 @@
 #include <tkt/RiffMidi.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <functional>
 #include <initializer_list>
 #include <memory>
-#include <set>
+#include <optional>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 // The Riffs and the Mix view without a screen: hands and keys as JUCE would send them, and what comes out of it.
@@ -486,4 +488,505 @@ TEST ("views", "what the controllers move is saved as a text file and read again
     picture (r.window, "instrument-mix-wrong-text");
     CHECK (! mix.loadControllers (files.file ("nothing.txt")) && mix.controllersText().isNotEmpty());
     CHECK (! mix.saveControllers (files.folder) && mix.controllersText().isNotEmpty());
+}
+
+//============================================================================== the Riffs view
+namespace {
+
+tkt::Riff riffFrom (const std::string& events, const std::string& name = "Test", const std::string& head = "meter: 4/4\nbars: 4", const std::string& type = "riff", int bpm = 120)
+{
+    std::vector<tkt::TextError> errors;
+    auto r = tkt::parseRiff ("format: 1\nname: " + name + "\ntype: " + type + "\nbpm: " + std::to_string (bpm) + "\ntuning: standard\nroot: C#1\n" + head + "\n\n" + events, errors);
+    for (const auto& e : errors) std::cout << tkt::describe (e, name) << "\n";
+    return r.value();
+}
+
+/** One of everything that a riff can say. */
+tkt::Riff everything()
+{
+    return riffFrom ("1.1.0 9 0 d 0 1 0.7\n1.2.0 9 3 d 0 0.5 0.5 slide\n1.2.480 9 5 d 0 0.5 0.5 hammer\n1.3.0 9 3 d 0 0.5 0.5 pull\n1.3.480 9 0 d 0 0.5 0.8 dead\n1.4.0 5 12 d 0 1 0.5 harmonic\n"
+                     "2.1.0 4 7 d 0 1 0.6 pinch\n2.2.0 3 9 d 0 1 0.6 bend=200\n2.3.0 3 9 u 0 1 0.6 bend=50\n2.4.0 3 9 d 0 1 0.6 bend=-150\n"
+                     "3.1.0 9 1 d 0 3 0.7 vibrato\n3.1.0 8 3 d 0 3 0.7 vibrato\n3.1.0 7 3 d 0 3 0.7 vibrato\n3.4.0 9 12 d 0 0.25 0.5\n3.4.240 9 10 u 0.2 0.25 0.5\n3.4.480 9 12 d 0.6 0.25 0.5\n3.4.720 9 10 u 1 0.25 0.5\n"
+                     "4.1.0 9 7 d 0 1 0.6\n4.2.0 9 4 d 0 1 0.6 slide\n4.3.0 9 0 d 0 2 0.9 scrape",
+                     "Everything");
+}
+
+/** So many riffs of every kind, without a plugin behind them. */
+struct Shelf final : ui::RiffModel
+{
+    explicit Shelf (int riffs = 60)
+    {
+        for (int i = 0; i < riffs; ++i)
+        {
+            const bool slow = i % 3 == 0, eighths = i % 4 == 0;
+            guitars.push_back (riffFrom ("1.1.0 9 0 d 1 1 0.5\n1.3.0 9 5 d 0 1 0.7", (slow ? "Slow " : "Fast ") + std::to_string (i + 1), eighths ? "meter: 7/8\nbars: 2" : "meter: 4/4\nbars: 1", i % 10 == 9 ? "solo" : "riff", 90 + i));
+            if (i % 2 == 0) basses.push_back (riffFrom ("1.1.0 5 0 d 0 1 0.5", "Low " + std::to_string (i + 1), "meter: 4/4\nbars: 1", "bass"));
+            else            basses.push_back (std::nullopt);
+        }
+    }
+    int count() const override { return static_cast<int> (guitars.size()); }
+    const tkt::Riff& guitar (int i) const override { return guitars[static_cast<std::size_t> (i)]; }
+    const tkt::Riff* bass (int i) const override { const auto& b = basses[static_cast<std::size_t> (i)]; return b ? &*b : nullptr; }
+    int chosen() const override { return place; }
+    void choose (int i) override { if (i != place) { place = i; ++choices; sendSynchronousChangeMessage(); } }
+    void hold (bool down) override { held = down; ++holds; if (! down) at = -1; }
+    double position() const override { return at; }
+
+    std::vector<tkt::Riff> guitars;
+    std::vector<std::optional<tkt::Riff>> basses;
+    int place = -1, choices = 0, holds = 0;
+    bool held = false;
+    double at = -1;
+};
+
+int overlapsOf (const std::vector<juce::Rectangle<float>>& areas)
+{
+    int n = 0;
+    for (std::size_t i = 0; i < areas.size(); ++i)
+        for (std::size_t k = 0; k < i; ++k) n += areas[i].intersects (areas[k]);
+    return n;
+}
+
+} // namespace
+
+TEST ("views", "sixty riffs are found by a word, a tempo or a metre, and chosen by hand and by key")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    ui::LookAndFeel look;
+    Shelf shelf;
+    ui::RiffsView view (shelf);
+    view.setLookAndFeel (&look);
+    view.setVisible (true);
+    CHECK (view.shown().size() == 60 && view.list().getSelectedRow() == -1 && ! view.playButton().isEnabled() && ! view.saveButton().isEnabled() && view.staff().riff() == nullptr);
+    CHECK (view.list().getAccessibilityHandler() == nullptr || view.list().getTitle() == "Riffs");
+    picture (view, "riffs-sixty");
+
+    const auto find = [&] (const char* words) { view.search().setText (words); view.search().onTextChange(); return view.shown().size(); };
+    CHECK (find ("slow") == 20 && find ("SLOW 7/8") == 5 && find ("bass") == 30 && find ("solo") == 6 && find ("149") == 1 && find ("  ") == 60);
+    CHECK (find ("149 fast") == 1 && find ("slow 149") == 0 && find ("fast") == 40);
+    for (const int i : view.shown()) CHECK (juce::String (shelf.guitar (i).name).startsWith ("Fast"));
+    CHECK (find ("no such thing") == 0 && view.searchKey (down) && shelf.place == -1);
+    picture (view, "riffs-found-none");
+
+    // Type, go down, walk through what was found, play.
+    CHECK (find ("solo") == 6 && view.searchKey (down) && shelf.place == 9 && view.list().getSelectedRow() == 0);
+    CHECK (view.list().keyPressed (down) && shelf.place == 19 && view.list().keyPressed (KeyPress (KeyPress::endKey)) && shelf.place == 59 && view.list().keyPressed (up) && shelf.place == 49);
+    CHECK (view.list().keyPressed (enter) && shelf.held && view.isPlaying() && view.list().keyPressed (enter) && ! shelf.held);
+    CHECK (view.staff().riff() == &shelf.guitar (49) && ! view.bassButton().isEnabled());
+    picture (view, "riffs-found");
+
+    // The one that is chosen stays chosen when the search changes, also while it is not in sight.
+    CHECK (view.searchKey (escape) && view.search().isEmpty() && ! view.searchKey (escape) && view.shown().size() == 60 && shelf.place == 49 && view.list().getSelectedRow() == 49);
+    CHECK (find ("slow") == 20 && shelf.place == 49 && view.list().getSelectedRow() == -1 && view.staff().riff() == &shelf.guitar (49));
+    find ("");
+    const int before = shelf.choices;
+    shelf.choose (4); // a project was opened
+    CHECK (shelf.choices == before + 1 && view.list().getSelectedRow() == 4 && view.staff().riff() == &shelf.guitar (4) && view.bassButton().isEnabled());
+
+    // The bass line, for as long as there is one.
+    view.bassButton().onClick();
+    CHECK (view.staff().riff() == shelf.bass (4) && view.bassButton().getToggleState() && ! view.guitarButton().getToggleState());
+    shelf.choose (5);
+    CHECK (view.staff().riff() == &shelf.guitar (5) && view.guitarButton().getToggleState());
+    shelf.choose (6);
+    CHECK (view.staff().riff() == shelf.bass (6));
+    view.guitarButton().onClick();
+    CHECK (view.staff().riff() == &shelf.guitar (6));
+    view.setLookAndFeel (nullptr);
+}
+
+TEST ("views", "a riff as tab: every note on its string and in its bar, and nothing on top of anything else")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    std::vector<tkt::Riff> riffs { everything(), riffFrom ("1.1.0 9 0 d 0 32 0.9", "Long", "meter: 4/4\nbars: 8"), riffFrom ("1.1.0 9 24 d 0 0.125 0.9\n1.1.120 9 23 d 0 0.125 0.9\n1.1.240 8 22 u 0 0.125 0.9 pinch\n1.1.360 7 22 u 0 0.125 0.9 pinch\n1.4.840 9 22 u 0 0.125 0.9", "Fast", "meter: 4/4\nbars: 3"),
+                                   riffFrom ("1.1.0 9 0 d 0 0.25 0.5\n1.1.240 9 2 d 0 0.25 0.5\n2.4.0 9 0 d 0 3 0.9\n4.4.0 8 0 d 0 5 0.9\n6.4.0 9 2 d 0 3 0.9", "Tied", "meter: 4/4\nbars: 8") };
+    for (const auto& e : Riffs::all()) { riffs.push_back (e.guitar); if (e.bass) riffs.push_back (*e.bass); }
+    ui::TabStaff staff;
+    int lines = 0, carried = 0;
+    for (const auto& r : riffs)
+        for (const auto& [w, h] : { std::pair { 840, 540 }, { 780, 400 }, { 1500, 900 }, { 840, 2000 } })
+        {
+            staff.show (&r);
+            staff.fit (w, h);
+            lines += staff.numSystems();
+            const auto& notes = staff.notes();
+            CHECK (notes.size() == r.events.size() && staff.getWidth() == w && staff.numSystems() == (r.bars + staff.barsPerSystem() - 1) / staff.barsPerSystem());
+            CHECK (staff.lineY (0, 0) - staff.lineY (0, r.tuning.strings - 1) >= 11.0f * static_cast<float> (r.tuning.strings - 1) - 0.1f); // the lowest string at the bottom
+            std::vector<juce::Rectangle<float>> numbers, words;
+            int wrong = 0;
+            for (std::size_t i = 0; i < notes.size(); ++i)
+            {
+                const auto& n = notes[i];
+                const auto& e = r.events[i];
+                const int bar = static_cast<int> (e.start / r.beatsPerBar + 1e-9);
+                wrong += n.system != bar / staff.barsPerSystem() || std::abs (n.number.getCentreY() - staff.lineY (n.system, e.string)) > 0.01f || ! staff.getLocalBounds().toFloat().contains (n.number);
+                wrong += n.end > static_cast<float> (w) || ! staff.systemAt (e.start).toFloat().contains (n.number);
+                wrong += e.art != tkt::Articulation::Dead && e.art != tkt::Articulation::Scrape && ! n.text.containsWholeWord (juce::String (e.fret));
+                if (i > 0 && e.start > r.events[i - 1].start && n.system == notes[i - 1].system) wrong += n.number.getCentreX() < notes[i - 1].number.getCentreX() + 16;
+                // A note over the end of a line goes on in the next one.
+                const double over = e.start + e.length - (n.system + 1) * staff.barsPerSystem() * r.beatsPerBar;
+                const bool taken = std::any_of (r.events.begin() + static_cast<std::ptrdiff_t> (i) + 1, r.events.end(), [&] (const auto& o) { return o.string == e.string && o.start < e.start + e.length - 1e-9; });
+                if (std::abs (over) > 0.4) wrong += n.carried.isEmpty() != (over < 0 || n.system + 1 == staff.numSystems() || taken);
+                carried += ! n.carried.isEmpty();
+                numbers.push_back (n.number.reduced (0.5f, n.number.getHeight() * 0.12f)); // digits have nothing hanging down
+            }
+            std::size_t moments = 0;
+            for (std::size_t i = 0; i < r.events.size(); ++i) moments += i == 0 || r.events[i].start > r.events[i - 1].start;
+            CHECK (staff.signs().size() == moments);
+            for (const auto& s : staff.signs())
+                if (s.word.isNotEmpty()) { words.push_back (s.wordArea); wrong += s.wordArea.getRight() > static_cast<float> (w); }
+            CHECK (wrong == 0 && overlapsOf (numbers) == 0 && overlapsOf (words) == 0);
+        }
+    std::cout << "    " << riffs.size() << " riffs in four sizes, " << lines << " lines of bars, " << carried << " notes held over the end of one\n";
+    CHECK (carried > 0);
+
+    // Every sign of everything().
+    const auto all = everything();
+    staff.show (&all);
+    staff.fit (840, 540);
+    const auto& notes = staff.notes();
+    const auto& signs = staff.signs();
+    juce::StringArray texts, words;
+    for (const auto& n : notes) texts.add (n.text);
+    for (const auto& s : signs) if (s.word.isNotEmpty()) words.add (s.word);
+    CHECK (texts.joinIntoString (" ") == "0 3 5 3 x <12> [7] 9 9 9 1 3 3 12 10 12 10 7 4 x");
+    std::cout << "    " << texts.joinIntoString (" ") << " / " << words.joinIntoString (" ") << "\n";
+    CHECK (words.joinIntoString (" ") == "H P Harm. P.H. Scrape");
+    CHECK (notes[1].from == 0 && notes[2].from == 1 && notes[3].from == 2 && notes[4].from == -1 && notes[18].from == 17 && notes[0].slidAway && ! notes[1].slidAway);
+    CHECK (! signs[1].stroke && ! signs[2].stroke && ! signs[3].stroke && signs[0].stroke && ! signs[0].up && signs[0].accent == 1 && signs[4].accent == 2 && signs[1].accent == 0);
+    CHECK (signs[8].up && signs[10].stroke && ! signs[10].up);
+    CHECK (ui::TabStaff::bendText (200) == "full" && ui::TabStaff::bendText (100) == ui::text ("½") && ui::TabStaff::bendText (-150) == "-" + ui::text ("¾") && ui::TabStaff::bendText (300) == "1" + ui::text ("½") && ui::TabStaff::bendText (400) == "2");
+    for (int i = 1; i < 4; ++i) CHECK (notes[static_cast<std::size_t> (i - 1)].end <= notes[static_cast<std::size_t> (i)].number.getX());
+}
+
+TEST ("views", "a place moves along the tab, evenly, and the view follows it before it is needed")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    Shelf shelf (2);
+    std::string many;
+    for (int bar = 1; bar <= 32; ++bar)
+        for (int beat = 1; beat <= 4; ++beat)
+            for (int tick = 0; tick < 960; tick += 240) many += std::to_string (bar) + "." + std::to_string (beat) + "." + std::to_string (tick) + " 9 " + std::to_string ((bar * 3 + beat) % 13) + (tick % 480 ? " u" : " d") + " 0.8 0.25 0.5\n";
+    shelf.guitars.push_back (riffFrom (many, "Many bars", "meter: 4/4\nbars: 32"));
+    shelf.basses.push_back (riffFrom ("1.1.0 5 0 d 0 4 0.5\n2.1.0 5 3 d 0 4 0.5", "Short bass", "meter: 4/4\nbars: 2", "bass"));
+    ui::RiffsView view (shelf);
+    view.setVisible (true);
+    shelf.choose (2);
+    auto& staff = view.staff();
+    auto& sheet = view.sheet();
+    CHECK (staff.getHeight() > 2 * sheet.getHeight() && staff.getWidth() <= sheet.getMaximumVisibleWidth()); // the scroll bar covers nothing
+    std::cout << "    " << staff.numSystems() << " lines of " << staff.barsPerSystem() << " bars, " << staff.getHeight() << " pixels in a window of " << sheet.getHeight() << "\n";
+
+    view.play (true);
+    int unseen = 0, uneven = 0, frames = 0, jumps = 0, lastY = 0;
+    double lastX = -1;
+    for (shelf.at = 0; shelf.at < 127.9; shelf.at += 3.0 / 60, ++frames) // 180 beats a minute
+    {
+        view.advance (1.0 / 60);
+        CHECK (juce::exactlyEqual (staff.place(), shelf.at));
+        const auto bars = staff.systemAt (shelf.at);
+        const auto seen = sheet.getViewArea();
+        unseen += ! seen.contains (bars.withTrimmedBottom (6).withTrimmedTop (12)) && std::fmod (shelf.at, 4.0 * staff.barsPerSystem()) > 1.5; // half a second to get there
+        const double x = static_cast<double> (staff.xAt (shelf.at));
+        if (lastX >= 0 && x > lastX) uneven += std::abs (x - lastX - static_cast<double> (staff.xAt (1) - staff.xAt (0)) * 0.05) > 0.01;
+        lastX = x;
+        jumps += std::abs (sheet.getViewPositionY() - lastY) > 200;
+        lastY = sheet.getViewPositionY();
+        for (std::size_t i = 0; i < staff.notes().size(); i += 7) // the notes that are lit
+            CHECK (staff.sounds (static_cast<int> (i)) == (shelf.at >= shelf.guitar (2).events[i].start && shelf.at < shelf.guitar (2).events[i].start + 0.25));
+    }
+    CHECK_NEAR ("frames in which the bars that play were not in sight", unseen, 0, 0);
+    CHECK (uneven == 0 && frames > 2500 && jumps == 0 && sheet.getViewPositionY() > staff.getHeight() / 2);
+    shelf.at = 0.5; // round again
+    for (int i = 0; i < 60; ++i) view.advance (1.0 / 60);
+    CHECK (sheet.getViewPositionY() == 0);
+
+    // The bass line is shorter and goes round by itself.
+    view.showBass (true);
+    shelf.at = 13;
+    view.advance (0.02);
+    CHECK (juce::exactlyEqual (staff.place(), 5.0) && ! staff.sounds (0) && staff.sounds (1));
+    view.play (false);
+    view.advance (0.02);
+    CHECK (staff.place() < 0 && ! staff.sounds (1));
+}
+
+TEST ("views", "the button holds the riff and lets go when the view hides, closes or goes, and when somebody stops the sound")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    Shelf shelf;
+    juce::Component outer, inner;
+    outer.setVisible (true);
+    outer.addAndMakeVisible (inner);
+    {
+        ui::RiffsView view (shelf);
+        inner.addAndMakeVisible (view);
+        view.play (true);
+        CHECK (! view.isPlaying() && shelf.holds == 0); // nothing is chosen
+        shelf.choose (3);
+        view.playButton().onClick();
+        CHECK (shelf.held && view.isPlaying() && view.playButton().getButtonText() == "Stop" && view.playButton().getToggleState());
+        view.play (true);
+        CHECK (shelf.holds == 1);
+        view.playButton().onClick();
+        CHECK (! shelf.held && view.playButton().getButtonText() == "Play");
+
+        const auto stops = [&] (const char* what, const std::function<void()>& act, const std::function<void()>& back)
+        {
+            view.play (true);
+            CHECK (shelf.held);
+            act();
+            if (shelf.held) std::cout << "    still held after: " << what << "\n";
+            CHECK (! shelf.held && ! view.isPlaying());
+            back();
+        };
+        stops ("another tab", [&] { view.setVisible (false); }, [&] { view.setVisible (true); });
+        stops ("the window hides", [&] { outer.setVisible (false); }, [&] { outer.setVisible (true); });
+        stops ("something between them hides", [&] { inner.setVisible (false); }, [&] { inner.setVisible (true); });
+
+        // All notes off, or a host that starts anew.
+        view.play (true);
+        shelf.at = 1;
+        view.advance (0.02);
+        shelf.at = -1;
+        for (int i = 0; i < 5; ++i) view.advance (0.02);
+        CHECK (view.isPlaying()); // it may only be on its way
+        for (int i = 0; i < 20; ++i) view.advance (0.02);
+        CHECK (! view.isPlaying() && ! shelf.held);
+
+        // Nobody plays anything.
+        view.play (true);
+        for (int i = 0; i < 30; ++i) view.advance (0.05);
+        CHECK (view.isPlaying());
+        for (int i = 0; i < 20; ++i) view.advance (0.05);
+        CHECK (! view.isPlaying() && ! shelf.held && view.message().isNotEmpty());
+
+        // Another riff while it plays goes on, as the riff key does.
+        view.play (true);
+        shelf.choose (7);
+        CHECK (shelf.held && view.isPlaying());
+    }
+    CHECK (! shelf.held);
+
+    // And with the plugin behind it, as far as the sound.
+    if (! isInstrument) return;
+    Room r (ui::Window::View::Riffs);
+    r.p.riffs().choose (1);
+    auto& view = *r.window.riffs();
+    const auto starts = [&] { view.play (true); const float loud = r.run (100); view.advance (0.02); CHECK (loud > 0.05f && r.p.riffs().position() >= 0); };
+    const auto silent = [&] { r.run (300); const float left_ = r.run (20); CHECK (left_ < 1.0e-4f && r.p.riffs().position() < 0); };
+    starts();
+    r.window.show (ui::Window::View::Mix);
+    silent();
+    r.window.show (ui::Window::View::Riffs);
+    starts();
+    r.window.setVisible (false);
+    silent();
+    r.window.setVisible (true);
+    starts();
+    r.run (1, { juce::MidiMessage::allNotesOff (1) });
+    for (int i = 0; i < 40; ++i) { r.run (2); view.advance (0.02); }
+    CHECK (! view.isPlaying());
+    silent();
+    auto second = std::make_unique<ui::Window> (r.p, r.p.boards(), r.p.parts());
+    second->setVisible (true);
+    second->show (ui::Window::View::Riffs);
+    second->riffs()->play (true);
+    CHECK (r.run (100) > 0.05f);
+    second = nullptr;
+    silent();
+}
+
+TEST ("views", "one line says which keys play the riff, and they do")
+{
+    if (! isInstrument) return;
+    Room r (ui::Window::View::Riffs);
+    r.p.riffs().choose (0);
+    for (const int key : { 0, 12, 23, 24 })
+    {
+        r.run (40, { juce::MidiMessage::noteOn (1, key, 1.0f) });
+        CHECK ((r.p.riffs().position() >= 0) == (key < tkt::Engine::kRiffKeys) && tkt::Engine::kRiffKeys == 24 && tkt::Engine::kRiffHome == 12);
+        r.run (4, { juce::MidiMessage::noteOff (1, key) });
+        CHECK (r.p.riffs().position() < 0);
+    }
+}
+
+TEST ("views", "the riff goes out as a MIDI file: saved, dragged, and tidied away later")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    Scratch files;
+    Shelf shelf;
+    ui::RiffsView view (shelf);
+    std::vector<juce::File> dragged;
+    view.dragOut = [&] (const juce::File& f) { dragged.push_back (f); return true; };
+    const auto bytesOf = [] (const tkt::Riff& riff) { const auto b = tkt::writeMidiFile (tkt::riffToMidi (riff)); return juce::MemoryBlock (b.data(), b.size()); };
+    const auto read = [] (const juce::File& f) { juce::MemoryBlock b; f.loadFileAsData (b); return b; };
+    CHECK (! view.startDrag() && ! view.saveTo (files.file ("nothing.mid")) && dragged.empty());
+
+    shelf.choose (4);
+    CHECK (view.saveTo (files.file ("My riff.mid")) && read (files.file ("My riff.mid")) == bytesOf (shelf.guitar (4)) && view.message() == "My riff.mid is saved");
+    for (int i = 0; i < 600; ++i) view.advance (0.01);
+    CHECK (view.message().isEmpty());
+    CHECK (! view.saveTo (files.folder) && view.message().isNotEmpty());
+
+    // One drag of the handle is one file, however far it goes. A click is none.
+    auto& handle = view.handle();
+    const Point<int> at (20, 10);
+    handle.mouseDown (mouse (handle, at, at));
+    handle.mouseUp (mouse (handle, at, at));
+    CHECK (dragged.empty());
+    handle.mouseDown (mouse (handle, at, at));
+    for (int x = 2; x < 60; x += 4) handle.mouseDrag (mouse (handle, at.translated (x, 0), at));
+    handle.mouseUp (mouse (handle, at.translated (60, 0), at));
+    CHECK (dragged.size() == 1 && dragged[0].getFileName() == "Fast 5.mid" && read (dragged[0]) == bytesOf (shelf.guitar (4)));
+
+    // The bass line is a file of its own.
+    view.showBass (true);
+    CHECK (view.startDrag() && dragged.size() == 2 && dragged[1] != dragged[0] && read (dragged[1]) == bytesOf (*shelf.bass (4)) && view.message().isNotEmpty());
+    CHECK (ui::riffFiles::nameOf (riffFrom ("1.1.0 9 0 d 0 1 0.5", "a/b: c?")).containsAnyOf ("/:?") == false);
+
+    // What is an hour old goes when the next one comes. What was dragged just now stays, because a host may still copy it.
+    const auto old = ui::riffFiles::folder().getChildFile ("Old.mid");
+    old.replaceWithText ("x");
+    old.setLastModificationTime (juce::Time::getCurrentTime() - juce::RelativeTime::minutes (61));
+    CHECK (view.startDrag() && ! old.existsAsFile() && dragged[0].existsAsFile() && dragged[1].existsAsFile());
+    for (const auto& f : dragged) f.deleteFile();
+}
+
+TEST ("views", "a riff that plays draws only what moves, and the same as if it drew everything")
+{
+    /** What a screen would draw again. */
+    struct Dirt final : juce::CachedComponentImage
+    {
+        explicit Dirt (juce::RectangleList<int>& l, juce::Component& c) : list (l), view (c) {}
+        void paint (juce::Graphics& g) override { view.paintEntireComponent (g, true); }
+        bool invalidateAll() override { list = view.getLocalBounds(); return true; }
+        bool invalidate (const juce::Rectangle<int>& r) override { list.add (r); return true; }
+        void releaseResources() override {}
+        juce::RectangleList<int>& list;
+        juce::Component& view;
+    };
+    if (! isInstrument) return;
+    Room r (ui::Window::View::Riffs);
+    r.p.riffs().choose (1);
+    auto& view = *r.window.riffs();
+    Shelf shelf (1);
+    shelf.guitars[0] = r.p.riffs().guitar (1);
+    ui::RiffsView own (shelf); // moved by hand
+    own.setLookAndFeel (&r.window.getLookAndFeel());
+    own.setVisible (true);
+    own.setBounds (view.getBounds());
+    shelf.choose (0);
+    own.play (true);
+    juce::RectangleList<int> dirty;
+    own.setCachedComponentImage (new Dirt (dirty, own));
+    for (const float scale : { 1.0f, 2.0f })
+    {
+        const auto blank = [&] { return juce::Image (juce::Image::ARGB, juce::roundToInt (scale * static_cast<float> (own.getWidth())), juce::roundToInt (scale * static_cast<float> (own.getHeight())), true, juce::SoftwareImageType()); };
+        const auto draw = [&] (juce::Image& image, const juce::RectangleList<int>& where)
+        {
+            juce::Graphics g (image);
+            juce::RectangleList<int> pixels; // as a window hands it on
+            for (const auto& area : where) pixels.add (area * juce::roundToInt (scale));
+            g.reduceClipRegion (pixels);
+            g.addTransform (juce::AffineTransform::scale (scale));
+            const auto start = juce::Time::getMillisecondCounterHiRes();
+            own.paintEntireComponent (g, true);
+            return juce::Time::getMillisecondCounterHiRes() - start;
+        };
+        auto shown = blank();
+        double whole = 1e9;
+        shelf.at = 0;
+        own.advance (0.02);
+        for (int i = 0; i < 8; ++i) whole = juce::jmin (whole, draw (shown, own.getLocalBounds()));
+        dirty.clear();
+        double sum = 0, most = 0;
+        int frames = 0, different = 0;
+        for (shelf.at = 0.03; shelf.at < 24; shelf.at += 0.03, ++frames) // 108 beats a minute, 60 pictures a second
+        {
+            own.advance (1.0 / 60);
+            const double cost = dirty.isEmpty() ? 0 : draw (shown, dirty);
+            dirty.clear();
+            sum += cost;
+            most = juce::jmax (most, cost);
+            if (frames % 97 != 0) continue;
+            auto again = blank();
+            draw (again, own.getLocalBounds());
+            const juce::Image::BitmapData a (shown, juce::Image::BitmapData::readOnly), b (again, juce::Image::BitmapData::readOnly);
+            for (int y = 0; y < a.height; ++y)
+                for (int x = 0; x < a.width * a.pixelStride; ++x) different = juce::jmax (different, std::abs (a.getLinePointer (y)[x] - b.getLinePointer (y)[x]));
+        }
+        std::cout << "    at " << 100 * scale << " %: the whole view " << whole << " ms, a picture while it plays " << sum / frames << " ms, at the most " << most << " ms\n";
+        CHECK_NEAR ("steps of 255 by which a pixel differs from a whole picture", different, 0, 4); // the edges of clipped shapes are rounded
+        CHECK (sum / frames < 0.25 * whole);
+    }
+    own.play (false);
+    shelf.at = -1;
+    own.advance (0.02);
+    dirty.clear();
+    for (int i = 0; i < 100; ++i) own.advance (0.02);
+    CHECK (dirty.isEmpty()); // nothing moves: nothing is drawn
+    own.setLookAndFeel (nullptr);
+
+    auto& mix = r.window.mix();
+    r.window.show (ui::Window::View::Mix);
+    juce::Image image (juce::Image::ARGB, mix.getWidth() * 2, mix.getHeight() * 2, true, juce::SoftwareImageType());
+    double best = 1e9;
+    for (int i = 0; i < 8; ++i)
+    {
+        juce::Graphics g (image);
+        g.addTransform (juce::AffineTransform::scale (2));
+        const auto start = juce::Time::getMillisecondCounterHiRes();
+        mix.paintEntireComponent (g, true);
+        best = juce::jmin (best, juce::Time::getMillisecondCounterHiRes() - start);
+    }
+    std::cout << "    the whole Mix view at 200 %: " << best << " ms\n";
+}
+
+TEST ("views", "the Riffs view at every size, for a person to look at")
+{
+    if (! isInstrument)
+    {
+        Room r;
+        CHECK (r.window.riffs() == nullptr);
+        return;
+    }
+    Room r (ui::Window::View::Riffs);
+    auto& view = *r.window.riffs();
+    picture (r.window, "riffs-none");
+    for (int i = 0; i < 3; ++i)
+    {
+        r.p.riffs().choose (i);
+        r.messages();
+        view.showBass (i == 2);
+        view.staff().setPlace (9.6);
+        picture (r.window, "riffs-" + std::to_string (i));
+    }
+    view.showBass (false);
+    r.p.riffs().choose (0);
+    r.messages();
+    for (const auto& [w, h, name] : kSizes)
+    {
+        r.window.setSize (w, h);
+        std::vector<juce::Rectangle<float>> areas;
+        for (auto* c : std::initializer_list<juce::Component*> { &view.search(), &view.list(), &view.playButton(), &view.guitarButton(), &view.bassButton(), &view.handle(), &view.saveButton(), &view.sheet() })
+        {
+            areas.push_back (c->getBounds().toFloat());
+            CHECK (view.getLocalBounds().contains (c->getBounds()));
+            if (auto* t = dynamic_cast<ui::TextButton*> (c)) CHECK (t->getWidth() >= t->idealWidth() - 2);
+        }
+        CHECK (overlapsOf (areas) == 0 && view.playButton().getX() > view.sheet().getX() + 300); // room for the name of the riff
+        CHECK (view.staff().getWidth() <= view.sheet().getMaximumVisibleWidth());
+        picture (r.window, "riffs" + name + (name.empty() ? "-first" : ""), h > 1000 ? 1.0f : 2.0f);
+    }
+
+    Shelf shelf (1);
+    shelf.guitars[0] = everything();
+    ui::RiffsView own (shelf);
+    own.setLookAndFeel (&r.window.getLookAndFeel());
+    own.setVisible (true);
+    shelf.choose (0);
+    own.staff().setPlace (1.2);
+    picture (own, "riffs-everything");
+    own.setLookAndFeel (nullptr);
 }

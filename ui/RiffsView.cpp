@@ -222,12 +222,13 @@ void RiffsView::selectedRowsChanged (int row)
     refresh();
 }
 
-bool RiffsView::keyPressed (const KeyPress& key, juce::Component*)
+bool RiffsView::searchKey (const KeyPress& key)
 {
     if (key == KeyPress (KeyPress::escapeKey))
     {
         if (search_.isEmpty()) return false;
-        search_.setText ({});
+        search_.setText ({}, juce::dontSendNotification);
+        filter();
         return true;
     }
     if (key == KeyPress (KeyPress::downKey) || key == KeyPress (KeyPress::returnKey))

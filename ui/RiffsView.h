@@ -34,6 +34,10 @@ public:
     /** Moves everything on by this much time. The screen's own clock calls it, and a test may. */
     void advance (double seconds);
 
+    /** What a key does in the search field before it writes anything: Down and Return go on to the list, and Escape
+        empties it. */
+    bool searchKey (const juce::KeyPress&);
+
     /** Writes the part that is shown. */
     bool saveTo (const juce::File&);
     /** Starts to drag the part that is shown out of the window. False if there is none, or if it cannot be written. */
@@ -77,7 +81,7 @@ private:
     void listBoxItemDoubleClicked (int, const juce::MouseEvent&) override { play (true); }
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
-    bool keyPressed (const juce::KeyPress&, juce::Component*) override; ///< in the search field
+    bool keyPressed (const juce::KeyPress& key, juce::Component*) override { return searchKey (key); }
     using juce::Component::keyPressed;
 
     void filter();

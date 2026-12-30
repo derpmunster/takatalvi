@@ -161,7 +161,7 @@ void TabStaff::layOut()
         {
             auto& before = notes_[static_cast<std::size_t> (mine)];
             const auto& was = riff_->events[static_cast<std::size_t> (mine)];
-            if (was.start + was.length > e.start && before.system == n.system) before.end = juce::jmin (before.end, n.number.getX() - 2);
+            if (was.start + was.length > e.start - 1e-6 && before.system == n.system) before.end = juce::jmin (before.end, n.number.getX() - 2);
             if (isLegato (e) && was.start + was.length > e.start - 1e-6) n.from = mine;
             before.slidAway = n.from >= 0 && e.art == Articulation::Slide && before.system == n.system;
         }
@@ -181,6 +181,14 @@ void TabStaff::layOut()
         s.accent = juce::jmax (s.accent, e.accent >= stronger ? 2 : e.accent >= strong ? 1 : 0);
         if (s.word.isEmpty()) s.word = word (e);
     }
+
+    for (std::size_t i = 0; i < notes_.size(); ++i) // when all their ends are known
+        if (const float palm = riff_->events[i].palm; palm > 0)
+        {
+            auto& n = notes_[i];
+            const float x = n.number.getCentreX() - 4, h = 1.5f + (palmHeight - 1.5f) * palm;
+            n.palm = { x, lineY (n.system, 0) + belowLines + palmHeight - h, juce::jmax (6.0f, n.end + 2 - x), h };
+        }
 
     // A word that would run into the one before it is left out where that says the same.
     const auto f = font (11.5f, true);
@@ -223,7 +231,7 @@ void TabStaff::repaintNote (int event)
 {
     const auto& n = notes_[static_cast<std::size_t> (event)];
     repaint (n.number.withRight (juce::jmax (n.number.getRight(), n.end + 1)).expanded (1.5f).getSmallestIntegerContainer());
-    if (! n.carried.isEmpty()) repaint (n.carried.getSmallestIntegerContainer());
+    for (const auto& r : { n.carried, n.palm }) if (! r.isEmpty()) repaint (r.expanded (1).getSmallestIntegerContainer());
 }
 
 void TabStaff::setPlace (double beats)
@@ -300,16 +308,12 @@ void TabStaff::paintSystem (juce::Graphics& g, int system, juce::Rectangle<float
         if (n.system == system && from < clip.getRight() && juce::jmax (n.end, n.number.getRight() + 34) > clip.getX()) paintNote (g, static_cast<int> (i));
     }
 
-    // the palm: the higher, the tighter
     for (std::size_t i = 0; i < notes_.size(); ++i)
-    {
-        const auto& e = riff_->events[i];
-        const auto& n = notes_[i];
-        if (n.system != system || e.palm <= 0) continue;
-        const float x = n.number.getCentreX() - 4, h = 1.5f + (palmHeight - 1.5f) * e.palm;
-        g.setColour (sounds (static_cast<int> (i)) ? colours::accent : colours::faint);
-        g.fillRect (x, palmTop + palmHeight - h, juce::jmax (6.0f, n.end + 2 - x), h);
-    }
+        if (notes_[i].system == system && ! notes_[i].palm.isEmpty())
+        {
+            g.setColour (sounds (static_cast<int> (i)) ? colours::accent : colours::faint);
+            g.fillRect (notes_[i].palm);
+        }
 
     if (place_ >= 0 && static_cast<int> (place_ / beatsPerSystem()) == system)
     {
