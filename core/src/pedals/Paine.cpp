@@ -13,6 +13,8 @@ class Paine final : public DrivePedal<5>
     enum { Squeeze, Attack, Release, Blend, Level };
 
 public:
+    bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const Paine&> (other); return true; }
+
     Paine() noexcept : DrivePedal (PedalType::Paine, Level) {}
 
     void prepare (double sampleRate, int) override

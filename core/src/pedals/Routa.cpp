@@ -12,6 +12,8 @@ namespace {
 class Routa final : public DrivePedal<4, 2>
 {
 public:
+    bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const Routa&> (other); return true; }
+
     Routa() noexcept : DrivePedal (PedalType::Routa) {}
 
     void prepare (double sampleRate, int) override

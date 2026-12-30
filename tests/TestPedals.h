@@ -26,6 +26,14 @@ struct Base : tkt::Processor
     double rate = 48000;
 };
 
+/** Leaves the sound as it is. */
+struct Nothing final : Base<Nothing>
+{
+    void prepare (double, int) override {}
+    void reset() noexcept override {}
+    void process (float*, float*, int, const tkt::Context&) noexcept override {}
+};
+
 /** Memory of the level: attack 15 ms, release 150 ms, 4 to 1 over -30 dBFS, 9 dB of make-up gain. */
 struct Squeezer final : Base<Squeezer>
 {
@@ -137,6 +145,7 @@ inline std::unique_ptr<tkt::Processor> make (tkt::PedalType t)
         case tkt::PedalType::Napa:     return std::make_unique<Ringer> (900);
         case tkt::PedalType::Kaiku:
         case tkt::PedalType::Usva:     return std::make_unique<Echo>();
+        case tkt::PedalType::Isku:     return std::make_unique<Nothing>();
         default:                       return tkt::makePedal (t);
     }
 }

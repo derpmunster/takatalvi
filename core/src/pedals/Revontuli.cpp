@@ -11,6 +11,8 @@ namespace {
 class Revontuli final : public Processor
 {
 public:
+    bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const Revontuli&> (other); return true; }
+
     void prepare (double sampleRate, int) override
     {
         rate_ = sampleRate;

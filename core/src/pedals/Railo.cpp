@@ -282,6 +282,8 @@ class Railo final : public DrivePedal<4>
     enum { Down, Up, Dry, Tone };
 
 public:
+    bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const Railo&> (other); return true; }
+
     Railo() noexcept : DrivePedal (PedalType::Railo) {}
 
     void prepare (double sampleRate, int) override

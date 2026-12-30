@@ -13,6 +13,8 @@ class Isku final : public DrivePedal<4>
     enum { Strike, Body, Focus, Level };
 
 public:
+    bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const Isku&> (other); return true; }
+
     Isku() noexcept : DrivePedal (PedalType::Isku, Level) {}
 
     void prepare (double sampleRate, int) override

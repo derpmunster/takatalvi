@@ -15,6 +15,8 @@ class Ahjo final : public DrivePedal<5, 2>
     enum { Gain, Low, Mid, High, Level };
 
 public:
+    bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const Ahjo&> (other); return true; }
+
     Ahjo() noexcept : DrivePedal (PedalType::Ahjo, Level) {}
 
     void prepare (double sampleRate, int) override

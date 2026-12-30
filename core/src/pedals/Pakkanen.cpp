@@ -14,6 +14,8 @@ class Pakkanen final : public DrivePedal<4, 2>
     enum { Drive, Tone, Tight, Level };
 
 public:
+    bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const Pakkanen&> (other); return true; }
+
     Pakkanen() noexcept : DrivePedal (PedalType::Pakkanen, Level, 15) {}
 
     void prepare (double sampleRate, int) override

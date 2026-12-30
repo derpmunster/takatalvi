@@ -14,6 +14,8 @@ class Halla final : public DrivePedal<5>
     enum { Fuzz, Tear, Body, Tone, Level };
 
 public:
+    bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const Halla&> (other); return true; }
+
     Halla() noexcept : DrivePedal (PedalType::Halla, Level) {}
 
     void prepare (double sampleRate, int) override

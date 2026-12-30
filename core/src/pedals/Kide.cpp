@@ -14,6 +14,8 @@ namespace {
 class Kide final : public Processor
 {
 public:
+    bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const Kide&> (other); return true; }
+
     void prepare (double sampleRate, int) override
     {
         rate_ = sampleRate;

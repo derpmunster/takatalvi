@@ -24,6 +24,8 @@ Coefs matchedShelf (double hz, double db, double rate) noexcept
 class Napa final : public Processor
 {
 public:
+    bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const Napa&> (other); return true; }
+
     void prepare (double sampleRate, int) override
     {
         rate_ = sampleRate;

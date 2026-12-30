@@ -68,8 +68,11 @@ std::vector<Board::Slot> Board::slotsFor (const std::vector<PedalId>& pedals, bo
     for (const auto id : pedals)
         out.push_back ({ id, -1, { contains (was, id) ? Kind::Pedal : Kind::Nothing, -1 }, {} });
 
-    std::array<bool, kMaxGhosts> used {};
-    for (const auto& s : last) if (s.ghost >= 0) used[static_cast<std::size_t> (s.ghost)] = ! isGone (before, s.ghost);
+    // Which ghosts still ring is asked once. The number of one that has gone may be given to another pedal
+    // below, and from then on isGone() speaks of the new one.
+    std::array<bool, kMaxGhosts> rings {};
+    for (const auto& s : last) if (s.ghost >= 0) rings[static_cast<std::size_t> (s.ghost)] = ! isGone (before, s.ghost);
+    auto used = rings;
 
     struct Ghost { std::size_t at; Slot slot; };
     std::vector<Ghost> ghosts;
@@ -103,7 +106,7 @@ std::vector<Board::Slot> Board::slotsFor (const std::vector<PedalId>& pedals, bo
         int number = -1;
         if (stays)
             for (std::size_t g = 0; g < last.size(); ++g)
-                if (last[g].id == id && last[g].ghost >= 0 && used[static_cast<std::size_t> (last[g].ghost)] && ! contains (taken, g)
+                if (last[g].id == id && last[g].ghost >= 0 && rings[static_cast<std::size_t> (last[g].ghost)] && ! contains (taken, g)
                     && std::none_of (last[g].trail.begin(), last[g].trail.end(), [] (PedalId t) { return hasTail (t.type); }) // it rings too
                     && fits (pathOf (g), id))
                 {
@@ -120,7 +123,7 @@ std::vector<Board::Slot> Board::slotsFor (const std::vector<PedalId>& pedals, bo
         addGhost (i, number);
     }
     for (std::size_t g = 0; g < last.size(); ++g)
-        if (last[g].ghost >= 0 && ! isGone (before, last[g].ghost) && ! contains (taken, g)) addGhost (g, last[g].ghost);
+        if (last[g].ghost >= 0 && rings[static_cast<std::size_t> (last[g].ghost)] && ! contains (taken, g)) addGhost (g, last[g].ghost);
 
     std::stable_sort (ghosts.begin(), ghosts.end(), [] (const Ghost& a, const Ghost& b) { return a.at > b.at; });
     for (auto& g : ghosts) out.insert (out.begin() + static_cast<std::ptrdiff_t> (g.at), std::move (g.slot));
@@ -348,7 +351,7 @@ void Board::startStage (std::size_t lane, Stage& s, const Lane& old, int offset)
     using Kind = Source::Kind;
     const Stage* from = nullptr;
     for (const auto& o : old)
-        if (s.source.kind == Kind::Pedal ? o->ghost < 0 && o->id == s.id : s.source.kind == Kind::Ghost && o->ghost == s.source.ghost) from = o.get();
+        if (o->id == s.id && (s.source.kind == Kind::Pedal ? o->ghost < 0 : s.source.kind == Kind::Ghost && o->ghost == s.source.ghost)) from = o.get();
     const auto isOn = [this] (const Stage& stage) { return values_.isOn (stage.id.index()); };
     const auto becomeTwin = [] (Stage& to, const Stage* of)
     {
