@@ -385,7 +385,7 @@ TEST ("tone", "the output does not depend on the blocks")
     }
 }
 
-TEST ("tone", "level and tone are the same at every rate")
+TEST ("rates", "level and tone are the same at every rate")
 {
     std::vector<std::pair<Rig, bool>> cases;
     for (const auto& rig : kRigs)
@@ -781,7 +781,7 @@ TEST ("tone", "an impulse cabinet gives what a plain convolution gives, at every
         }
 }
 
-TEST ("tone", "an impulse cabinet sounds the same at every rate, from a recording at any rate")
+TEST ("rates", "an impulse cabinet sounds the same at every rate, from a recording at any rate")
 {
     std::vector<measure::Band> reference;
     for (const double from : { 48000.0, 44100.0, 96000.0 })
