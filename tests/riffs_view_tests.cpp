@@ -1081,6 +1081,17 @@ TEST ("views", "the Riffs view at every size, for a person to look at")
         picture (r.window, "riffs-" + std::to_string (i));
     }
     view.showBass (false);
+    for (const char* kind : { "pattern", "lick", "solo" })
+    {
+        view.search().setText (kind);
+        view.search().onTextChange();
+        CHECK (view.shown().size() >= 4);
+        r.p.riffs().choose (view.shown()[view.shown().size() / 2]);
+        r.messages();
+        picture (r.window, std::string ("riffs-") + kind);
+    }
+    view.search().setText ("");
+    view.search().onTextChange();
     r.p.riffs().choose (0);
     r.messages();
     for (const auto& [w, h, name] : kSizes)

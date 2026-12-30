@@ -1,41 +1,53 @@
 #include "Riffs.h"
-#include <BassLineData.h>
-#include <RiffData.h>
+#include <BassData.h>
+#include <ChordsData.h>
+#include <LicksData.h>
+#include <PatternsData.h>
+#include <RiffsData.h>
+#include <SolosData.h>
 #include <algorithm>
+#include <map>
+#include <optional>
 #include <utility>
 
-/** A file that was compiled in, by its name. The tests see to it that all of them can be read. */
-template <typename Get>
-static std::optional<tkt::Riff> readFile (Get&& get, const char* resource)
+/** The riffs that were compiled in from one folder, by their file's name. The tests see to it that all of them can be read. */
+template <typename Get, typename NameOf>
+static std::map<juce::String, tkt::Riff> readFolder (int count, const char* const* resources, Get&& get, NameOf&& nameOf)
 {
-    int size = 0;
-    const char* data = get (resource, size);
-    if (data == nullptr)
-        return {};
-    std::vector<tkt::TextError> errors;
-    auto riff = tkt::parseRiff ({ data, static_cast<std::size_t> (size) }, errors);
-    jassert (riff.has_value());
-    return riff;
+    std::map<juce::String, tkt::Riff> files;
+    for (int i = 0; i < count; ++i)
+    {
+        int size = 0;
+        const char* data = get (resources[i], size);
+        std::vector<tkt::TextError> errors;
+        auto riff = data != nullptr ? tkt::parseRiff ({ data, static_cast<std::size_t> (size) }, errors) : std::nullopt;
+        jassert (riff.has_value());
+        if (riff) files.emplace (juce::String (nameOf (resources[i])).upToLastOccurrenceOf (".", false, false), std::move (*riff));
+    }
+    return files;
 }
 
 const std::vector<Riffs::Entry>& Riffs::all()
 {
     static const auto riffs = []
     {
+        #define TKT_FOLDER(data) readFolder (data::namedResourceListSize, data::namedResourceList, data::getNamedResource, data::getNamedResourceOriginalFilename)
+        const auto whole = TKT_FOLDER (RiffsData), bass = TKT_FOLDER (BassData), patterns = TKT_FOLDER (PatternsData), chords = TKT_FOLDER (ChordsData), licks = TKT_FOLDER (LicksData), solos = TKT_FOLDER (SolosData);
+        #undef TKT_FOLDER
+
         std::vector<Entry> list;
-        for (int i = 0; i < RiffData::namedResourceListSize; ++i)
+        const auto add = [&] (const juce::String& folder, const char* kind, const std::map<juce::String, tkt::Riff>& files, auto&& bassOf)
         {
-            const juce::String file (RiffData::getNamedResourceOriginalFilename (RiffData::namedResourceList[i]));
-            auto guitar = readFile (RiffData::getNamedResource, RiffData::namedResourceList[i]);
-            if (! guitar)
-                continue;
-            Entry e { file.upToLastOccurrenceOf (".", false, false), std::move (*guitar), {} };
-            for (int b = 0; b < BassLineData::namedResourceListSize; ++b)
-                if (file == BassLineData::getNamedResourceOriginalFilename (BassLineData::namedResourceList[b]))
-                    e.bass = readFile (BassLineData::getNamedResource, BassLineData::namedResourceList[b]);
-            list.push_back (std::move (e));
-        }
-        std::sort (list.begin(), list.end(), [] (const Entry& a, const Entry& b) { return a.id < b.id; });
+            for (const auto& [name, riff] : files)
+                if (riff.type != "bass") // that is a part of another entry
+                    list.push_back ({ folder + name, name.endsWith ("-back") ? "chords" : kind, riff, bassOf (name) });
+        };
+        const auto in = [] (const std::map<juce::String, tkt::Riff>& files, const juce::String& name) { const auto f = files.find (name); return f != files.end() ? std::optional (f->second) : std::nullopt; };
+        add ({}, "", whole, [&] (const juce::String& n) { return in (bass, n); });
+        add ("patterns/", "pattern", patterns, [&] (const juce::String& n) { return in (patterns, n.upToFirstOccurrenceOf ("-back", false, false) + "-bass"); });
+        add ("chords/", "chords", chords, [&] (const juce::String& n) { return in (chords, n.upToFirstOccurrenceOf ("-", false, false) + "-bass"); });
+        add ("licks/", "lick", licks, [] (const juce::String&) { return std::optional<tkt::Riff>(); });
+        add ("solos/", "solo", solos, [&] (const juce::String& n) { const auto own = in (chords, n + "-bass"); return own ? own : in (bass, n); });
         return list;
     }();
     return riffs;

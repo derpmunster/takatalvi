@@ -86,7 +86,7 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 
 **Machine layer** (`MachineLayer`). One per guitar take, with that take's strokes, releases, bends and tuning. Its output is added to the take's strings before the gate. `Context::clean` stays the strings alone.
 
-**Riff player** (`RiffPlayer.h`). Its strokes go through `Hand::perform`, like a riff in the renderer. The riff keys are MIDI notes 0 to 23, and 12 plays the riff at its own pitch. A key that the instrument can play is always the instrument's. The riff's text is saved with the project (`riff`).
+**Riff player** (`RiffPlayer.h`). Its strokes go through `Hand::perform`, like a riff in the renderer. The riff keys are MIDI notes 0 to 23, and 12 plays the riff at its own pitch. A key that the instrument can play is always the instrument's. Which one is chosen is saved with the project (`riff`): the file's name for `content/riffs`, and `solos/kiskot` for the other folders. The view offers `riffs`, `patterns` (not the `row-` ones), `chords`, `licks` and `solos`; a file of the type `bass` is a part of the entry it belongs to.
 
 **New parameters.** IDs are permanent from the first public release. Choices count from 0. FL numbers are appended to `ParameterOrder.h`.
 

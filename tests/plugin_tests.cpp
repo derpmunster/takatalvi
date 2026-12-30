@@ -720,15 +720,19 @@ TEST ("plugin", "the riffs that come along, chosen, played by a key below the gu
     for (const auto& e : Riffs::all())
     {
         std::cout << "    " << e.id << ": " << e.guitar.name << ", " << e.guitar.events.size() << " notes, bass " << (e.bass ? static_cast<int> (e.bass->events.size()) : 0) << "\n";
-        CHECK (e.bass.has_value() && ! e.guitar.events.empty());
+        CHECK (e.bass.has_value() == (e.kind != "lick") && ! e.guitar.events.empty() && e.guitar.type != "bass");
+        CHECK (std::count_if (Riffs::all().begin(), Riffs::all().end(), [&] (const auto& o) { return o.id == e.id; }) == 1);
     }
+    const auto many = [] (const char* kind) { return std::count_if (Riffs::all().begin(), Riffs::all().end(), [&] (const auto& e) { return e.kind == kind; }); };
+    CHECK (many ("") >= 3 && many ("pattern") >= 24 && many ("chords") >= 7 && many ("lick") >= 4 && many ("solo") >= 4);
+    CHECK (Riffs::all()[0].id == "kiskot" && Riffs::all()[1].id == "murtuma"); // whole riffs first, and named as in saved projects
     Player a, b;
     auto& riffs = a.p.riffs();
     CHECK (riffs.available() == isInstrument && riffs.chosen() == -1);
     riffs.choose (1);
     if (! isInstrument) { CHECK (riffs.chosen() == -1); return; }
     CHECK (riffs.chosen() == 1);
-    riffs.choose (99);
+    riffs.choose (static_cast<int> (Riffs::all().size()));
     CHECK (riffs.chosen() == 1);
     Strokes strokes;
     a.p.engine().setObserver (&strokes);

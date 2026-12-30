@@ -58,7 +58,7 @@ RiffsView::RiffsView (RiffModel& m) : model_ (m), save_ (text (m.hasPianoRoll() 
 
     search_.setTitle ("Search riffs");
     search_.setFont (font (14.0f));
-    search_.setTextToShowWhenEmpty ("Search by name, tempo or metre", colours::faint);
+    search_.setTextToShowWhenEmpty ("Name, kind, tempo or metre", colours::faint);
     search_.setIndents (10, 0);
     search_.setJustification (juce::Justification::centredLeft);
     search_.setColour (juce::TextEditor::textColourId, colours::frost);
@@ -195,8 +195,8 @@ juce::String RiffsView::about (const tkt::Riff& r)
 
 juce::String RiffsView::about (int i) const
 {
-    const auto& r = model_.guitar (i);
-    return about (r) + (r.type == "solo" ? text (" · solo") : juce::String()) + (model_.bass (i) != nullptr ? text (" · with bass") : juce::String());
+    const auto kind = model_.kind (i);
+    return (kind.isNotEmpty() ? kind + text (" · ") : juce::String()) + about (model_.guitar (i)) + (model_.bass (i) != nullptr ? text (" · bass") : juce::String());
 }
 
 juce::String RiffsView::getNameForRow (int row)

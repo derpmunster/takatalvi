@@ -17,11 +17,12 @@ class Riffs final : public ui::RiffModel,
 public:
     struct Entry
     {
-        juce::String id;                 ///< the file's name, saved in projects
+        juce::String id;                 ///< saved in projects: the file's name, and before it the folder if that is not content/riffs
+        juce::String kind;               ///< "pattern", "chords", "lick", "solo", or nothing for a whole riff
         tkt::Riff guitar;
-        std::optional<tkt::Riff> bass;   ///< the file of the same name in content/bass
+        std::optional<tkt::Riff> bass;
     };
-    /** By name, as they are in content/riffs. */
+    /** The riffs, the patterns, the chords, the licks and the solos of content/, each by name. */
     static const std::vector<Entry>& all();
 
     Riffs (EngineKeeper& e, juce::AudioProcessor& p, WindowHands& h, bool available) : engine_ (e), processor_ (p), hands_ (h), available_ (available) {}
@@ -34,6 +35,7 @@ public:
     void choose (int) override;
     int count() const override { return available_ ? static_cast<int> (all().size()) : 0; }
     const tkt::Riff& guitar (int i) const override { return all()[static_cast<std::size_t> (i)].guitar; }
+    juce::String kind (int i) const override { return all()[static_cast<std::size_t> (i)].kind; }
     const tkt::Riff* bass (int i) const override { const auto& b = all()[static_cast<std::size_t> (i)].bass; return b ? &*b : nullptr; }
     /** If the audio thread has not come for so long that there is no room for the key, it is pressed or let go as soon as
         there is. So nothing can hang. */

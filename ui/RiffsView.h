@@ -96,7 +96,7 @@ private:
     void letGoIfHidden();
     const tkt::Riff* part() const;                     ///< that is shown, or nothing
     void say (const juce::String&);
-    juce::String about (int index) const;              ///< "108 bpm · 4/4 · 8 bars · with bass"
+    juce::String about (int index) const;              ///< "solo · 108 bpm · 4/4 · 8 bars · bass"
     static juce::String about (const tkt::Riff&);
 
     RiffModel& model_;

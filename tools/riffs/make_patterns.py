@@ -121,11 +121,12 @@ def bass_under(bars, bpm):
 
 def main():
     OUT.mkdir(exist_ok=True)
+    names = {p: re.search(r'^name: (.+)$', (Path(__file__).resolve().parents[2] / f'content/presets/instrument/{p}.preset').read_text(), re.M).group(1) for p in PATTERNS}
     for preset, three in PATTERNS.items():
         for n, (about, bpm, _, bars, *back) in enumerate(three, 1):
-            write(f'{preset}-{n}', f'{preset.capitalize()} {n}', about, bpm, bars)
-            if back: write(f'{preset}-{n}-back', f'{preset.capitalize()} {n} chords', f'The chords under {preset.capitalize()} {n}', bpm, back[0])
-            write(f'{preset}-{n}-bass', f'{preset.capitalize()} {n} bass', f'The bass under {preset.capitalize()} {n}', bpm, bass_under(back[0] if back else bars, bpm), 'bass')
+            write(f'{preset}-{n}', f'{names[preset]} {n}', about, bpm, bars)
+            if back: write(f'{preset}-{n}-back', f'{names[preset]} {n} chords', f'The chords under {names[preset]} {n}', bpm, back[0])
+            write(f'{preset}-{n}-bass', f'{names[preset]} {n} bass', f'The bass under {names[preset]} {n}', bpm, bass_under(back[0] if back else bars, bpm), 'bass')
     for name, (about, bpm, bars) in ROW.items():
         write(f'row-{name}', f'Row {name}', about, bpm, bars)
     # The basses play the same, in the same key: the low one on their own lowest string, the high one two octaves down.

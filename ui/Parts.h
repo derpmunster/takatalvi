@@ -51,6 +51,7 @@ public:
     virtual int count() const = 0;
     virtual const tkt::Riff& guitar (int) const = 0;
     virtual const tkt::Riff* bass (int) const = 0;    ///< or nothing
+    virtual juce::String kind (int i) const { return guitar (i).type == "solo" ? "solo" : ""; } ///< in the list and for the search, or nothing for a riff
     virtual int chosen() const = 0;                   ///< -1 for none
     virtual void choose (int) = 0;                    ///< with one step of undo in the host's project
     /** Holds and lets go the riff key that plays it as it was written. */
