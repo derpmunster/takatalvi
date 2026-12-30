@@ -132,6 +132,8 @@ struct Recorder final : PerformanceObserver
 Rendered render (Engine& engine, const Session& session, const Preset& preset, const RenderSettings& s)
 {
     applyPreset (engine, preset);
+    if (s.cabinet) engine.setOwnCabinet (*s.cabinet);
+    if (session.bass) engine.setParam (ParamId::BassLock, 0);
     if (session.guitar) engine.setTuning (session.guitar->tuning);
     if (session.bass) engine.setBassTuning (session.bass->tuning);
     engine.prepare (s.rate, s.block);
@@ -179,13 +181,18 @@ Rendered render (Engine& engine, const Session& session, const Preset& preset, c
     double busy = 0, worst = 0;
     const double bpm = session.lead().bpm;
     auto reorder = s.reorders.begin();
-    const auto due = [&] { return static_cast<std::size_t> (std::llround (reorder->seconds * s.rate)); };
+    auto turn = s.turns.begin();
+    const auto due = [&] (double seconds) { return static_cast<std::size_t> (std::llround (seconds * s.rate)); };
     for (std::size_t at = 0; at < total;)
     {
-        for (; reorder != s.reorders.end() && due() <= at; ++reorder)
+        for (; reorder != s.reorders.end() && due (reorder->seconds) <= at; ++reorder)
             engine.setBoard (reorder->board, reorder->order);
-        auto n = std::min (total - at, block);
-        if (reorder != s.reorders.end()) n = std::min (n, due() - at); // at the same sample whatever the block size
+        for (; turn != s.turns.end() && due (turn->seconds) <= at; ++turn)
+            if (turn->param != nullptr) engine.setParam (turn->param->param, turn->value);
+            else                        engine.setPedalParam (turn->pedal, turn->value);
+        auto n = std::min (total - at, block); // the moves come at the same sample whatever the block size
+        if (reorder != s.reorders.end()) n = std::min (n, due (reorder->seconds) - at);
+        if (turn != s.turns.end()) n = std::min (n, due (turn->seconds) - at);
         feed (guitar, nextGuitar, at, n, [&] (const auto& e) { engine.perform (e); });
         feed (bass, nextBass, at, n, [&] (const auto& e) { engine.performBass (e); });
 
@@ -357,12 +364,13 @@ Report analyse (const Rendered& a, const Session& session, const RenderSettings&
         t.bestCorrelation = measure::bestCorrelation (a.strings[left], a.strings[right], static_cast<int> (0.015 * s.rate));
         r.takes = t;
 
-        auto both = a.parts[left];
-        for (std::size_t c = 0; c < 2; ++c)
-            for (std::size_t i = 0; i < length; ++i) both.channels[c][i] += a.parts[right].channels[c][i];
-        r.guitarLowDb = measure::levelBelow (monoOf (both), s.rate, 100);
+        auto guitars = a.parts[left];
+        for (const auto p : { Part::GuitarRight, Part::GuitarInnerLeft, Part::GuitarInnerRight })
+            for (std::size_t c = 0; c < 2 && a.plays (p); ++c)
+                for (std::size_t i = 0; i < length; ++i) guitars.channels[c][i] += a.parts[indexOf (p)].channels[c][i];
+        r.guitarLowDb = measure::levelBelow (monoOf (guitars), s.rate, 100);
     }
-    if (session.bass)
+    if (session.bass || a.plays (Part::Bass))
         r.bassLowDb = measure::levelBelow (monoOf (a.parts[indexOf (Part::Bass)]), s.rate, 100);
 
     // Stretches with sound in them, of every part together, and the gaps between.

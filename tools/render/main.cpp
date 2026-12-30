@@ -1,6 +1,7 @@
 #include "Render.h"
 #include "measure/Json.h"
 #include <tkt/BoardText.h>
+#include <tkt/ControllerText.h>
 #include <tkt/Models.h>
 #include <algorithm>
 #include <cmath>
@@ -9,6 +10,7 @@
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
+#include <utility>
 
 using namespace tkt;
 
@@ -17,6 +19,7 @@ static constexpr const char* usage = R"(Usage
                    [--solo guitar|bass|drums] [--stems] [--loops 1] [--drum-level -3]
                    [--rate 48000] [--block 128] [--seed 1] [--tail 2]
                    [--reorder SECONDS BOARD] [--reorder-bass SECONDS BOARD]
+                   [--set SECONDS PARAMETER VALUE] [--cabinet C.wav]
       Plays a riff and measures it. The bass and the drums repeat until the riff is over.
       --drums takes a pattern file, or "simple" for a plain beat in the riff's metre. Drum sounds are
       for judging a riff only, and are not part of the plugin. --drum-level is their loudness against
@@ -24,9 +27,14 @@ static constexpr const char* usage = R"(Usage
       --solo plays one of them exactly as it plays in the whole.
       --stems also writes, beside X.wav: X.guitar-left.wav, X.guitar-right.wav, X.bass.wav and
       X.drums.wav, and the signal before the amp as X.string.wav, X.string-right.wav and X.string-bass.wav.
+      With four takes also X.guitar-inner-left.wav, X.string-inner-left.wav and the same with -right.
       --reorder puts the guitar's pedals in another order while the riff plays, as a hand in the window
       would, for example --reorder 4.5 "routa.1 | kaiku.1", where the bar is the amp. "" empties the board.
       It may be given again and again, with later times.
+      --set moves a parameter while the riff plays, for example --set 4.5 amp_model 1, with the names and
+      values of a preset. It may be given again and again, with later times.
+      --cabinet is the recording that cab_model 3 plays through, one or two channels, up to 200 ms.
+      If the preset locks the bass to the guitars, the bass plays along, unless there is a --bass.
       Without --preset, or with "--preset default", every parameter has its default.
 
   takatalvi-render --riff R --bass B [--drums simple] --package DIR [--lufs -16] [the options above]
@@ -38,7 +46,7 @@ static constexpr const char* usage = R"(Usage
       them end up equally loud a little lower.
 
   takatalvi-render --alias-test [--preset P] [--rate 48000] [--block 128] [--json X.json]
-      A 5 kHz tone through the amp at full drive, without the cabinet. Reports what folds back under it.
+      A 5 kHz tone through the preset's amp at full drive, without the cabinet. Reports what folds back under it.
 
   takatalvi-render --measure X.wav [--json X.json]
       Loudness, peaks, spectrum, pitch and clicks of a recording.
@@ -53,7 +61,7 @@ struct TextFailure : std::runtime_error { using std::runtime_error::runtime_erro
 
 struct Options
 {
-    std::string preset, riff, bass, drums, solo, out, json, measure, package, outDir;
+    std::string preset, riff, bass, drums, solo, out, json, measure, package, outDir, cabinet;
     std::vector<std::string> files;
     bool stems = false, alias = false;
     int loops = 1;
@@ -115,6 +123,20 @@ static Options parse (int argc, char** argv)
             if (! o.settings.reorders.empty() && r.seconds < o.settings.reorders.back().seconds) throw UsageError (a + ": the times must go up");
             o.settings.reorders.push_back (r);
         }
+        else if (a == "--set")
+        {
+            Turn t;
+            t.seconds = toNumber (a, next(), 0, 36000, false);
+            const auto id = next();
+            t.param = findParam (id);
+            t.pedal = t.param == nullptr ? findPedalParam (id) : -1;
+            const auto range = parameterRange (id);
+            if (! range) throw UsageError (a + ": there is no parameter '" + id + "'");
+            t.value = static_cast<float> (toNumber (a + " " + id, next(), static_cast<double> (range->min), static_cast<double> (range->max), range->steps > 0));
+            if (! o.settings.turns.empty() && t.seconds < o.settings.turns.back().seconds) throw UsageError (a + ": the times must go up");
+            o.settings.turns.push_back (t);
+        }
+        else if (a == "--cabinet") o.cabinet = next();
         else if (a == "--tail") o.settings.tail = toNumber (a, next(), 0, 60, false);
         else if (a.empty() || a[0] == '-') throw UsageError ("unknown option " + a);
         else o.files.push_back (a);
@@ -164,6 +186,14 @@ static std::optional<DrumPattern> loadDrums (const std::string& path, const Riff
     return load (path, parseDrums);
 }
 
+static Impulse loadCabinet (const std::string& path)
+{
+    const auto audio = readWav (path);
+    if (audio.channels.size() > 2) throw std::runtime_error (path + ": more than two channels");
+    if (static_cast<double> (audio.channels[0].size()) > 0.2 * audio.sampleRate) throw std::runtime_error (path + ": longer than 200 ms");
+    return { static_cast<double> (audio.sampleRate), audio.channels[0], audio.channels.size() == 2 ? audio.channels[1] : std::vector<float> {} };
+}
+
 static void warnIfDropped (const Rendered& a)
 {
     if (a.droppedEvents > 0)
@@ -184,14 +214,21 @@ static void writeStems (const Rendered& a, const Session& session, const std::st
         one (Part::GuitarLeft, ".guitar-left.wav", ".string.wav");
         one (Part::GuitarRight, ".guitar-right.wav", ".string-right.wav");
     }
-    if (session.bass) one (Part::Bass, ".bass.wav", session.guitar ? ".string-bass.wav" : ".string.wav");
+    if (a.plays (Part::GuitarInnerLeft))
+    {
+        one (Part::GuitarInnerLeft, ".guitar-inner-left.wav", ".string-inner-left.wav");
+        one (Part::GuitarInnerRight, ".guitar-inner-right.wav", ".string-inner-right.wav");
+    }
+    if (a.plays (Part::Bass)) one (Part::Bass, ".bass.wav", session.guitar ? ".string-bass.wav" : ".string.wav");
     if (session.drums) writeFile (base + ".drums.wav", wavBytes (a.drums));
 }
 
-static int runRender (const Options& o, const Preset& preset)
+static int runRender (Options o, Preset preset)
 {
     const auto riff = load (o.riff, parseRiff);
     const auto bass = o.bass.empty() ? std::optional<Riff>() : std::optional (load (o.bass, parseRiff));
+    if (! o.cabinet.empty()) o.settings.cabinet = loadCabinet (o.cabinet);
+    if (bass || o.solo == "guitar") preset.values[static_cast<std::size_t> (ParamId::BassLock)] = 0; // also where the bass is left out
     auto session = makeSession (riff, bass, loadDrums (o.drums, riff), o.loops);
 
     if (! o.package.empty())
@@ -310,7 +347,9 @@ static int run (const Options& o)
     }
     else
     {
-        Engine engine (Engine::GuitarChain { nullptr, makeIndustrialAmp(), nullptr });
+        Engine::Kinds amps;
+        for (const auto kind : { AmpKind::Clean, AmpKind::Crunch, AmpKind::Modern, AmpKind::Industrial }) amps.add (makeGuitarAmp (kind));
+        Engine engine (Engine::GuitarChain { nullptr, std::move (amps), nullptr });
         const auto a = aliasTest (engine, preset, o.settings.rate, o.settings.block);
         Json j;
         json = j.object().integer ("format", 1).value ("test", "alias").value ("preset", preset.name).integer ("rate", o.settings.rate)
