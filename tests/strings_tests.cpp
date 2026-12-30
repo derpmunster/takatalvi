@@ -7,8 +7,12 @@
 #include <tkt/Models.h>
 #include <tkt/Rng.h>
 #include <algorithm>
+#include <array>
+#include <complex>
 #include <cstring>
 #include <numbers>
+#include <tuple>
+#include <utility>
 
 // What the string models must keep. The recordings behind the ranges: docs/TAPPARSAW-STUDY.md.
 
@@ -430,4 +434,545 @@ TEST ("strings", "random playing: no NaN, no runaway, no allocation, and the sam
         count = counter.count();
     }
     CHECK_NEAR ("allocations", count, 0, 0);
+}
+
+//============================================================================== techniques, pickups and bass hands
+namespace {
+constexpr const char* kKindNames[2][3] = { { "tight", "thick", "clear" }, { "pick", "finger", "slap" } };
+
+std::unique_ptr<StringInstrument> makeKind (bool bass, int kind, int rate = 48000, std::uint64_t seed = 1)
+{
+    auto i = bass ? makeBass (static_cast<BassHand> (kind)) : makeGuitar (static_cast<PickupKind> (kind));
+    i->prepare (rate, 2048);
+    i->setTuning (bass ? Tuning::bassStandard() : Tuning::guitarStandard());
+    i->reset (seed);
+    return i;
+}
+
+Samples noteOf (bool bass, int kind, const Stroke& s, double seconds, std::uint64_t seed = 1, int rate = 48000)
+{
+    const auto i = makeKind (bass, kind, rate, seed);
+    Samples x;
+    i->stroke (s);
+    run (*i, x, seconds, rate);
+    return x;
+}
+
+Stroke technique (Articulation art, int string, int fret, float velocity = 0.8f, float position = 0.2f)
+{
+    auto s = hit (string, fret, velocity, 0, art);
+    s.position = position;
+    return s;
+}
+
+/** Where partial k of a stiff string lies, worked out here and not by the model. */
+double stiffHz (bool bass, int string, int fret, int k)
+{
+    const auto& spec = bass ? kPickBass : kTightHumbucker;
+    const double B = spec.strings[string].stiffness * std::exp2 (fret / 6.0), t = spec.tunedOn;
+    return spec.tuning.frequency (string, fret) * k * std::sqrt ((1 + B * k * k) / (1 + B * t * t));
+}
+
+/** Level of what lies at `hz`, dBFS. The window's own sides are 92 dB down. */
+double levelAt (const Samples& x, double hz, double from, double seconds)
+{
+    std::complex<double> z = 0;
+    const auto n = static_cast<std::size_t> (seconds * 48000), a = static_cast<std::size_t> (from * 48000);
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        const double u = 2 * pi * static_cast<double> (i) / static_cast<double> (n);
+        z += static_cast<double> (x[a + i]) * (0.35875 - 0.48829 * std::cos (u) + 0.14128 * std::cos (2 * u) - 0.01168 * std::cos (3 * u)) * std::polar (1.0, -2 * pi * hz * static_cast<double> (i) / 48000);
+    }
+    return measure::toDb (2 * std::abs (z) / (0.35875 * static_cast<double> (n)));
+}
+
+/** Power between two frequencies, dB, in a stretch of sound. */
+double bandDb (const Samples& x, double low, double high, double from, double seconds, int rate = 48000)
+{
+    const auto n = static_cast<std::size_t> (seconds * rate), a = static_cast<std::size_t> (from * rate);
+    std::vector<std::complex<double>> f (measure::nextPowerOfTwo (2 * n));
+    for (std::size_t i = 0; i < n; ++i)
+        f[i] = static_cast<double> (x[a + i]) * (0.5 - 0.5 * std::cos (2 * pi * static_cast<double> (i) / static_cast<double> (n)));
+    measure::fft (f);
+    double sum = 0;
+    for (std::size_t k = 1; k < f.size() / 2; ++k)
+        if (const double hz = static_cast<double> (k) * rate / static_cast<double> (f.size()); hz >= low && hz < high) sum += std::norm (f[k]);
+    return measure::powerToDb (sum / static_cast<double> (n) / static_cast<double> (f.size()));
+}
+
+/** Pitch of the lowest partial every 10 ms, in cents from `hz`, over 3 or more of its periods. */
+std::vector<double> pitchTrack (const Samples& x, double hz)
+{
+    std::vector<double> out;
+    const double window = 4.5 / hz;
+    for (double t = 0; t + window + 0.002 < static_cast<double> (x.size()) / 48000; t += 0.01)
+        out.push_back (measure::cents (partialHz (x, hz, t, window, 0.002), hz));
+    return out;
+}
+}
+
+TEST ("strings", "a natural harmonic: only the partials with a node under the finger, at their own pitch, and long")
+{
+    struct Case { int fret, partial; };
+    double worstCents = 0, worstOther = -200;
+    for (const int string : { 0, 3, 5, 8 })
+        for (const auto [fret, partial] : { Case { 0, 2 }, { 1, 8 }, { 3, 6 }, { 4, 5 }, { 5, 4 }, { 7, 3 }, { 9, 5 }, { 12, 2 }, { 13, 2 }, { 16, 5 }, { 19, 3 }, { 24, 4 } })
+        {
+            const double open = stiffHz (false, string, 0, 1), window = std::max (0.12, 8.5 / open), want = stiffHz (false, string, 0, partial);
+            const auto x = noteOf (false, 0, technique (Articulation::NaturalHarmonic, string, fret), 1.6);
+            const double cents = std::abs (measure::cents (partialHz (x, want, 0.1, 4.2 / open, 0.2 / open), want));
+            double rings = -200, other = -200;
+            for (int k = 1; stiffHz (false, string, 0, k) < 5000 && k < 40; ++k)
+            {
+                auto& most = k % partial == 0 ? rings : other;
+                most = std::max (most, levelAt (x, stiffHz (false, string, 0, k), 0.1, window));
+            }
+            worstCents = std::max (worstCents, cents);
+            worstOther = std::max (worstOther, other - rings);
+            CHECK (cents < 1);
+            CHECK (other - rings < -40);
+            if (string == 0) CHECK (levelAt (x, want, 1.1, window) - levelAt (x, want, 0.1, window) > -20);
+        }
+    std::cout << "    worst of 48: " << worstCents << " cents off the stiff string's partial, others " << worstOther << " dB under it after 0.1 s\n";
+    for (const bool bass : { false, true })
+        for (int kind = 0; kind < 3; ++kind)
+        {
+            const auto x = noteOf (bass, kind, technique (Articulation::NaturalHarmonic, 0, 12), 1);
+            const double one = levelAt (x, stiffHz (bass, 0, 0, 1), 0.1, 0.4), two = std::max (levelAt (x, stiffHz (bass, 0, 0, 2), 0.1, 0.4), levelAt (x, stiffHz (bass, 0, 0, 4), 0.1, 0.4));
+            std::cout << "    " << kKindNames[bass][kind] << ", 12th fret: the open note lies " << one - two << " dB under the harmonic\n";
+            CHECK (one - two < -40);
+        }
+}
+
+TEST ("strings", "a pinch squeals over a weak fundamental, and the hand's place picks the partial")
+{
+    /** The partial heard once the thumb has passed. Its own multiples ring too, so the lowest within 10 dB of the loudest. */
+    const auto squeal = [] (const Samples& x, int string, int fret)
+    {
+        std::vector<double> loud;
+        for (int k = 1; stiffHz (false, string, fret, k) < 4000; ++k)
+            loud.push_back (levelAt (x, stiffHz (false, string, fret, k), 0.1, std::max (0.12, 8.5 / stiffHz (false, string, fret, 1))));
+        const double most = *std::max_element (loud.begin(), loud.end());
+        const auto lowest = std::find_if (loud.begin(), loud.end(), [&] (double l) { return l > most - 10; });
+        return std::pair { static_cast<int> (lowest - loud.begin()) + 1, *lowest };
+    };
+    struct Case { int string, fret; };
+    for (const auto [string, fret] : { Case { 0, 0 }, { 0, 3 }, { 1, 2 }, { 3, 0 }, { 3, 5 }, { 4, 7 }, { 6, 7 }, { 8, 5 } })
+    {
+        const auto x = noteOf (false, 0, technique (Articulation::PinchHarmonic, string, fret, 1), 1);
+        const auto [k, loud] = squeal (x, string, fret);
+        const double one = stiffHz (false, string, fret, 1), at = stiffHz (false, string, fret, k), low = levelAt (x, one, 0.1, std::max (0.12, 8.5 / one)) - loud;
+        const double cents = measure::cents (partialHz (x, at, 0.1, 4.2 / one, 0.2 / one), at);
+        // The bite: under the squeal the whole string sounds for the first moment.
+        const double bite = bandDb (x, 0.5 * one, 0.7 * at, 0.0, 0.03) - bandDb (x, 0.5 * one, 0.7 * at, 0.15, 0.03);
+        std::cout << "    string " << 9 - string << " fret " << fret << ": partial " << k << ", " << at << " Hz, " << cents << " cents off, fundamental " << low << " dB, start " << bite << " dB over the rest\n";
+        CHECK (k >= 3 && at > 300 && at < 1600);
+        CHECK (low < -20);
+        CHECK (std::abs (cents) < 3);
+        CHECK (bite > 6);
+    }
+    const auto partialAt = [&] (float position) { return squeal (noteOf (false, 0, technique (Articulation::PinchHarmonic, 1, 2, 1, position), 1), 1, 2).first; };
+    std::cout << "    F#1, fret 2, from the bridge to the neck: partial " << partialAt (0) << ", " << partialAt (0.1f) << ", " << partialAt (0.2f) << ", " << partialAt (0.4f) << "\n";
+    CHECK (partialAt (0) > partialAt (0.1f) && partialAt (0.1f) > partialAt (0.2f) && partialAt (0.2f) > partialAt (0.4f));
+
+    const auto i = makeKind (false, 0);
+    Samples x;
+    i->stroke (technique (Articulation::PinchHarmonic, 3, 5, 1));
+    run (*i, x, 0.3);
+    const double at = stiffHz (false, 3, 5, squeal (noteOf (false, 0, technique (Articulation::PinchHarmonic, 3, 5, 1), 1), 3, 5).first);
+    i->bend (3, 40);
+    run (*i, x, 0.7);
+    CHECK_NEAR ("the squeal bent 40 cents up", measure::cents (partialHz (x, at * std::exp2 (40.0 / 1200), 0.5, 0.04, 0.002), at), 40, 3);
+}
+
+TEST ("strings", "vibrato: held first, then 5 to 6 Hz, 20 to 40 cents, only upwards, a little uneven")
+{
+    const auto shake = [] (float velocity, std::uint64_t seed, float bent = 0)
+    {
+        const auto i = makeKind (false, 0, 48000, seed);
+        Samples x;
+        i->stroke (technique (Articulation::Vibrato, 6, 7, velocity));
+        if (bent != 0) i->bend (6, bent);
+        run (*i, x, 2.6);
+        const double hz = stiffHz (false, 6, 7, 1);
+        auto c = pitchTrack (x, hz * std::exp2 (static_cast<double> (bent) / 1200));
+        const double rest = median ({ c.begin() + 8, c.begin() + 18 });
+        for (auto& v : c) v -= rest;
+        struct { double start = 0, rate = 0, depth = 0, low = 0, uneven = 0, rest = 0; } r;
+        r.rest = rest;
+        while (c[static_cast<std::size_t> (r.start * 100)] < 5) r.start += 0.01;
+        std::vector<double> tops, times;
+        for (std::size_t k = 60; k + 4 < c.size(); ++k)
+            if (c[k] >= *std::max_element (c.begin() + static_cast<long> (k) - 4, c.begin() + static_cast<long> (k) + 5) && c[k] > 5) { tops.push_back (c[k]); times.push_back (static_cast<double> (k)); }
+        r.rate = 100 * static_cast<double> (tops.size() - 1) / (times.back() - times.front());
+        r.depth = median (tops);
+        r.low = *std::min_element (c.begin() + 10, c.end());
+        r.uneven = *std::max_element (tops.begin(), tops.end()) - *std::min_element (tops.begin(), tops.end());
+        return r;
+    };
+    double before = 0;
+    for (const float velocity : { 0.1f, 0.5f, 1.0f })
+    {
+        std::vector<double> depths;
+        for (std::uint64_t seed = 1; seed <= 6; ++seed)
+        {
+            const auto r = shake (velocity, seed);
+            if (seed == 1) std::cout << "    velocity " << velocity << ": from " << r.start << " s, " << r.rate << " Hz, " << r.depth << " cents, lowest " << r.low << ", tops " << r.uneven << " cents apart\n";
+            CHECK (r.start > 0.15 && r.start < 0.45);
+            CHECK (r.rate > 5 && r.rate < 6);
+            CHECK (r.depth > 18 && r.depth < 42);
+            CHECK (r.low > -2);
+            CHECK (r.uneven > 1 && r.uneven < 15);
+            depths.push_back (r.depth);
+        }
+        CHECK (median (depths) > before + 4);
+        before = median (depths);
+    }
+    const auto bent = shake (0.5f, 1, 200), straight = shake (0.5f, 1);
+    CHECK_NEAR ("on a bend of 200: cents between the two depths", bent.depth - straight.depth, 0, 1.5);
+    CHECK_NEAR ("on a bend of 200: where it rests", bent.rest - straight.rest, 0, 3);
+}
+
+TEST ("strings", "a pick scrape falls, or rises with an up stroke, has no pitch and no note, and does not click")
+{
+    const auto centre = [] (const Samples& x, double from)
+    {
+        double sum = 0, all = 0;
+        for (double hz = 300; hz < 9000; hz *= std::exp2 (1.0 / 6)) { const double p = std::pow (10, bandDb (x, hz, hz * std::exp2 (1.0 / 6), from, 0.08) / 10); sum += p * std::log2 (hz); all += p; }
+        return std::exp2 (sum / all);
+    };
+    for (int kind = 0; kind < 3; ++kind)
+        for (const bool up : { false, true })
+            for (std::uint64_t seed = 1; seed <= 4; ++seed)
+            {
+                auto s = technique (Articulation::Scrape, static_cast<int> (seed) % 3, 0);
+                s.up = up;
+                const auto x = noteOf (false, kind, s, 1.2, seed);
+                int pitched = 0;
+                for (double t = 0.02; t < 0.4; t += 0.04) pitched += measure::pitch (Signal (x).subspan (static_cast<std::size_t> (t * 48000), 4800), 48000).has_value();
+                double end = 0;
+                while (measure::rmsDb (Signal (x).subspan (static_cast<std::size_t> (end * 48000), 960)) > -60 || end < 0.1) end += 0.02;
+                const double first = centre (x, 0.03), last = centre (x, 0.36);
+                const auto broken = measure::clicks (x, 48000).size();
+                if (seed == 1) std::cout << "    " << kKindNames[0][kind] << (up ? ", up" : ", down") << ": centre " << first << " to " << last << " Hz, " << end << " s, " << pitched << " of 10 stretches with a pitch, " << broken << " clicks, over 9 kHz " << click (x, 0, 1) << " dBFS\n";
+                CHECK (up ? last > 1.25 * first : first > 1.25 * last);
+                CHECK (pitched == 0);
+                CHECK (broken == 0);
+                CHECK (end > 0.35 && end < 0.7);
+                CHECK (measure::samplePeakDb (Signal (x).last (4800)) < -120);
+            }
+
+    // On a ringing string the note is gone, and a hand laid on it stops the scrape.
+    const auto i = makeKind (false, 0);
+    Samples x;
+    i->stroke (hit (0));
+    run (*i, x, 0.5);
+    i->stroke (technique (Articulation::Scrape, 0, 0));
+    run (*i, x, 0.25);
+    const double note = levelAt (x, stiffHz (false, 0, 0, 2), 0.1, 0.12), left = levelAt (x, stiffHz (false, 0, 0, 2), 0.6, 0.12);
+    i->release ({ 0, 0 });
+    run (*i, x, 0.4);
+    std::cout << "    the note it lands on: " << left - note << " dB; 30 ms after a stop " << measure::rmsDb (Signal (x).subspan (37440, 960)) << " dBFS\n";
+    CHECK (left - note < -40);
+    CHECK (measure::rmsDb (Signal (x).subspan (37440, 960)) < -90);
+}
+
+TEST ("strings", "bass fingers are rounder, slower and take turns; a slap hits the frets and leaves a full note; the palm works with all")
+{
+    const auto middleOf = [] (auto&& f) { std::vector<double> v; for (std::uint64_t seed = 1; seed <= 9; ++seed) v.push_back (f (seed)); return median (v); };
+    double over[3], knock[3], low[3], start[3];
+    for (int kind = 0; kind < 3; ++kind)
+    {
+        const auto k = static_cast<std::size_t> (kind);
+        over[k] = middleOf ([&] (std::uint64_t seed) { return bright (noteOf (true, kind, hit (0), 0.7, seed)); });
+        knock[k] = middleOf ([&] (std::uint64_t seed) { return bandDb (noteOf (true, kind, hit (0), 0.7, seed), 1200, 5000, 0, 0.02); });
+        low[k] = middleOf ([&] (std::uint64_t seed) { return bandDb (noteOf (true, kind, hit (0), 0.7, seed), 20, 250, 0.15, 0.4); });
+        // How long until the middle of the note is within 6 dB of its loudest: the lowest partials are slow with any hand.
+        start[k] = middleOf ([&] (std::uint64_t seed)
+        {
+            const auto x = noteOf (true, kind, hit (1, 0, 0.6f), 0.2, seed);
+            std::vector<double> e;
+            for (int ms = 0; ms < 60; ++ms) e.push_back (bandDb (x, 250, 2000, 0.001 * ms, 0.004));
+            const double most = *std::max_element (e.begin(), e.end());
+            return static_cast<double> (std::find_if (e.begin(), e.end(), [&] (double v) { return v > most - 6; }) - e.begin()) + 2;
+        });
+        std::cout << "    " << kKindNames[1][k] << ": over 1 kHz " << over[k] << " dB, first 20 ms at 1.2 to 5 kHz " << knock[k] << " dB, under 250 Hz later " << low[k] << " dB, full after " << start[k] << " ms\n";
+        const Stroke chug = hit (0, 0, 0.8f, kChug);
+        const auto fall = [&] (const Stroke& s) { return middleOf ([&] (std::uint64_t seed) { return measure::decay (noteOf (true, kind, s, 0.6, seed), 48000, Tuning::bassStandard().frequency (0, 0)).at300ms.value_or (0); }); };
+        const double muted = fall (chug), open = fall (hit (0, 0, 0.8f));
+        std::cout << "    at 0.3 s: open " << open << " dB, under the palm " << muted << " dB\n";
+        CHECK (muted < open - 6 && muted > -16);
+    }
+    CHECK (over[1] < over[0] - 3);
+    CHECK (start[1] > start[0] + 3 && start[1] < start[0] + 12); // slower, but not late
+    CHECK (knock[2] > knock[0] + 12);
+    CHECK_NEAR ("slap against pick, low end of the held note, dB", low[2] - low[0], 0, 4);
+
+    // Eight strokes: every second one is the weaker, rounder finger. After a rest the first finger begins again.
+    std::vector<double> first, second;
+    double again = 0, start1 = 0;
+    for (std::uint64_t seed = 1; seed <= 80; ++seed)
+    {
+        const auto i = makeKind (true, 1, 48000, seed);
+        for (int k = 0; k < 8; ++k)
+        {
+            Samples x;
+            i->stroke (hit (2, 0, 0.8f));
+            run (*i, x, 0.25);
+            (k % 2 == 0 ? first : second).push_back (measure::rmsDb (x));
+            if (k == 0) start1 += measure::rmsDb (x) / 80;
+        }
+        Samples rest, x;
+        run (*i, rest, 1);
+        i->stroke (hit (2, 0, 0.8f));
+        run (*i, x, 0.25);
+        again += measure::rmsDb (x) / 80;
+    }
+    CHECK_NEAR ("the second finger against the first, dB", median (second) - median (first), -0.8, 0.4);
+    CHECK_NEAR ("after a rest against the very first stroke, dB", again - start1, 0, 0.5);
+}
+
+TEST ("strings", "pickups and hands differ in tone and not in loudness")
+{
+    // Same stroke, same loudness: within 1 dB over the first 0.45 s, whatever is played.
+    struct Case { const char* name; Articulation art; int fret; float velocity, palm; };
+    double worst = 0;
+    for (const bool bass : { false, true })
+        for (const auto& c : { Case { "open", Articulation::Open, 0, 1, 0 }, { "soft", Articulation::Open, 5, 0.4f, 0 }, { "fret 12", Articulation::Open, 12, 0.8f, 0 }, { "palm", Articulation::PalmMute, 0, 0.8f, kChug }, { "dead", Articulation::Dead, 0, 0.8f, 0 },
+                               { "vibrato", Articulation::Vibrato, 7, 0.8f, 0 }, { "harmonic", Articulation::NaturalHarmonic, 7, 0.8f, 0 }, { "pinch", Articulation::PinchHarmonic, 3, 1, 0 }, { "scrape", Articulation::Scrape, 0, 0.8f, 0 } })
+            for (int string = 0; string < (bass ? 5 : 9); string += 2)
+            {
+                double loud[3];
+                for (int kind = 0; kind < 3; ++kind)
+                {
+                    std::vector<double> l;
+                    for (std::uint64_t seed = 1; seed <= 9; ++seed)
+                    {
+                        auto s = hit (string, c.fret, c.velocity, 0, c.art);
+                        s.palm = c.palm;
+                        l.push_back (measure::rmsDb (noteOf (bass, kind, s, 0.45, seed)));
+                    }
+                    loud[kind] = median (l);
+                }
+                for (int kind = 1; kind < 3; ++kind)
+                {
+                    const double apart = loud[kind] - loud[0];
+                    if (std::abs (apart) > std::abs (worst)) worst = apart;
+                    if (std::abs (apart) > 1) std::cout << "    " << kKindNames[bass][kind] << ", string " << string << ", " << c.name << ": " << apart << " dB\n";
+                    CHECK (std::abs (apart) <= 1);
+                }
+            }
+    std::cout << "    the most that two kinds differ at the same stroke: " << worst << " dB\n";
+
+    // What a band holds against the whole note, over all the strings: one alone shows where its nodes lie.
+    double share[3][3] {};
+    const double edges[] = { 500, 2000, 3000, 6500 };
+    for (int kind = 0; kind < 3; ++kind)
+        for (int string = 0; string < 9; ++string)
+            for (std::uint64_t seed = 1; seed <= 5; ++seed)
+            {
+                const auto x = noteOf (false, kind, hit (string), 0.2, seed);
+                for (int band = 0; band < 3; ++band) share[kind][band] += (bandDb (x, edges[band], edges[band + 1], 0, 0.08) - bandDb (x, 20, 9000, 0, 0.08)) / 45;
+            }
+    for (int kind = 1; kind < 3; ++kind)
+        std::cout << "    " << kKindNames[0][kind] << " against tight: " << share[kind][0] - share[0][0] << " dB at 0.5 to 2 kHz, " << share[kind][1] - share[0][1] << " at 2 to 3, " << share[kind][2] - share[0][2] << " at 3 to 6.5\n";
+    CHECK (std::abs (share[1][0] - share[0][0]) < 3 && std::abs (share[2][0] - share[0][0]) < 3);
+    CHECK (share[1][1] < share[0][1] - 1.5 && share[1][2] < share[0][2] - 4);
+    CHECK (share[2][1] > share[0][1] + 4 && share[2][2] > share[0][2] + 8);
+}
+
+TEST ("strings", "every kind and technique is in tune after 0.1 s")
+{
+    double worst = 0;
+    for (const bool bass : { false, true })
+        for (int kind = 0; kind < 3; ++kind)
+            for (const auto art : { Articulation::Open, Articulation::Vibrato, Articulation::PinchHarmonic })
+                for (const auto& [string, fret] : { std::pair { 0, 0 }, { 0, 5 }, { 2, 3 }, { 4, 12 } })
+                {
+                    // Vibrato is judged while the finger still holds, a pinch by its squeal.
+                    const auto x = noteOf (bass, kind, technique (art, string, fret, 1), 0.6);
+                    const double one = stiffHz (bass, string, fret, 1);
+                    int k = 1;
+                    double most = -200;
+                    for (int j = 1; j <= 24 && one * j < 2500; ++j)
+                        if (const double l = levelAt (x, stiffHz (bass, string, fret, j), 0.1, std::max (0.1, 4.5 / one)); l > most) { most = l; k = j; }
+                    const double hz = stiffHz (bass, string, fret, k), cents = measure::cents (partialHz (x, hz, 0.1, std::min (0.1, 4.2 / one), 0.002), hz);
+                    if (std::abs (cents) > std::abs (worst)) worst = cents;
+                    CHECK (std::abs (cents) < 3);
+                }
+    std::cout << "    worst of 72: " << worst << " cents\n";
+}
+
+TEST ("strings", "another pickup or hand comes with the next stroke of each string, and nothing that rings hears of it")
+{
+    for (const bool bass : { false, true })
+        for (int from = 0; from < 3; ++from)
+            for (int to = 0; to < 3; ++to)
+            {
+                if (from == to) continue;
+                const auto changed = makeKind (bass, from), kept = makeKind (bass, from);
+                Samples a, b;
+                for (const auto& i : { changed.get(), kept.get() })
+                {
+                    auto& x = i == kept.get() ? b : a;
+                    i->stroke (hit (0));
+                    i->stroke (technique (Articulation::Vibrato, 2, 5));
+                    run (*i, x, 0.3);
+                    if (i == changed.get()) i->setKind (to);
+                    run (*i, x, 0.4);
+                }
+                CHECK (a == b); // ringing strings: the same samples
+                changed->setKind (-1);
+                changed->setKind (3); // no such thing
+                changed->stroke (hit (0));
+                kept->stroke (hit (0));
+                run (*changed, a, 0.4);
+                run (*kept, b, 0.4);
+                CHECK (a != b);
+                const double c = click (a, 0.699, 0.75), first = click (noteOf (bass, to, hit (0), 0.4), 0, 0.03);
+                if (from == 0 || to == 0) std::cout << "    " << kKindNames[bass][from] << " to " << kKindNames[bass][to] << ", picked on a ringing string: " << c << " dBFS over 9 kHz, out of silence " << first << "\n";
+                CHECK (c < std::max (first, -69.0) + 6);
+            }
+    // Told before the first note, it is the instrument that was made as that kind.
+    for (const bool bass : { false, true })
+        for (int kind = 0; kind < 3; ++kind)
+        {
+            const auto i = makeKind (bass, 0);
+            Samples x;
+            i->setKind (kind);
+            i->stroke (hit (1, 3));
+            run (*i, x, 0.3);
+            CHECK (x == noteOf (bass, kind, hit (1, 3), 0.3));
+        }
+}
+
+namespace {
+/** Random playing of everything there is, with the kind changed under it. */
+Samples performAll (bool bass, int rate, int block, double seconds, std::uint64_t seed = 7)
+{
+    const auto i = makeKind (bass, 0, rate, seed);
+    Rng rng (seed + 100);
+    const int total = static_cast<int> (seconds * rate);
+    Samples x (static_cast<std::size_t> (total));
+    int next = 0;
+    for (int at = 0; at < total;)
+    {
+        if (at == next)
+        {
+            const float what = rng.uniform();
+            const int art = rng.uniform() < 0.6f ? 6 + static_cast<int> (rng.uniform() * 4) : static_cast<int> (rng.uniform() * 6);
+            auto k = hit (static_cast<int> (rng.uniform() * 9), static_cast<int> (rng.uniform() * 25), rng.uniform(), 0, static_cast<Articulation> (art));
+            k.palm = rng.uniform() < 0.7f ? 0.0f : rng.uniform();
+            k.position = rng.uniform();
+            k.up = rng.uniform() < 0.5f;
+            if (what < 0.15f) i->setKind (static_cast<int> (rng.uniform() * 3));
+            else if (what < 0.7f) i->stroke (k);
+            else if (what < 0.8f) i->bend (k.string, 300 * rng.bipolar());
+            else i->release ({ 0, k.string });
+            next = at + 1 + static_cast<int> ((rng.uniform() < 0.25f ? 0.004f : 0.12f) * rng.uniform() * static_cast<float> (rate));
+        }
+        const int n = std::min ({ block - at % block, next - at, total - at });
+        i->process (x.data() + at, n);
+        at += n;
+    }
+    return x;
+}
+}
+
+TEST ("strings", "every technique and every change of kind: the same bits at any block size, no NaN, no runaway, no allocation")
+{
+    const DenormalGuard guard;
+    for (const bool bass : { false, true })
+    {
+        for (const int rate : { 44100, 48000, 96000, 192000 })
+        {
+            const auto want = performAll (bass, rate, 2048, 4);
+            for (const int block : { 1, 37, 128 })
+                CHECK (std::memcmp (performAll (bass, rate, block, 4).data(), want.data(), want.size() * sizeof (float)) == 0);
+            CHECK (std::all_of (want.begin(), want.end(), [] (float v) { return std::isfinite (v); }));
+            CHECK (measure::samplePeakDb (want) < 3);
+        }
+        double most = -200;
+        for (std::uint64_t seed = 1; seed <= 6; ++seed) most = std::max (most, measure::samplePeakDb (performAll (bass, 48000, 512, 8, seed)));
+        std::cout << "    " << (bass ? "bass" : "guitar") << ", loudest of six performances: " << most << " dBFS\n";
+        CHECK (most < 3);
+    }
+    int count = 0;
+    {
+        const auto i = makeKind (true, 1);
+        Rng rng (5);
+        Samples x (2048);
+        const AllocationCounter counter;
+        for (int k = 0; k < 2000; ++k)
+        {
+            i->setKind (static_cast<int> (rng.uniform() * 3));
+            i->stroke (hit (static_cast<int> (rng.uniform() * 5), static_cast<int> (rng.uniform() * 25), rng.uniform(), 0, static_cast<Articulation> (static_cast<int> (rng.uniform() * 10))));
+            i->process (x.data(), 1 + static_cast<int> (rng.uniform() * 2047));
+        }
+        count = counter.count();
+    }
+    CHECK_NEAR ("allocations", count, 0, 0);
+}
+
+TEST ("strings", "techniques, pickups and hands sound the same at every rate")
+{
+    double worst = 0, worstNoise = 0;
+    for (const bool bass : { false, true })
+        for (int kind = 0; kind < 3; ++kind)
+            for (const auto art : { Articulation::Open, Articulation::Dead, Articulation::Vibrato, Articulation::NaturalHarmonic, Articulation::PinchHarmonic, Articulation::Scrape })
+            {
+                const auto s = technique (art, 1, 5);
+                const bool noise = art == Articulation::Scrape; // differs as noise does, most where there is little of it
+                const auto octaves = [&] (int rate) // from 44 Hz: the partials of both strings lie well inside
+                {
+                    const auto x = noteOf (bass, kind, s, 0.42, 3, rate);
+                    std::array<double, 7> db {};
+                    std::vector<std::complex<double>> f (measure::nextPowerOfTwo (8 * x.size())); // fine, or an edge between two bins counts for a rate
+                    for (std::size_t i = 0; i < x.size(); ++i) f[i] = static_cast<double> (x[i]) * (0.5 - 0.5 * std::cos (2 * pi * static_cast<double> (i) / static_cast<double> (x.size())));
+                    measure::fft (f);
+                    for (std::size_t k = 1; k < f.size() / 2; ++k)
+                        if (const double o = std::log2 (static_cast<double> (k) * rate / static_cast<double> (f.size()) / 44); o >= 0 && o < 7) db[static_cast<std::size_t> (o)] += std::norm (f[k]);
+                    for (auto& v : db) v = measure::powerToDb (v / static_cast<double> (x.size()) / static_cast<double> (f.size()));
+                    return db;
+                };
+                const auto want = octaves (48000);
+                const double loudest = *std::max_element (want.begin(), want.end());
+                for (const int rate : { 44100, 88200, 96000, 192000 })
+                {
+                    const auto got = octaves (rate);
+                    for (std::size_t o = 0; o < 7; ++o)
+                    {
+                        if (want[o] < loudest - (noise ? 20 : 40)) continue;
+                        const double apart = got[o] - want[o];
+                        auto& most = noise ? worstNoise : worst;
+                        if (std::abs (apart) > std::abs (most)) most = apart;
+                        if (std::abs (apart) > (noise ? 1.0 : 0.3)) std::cout << "    " << kKindNames[bass][kind] << ", technique " << static_cast<int> (art) << ", " << rate << " Hz, octave " << o << ": " << apart << " dB at " << want[o] - loudest << "\n";
+                        CHECK (std::abs (apart) <= (noise ? 1.0 : 0.3));
+                    }
+                }
+            }
+    std::cout << "    worst octave against 48 kHz: " << worst << " dB, of a scrape " << worstNoise << " dB\n";
+}
+
+TEST ("strings", "no kind and no technique ticks over 9 kHz as it starts")
+{
+    for (const bool bass : { false, true })
+        for (int kind = 0; kind < 3; ++kind)
+            for (const auto art : { Articulation::Open, Articulation::PalmMute, Articulation::Dead, Articulation::Vibrato, Articulation::NaturalHarmonic, Articulation::PinchHarmonic })
+            {
+                if (kind == 0 && (art == Articulation::Open || art == Articulation::PalmMute || art == Articulation::Dead || art == Articulation::Vibrato)) continue; // the plain stroke, judged above
+                double most = -200, under = -200;
+                for (const int string : { 0, 2, 4 })
+                    for (std::uint64_t seed = 1; seed <= 3; ++seed)
+                    {
+                        auto s = technique (art, string, art == Articulation::NaturalHarmonic ? 7 : 3, 1);
+                        if (art == Articulation::PalmMute) s.palm = kChug;
+                        const auto x = noteOf (bass, kind, s, 0.3, seed);
+                        const double c = click (x, 0, 0.3);
+                        most = std::max (most, c);
+                        under = std::max (under, c - measure::samplePeakDb (x));
+                    }
+                if (art == Articulation::Open || art == Articulation::PinchHarmonic) std::cout << "    " << kKindNames[bass][kind] << (art == Articulation::Open ? ", open: " : ", pinch: ") << most << " dBFS, " << under << " dB against the peak\n";
+                CHECK (most < -55 && under < -42);
+            }
 }
