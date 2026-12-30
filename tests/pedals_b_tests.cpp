@@ -13,7 +13,7 @@ const std::string riffFile = std::string (TKT_TEST_DATA) + "/../../content/riffs
 const Places& riff (int rate = 48000) { return places (riffFile, rate, 2, 0.5); }
 
 struct Voice { PedalType type; int mode; };
-constexpr std::array mine { PedalType::Kide, PedalType::Avanto, PedalType::Napa };
+constexpr std::array mine { PedalType::Kide, PedalType::Avanto, PedalType::Tuisku, PedalType::Napa };
 std::vector<Voice> voices()
 {
     std::vector<Voice> all;
@@ -393,4 +393,84 @@ TEST ("pedals_b", "Avanto: goes where it is told, follows a chug, and keeps time
             const auto out = through (*pedal (PedalType::Avanto, 48000, { { Speed, beats == 1 ? 0.5 : 1 }, { Peak, 0 } }, 2), tone, s.song.run (s.cut));
             CHECK_NEAR (s.name + ", every " + std::to_string (beats) + " beats, late by ms", lateness (out, s.song, beats, 0), 0, 1);
         }
+}
+
+TEST ("pedals_b", "Tuisku: every step starts on the beat, and a slice comes back as it was")
+{
+    enum { Depth, Speed, Shape, Swing, Blend };
+    for (const auto& s : songs())
+    {
+        // Tremolo and gate on a constant, which shows the gain itself
+        auto flat = silence (s.song.end, 48000);
+        for (auto* x : { &flat.l, &flat.r, &flat.clean }) std::fill (x->begin(), x->end(), 0.1f);
+        const auto wave = through (*pedal (PedalType::Tuisku, 48000, { { Speed, 0.5 } }, 0), flat, s.song.run (s.cut));
+        CHECK_NEAR (s.name + ": tremolo late by ms", lateness (wave, s.song, 0.25, 0), 0, 1);
+
+        for (const double swing : { 0.0, 1.0 })
+        {
+            const auto gate = through (*pedal (PedalType::Tuisku, 48000, { { Depth, 1 }, { Speed, 0.25 }, { Swing, swing } }, 2), flat, s.song.run (s.cut)); // eighths
+            const float half = 0.5f * *std::max_element (gate.l.begin(), gate.l.end());
+            double worst = 0;
+            int steps = 0;
+            for (std::size_t a = 2000; a < gate.size(); ++a)
+                if (gate.l[a - 1] < half && gate.l[a] >= half && static_cast<double> (a) / 48000 > s.song.part (a).from + 0.03)
+                {
+                    // the nearest step of a pair that is one beat long, the second at a half or at three quarters
+                    const double in = s.song.beat (a) - std::floor (s.song.beat (a)), second = swing > 0 ? 0.75 : 0.5;
+                    double off = in < second ? (in < second - 0.2 ? in : in - second) : (in > 0.95 ? in - 1 : in - second);
+                    off *= 60000 / s.song.tempo (a);
+                    if (std::abs (off) > std::abs (worst)) worst = off;
+                    ++steps;
+                }
+            CHECK (steps > 8);
+            CHECK_NEAR (s.name + (swing > 0 ? ": gate with swing" : ": gate") + ", the latest of " + std::to_string (steps) + " steps, ms", worst, 0.5, 0.5);
+        }
+
+        // Stutter on noise, in which every sample is different: a group of four sixteenths is one played and three repeats
+        const auto hiss = noise (0.05, s.song.end, 48000);
+        const auto out = through (*pedal (PedalType::Tuisku, 48000, { { Depth, 1 } }, 1), hiss, s.song.run (s.cut));
+        double farthest = 0, error = 0;
+        int repeats = 0;
+        std::size_t caught = 0;
+        for (std::size_t a = 1; a < out.size(); ++a)
+        {
+            const double was = s.song.beat (a - 1) * 4 + 1e-6, now = s.song.beat (a) * 4 + 1e-6;
+            const auto step = static_cast<long> (std::floor (now));
+            if (step == static_cast<long> (std::floor (was)) && a > 1) continue;
+            if (step % 4 == 0) { caught = now - static_cast<double> (step) < 0.01 ? a : 0; continue; }
+            if (caught == 0 || a + 2400 > out.size() || step != static_cast<long> (std::floor (was)) + 1) continue;
+            // Which shift of the input is it? Within two samples of the one it should be.
+            double best = 1e9;
+            int shift = 99;
+            for (int d = -3; d <= 3; ++d)
+            {
+                double e = 0;
+                for (std::size_t i = 200; i < 2200; ++i) e = std::max<double> (e, std::abs (out.l[a + i] - hiss.l[caught + i + static_cast<std::size_t> (d + 3) - 3]));
+                if (e < best) { best = e; shift = d; }
+            }
+            farthest = std::max (farthest, std::abs (shift) / 48.0);
+            error = std::max (error, best);
+            ++repeats;
+        }
+        CHECK (repeats > 10);
+        CHECK_NEAR (s.name + ": stutter, " + std::to_string (repeats) + " repeats, farthest off in ms", farthest, 0, 0.05);
+        CHECK_NEAR (s.name + ": stutter, difference from what was played", error, 0, 1e-6);
+    }
+
+    // With the host stopped it runs on at the last tempo.
+    {
+        const Song stops { { { 0, 0, 120, 120 }, { 2, 0, 120, 120, false } }, 8 };
+        Song expected = stops;
+        expected.parts[1] = { 2, 4, 120, 120 };
+        auto flat = silence (8, 48000);
+        std::fill (flat.l.begin(), flat.l.end(), 0.1f);
+        CHECK_NEAR ("stopped: tremolo late by ms", lateness (through (*pedal (PedalType::Tuisku, 48000), flat, stops.run()), expected, 0.25, 0), 0, 1);
+    }
+    // Depth at nothing leaves the sound alone, and fully up the gate is silent between the steps.
+    const auto& in = riff().after;
+    CHECK_NEAR ("tremolo without depth, change in dB", levelChange (in, through (*pedal (PedalType::Tuisku, 48000, { { Depth, 0 } }, 0), in)), 0, 0.001);
+    auto flat = silence (1, 48000);
+    std::fill (flat.l.begin(), flat.l.end(), 0.1f);
+    const auto shut = through (*pedal (PedalType::Tuisku, 48000, { { Depth, 1 }, { Shape, 0.2 } }, 2), flat);
+    CHECK (*std::min_element (shut.l.begin(), shut.l.end()) == 0.0f);
 }
