@@ -1,4 +1,5 @@
 #include "Test.h"
+#include <tkt/ControllerText.h>
 #include "measure/Wav.h"
 #include <tkt/BoardText.h>
 #include <tkt/PresetText.h>
@@ -100,6 +101,54 @@ TEST ("text", "presets read boards and pedals")
     for (const auto& e : errors) std::cout << "    " << describe (e, "bad.preset") << "\n";
 }
 
+TEST ("text", "choices in a preset are whole numbers from 0, and their names stand in the error")
+{
+    std::vector<TextError> errors;
+    const auto good = parsePreset ("format: 1\nname: A\namp_model: 2\nguitar_takes: 1\nmachine_level: 0.5\n", errors);
+    CHECK (good && errors.empty() && good->values[static_cast<std::size_t> (ParamId::AmpModel)] == 2.0f && good->values[static_cast<std::size_t> (ParamId::GuitarTakes)] == 1.0f);
+    // What an old preset does not say is what it always was.
+    CHECK (good->values[static_cast<std::size_t> (ParamId::CabModel)] == 0.0f && good->values[static_cast<std::size_t> (ParamId::BassAmp)] == 1.0f);
+    for (const auto* wrong : { "amp_model: 4", "amp_model: 1.5", "amp_model: -1", "guitar_takes: four" })
+        CHECK (! parsePreset ("format: 1\nname: A\n" + std::string (wrong) + "\n", errors));
+    CHECK (errors.size() == 4);
+    for (const auto& e : errors) std::cout << "    " << describe (e, "bad.preset") << "\n";
+    CHECK (errors[0].message == "'amp_model' must be 0 (Clean), 1 (Crunch), 2 (Modern) or 3 (Industrial), not '4'");
+}
+
+TEST ("text", "every choice has as many names as steps, and its default is one of them")
+{
+    int choices = 0;
+    for (const auto& p : paramTable())
+    {
+        if (p.steps == 0) { CHECK (p.choices[0].empty()); continue; }
+        ++choices;
+        CHECK (p.steps <= kMaxChoices && p.min == 0.0f && p.max == static_cast<float> (p.steps - 1) && p.def <= p.max);
+        for (int i = 0; i < kMaxChoices; ++i) CHECK (p.choices[static_cast<std::size_t> (i)].empty() == (i >= p.steps));
+    }
+    CHECK_NEAR ("choices", choices, 9, 0);
+}
+
+TEST ("text", "what a controller does is a small text that reads back the same")
+{
+    std::vector<TextError> errors;
+    const auto map = parseControllers ("format: 1\nname: Eight knobs\n# a comment\ncc 21: amp_drive\ncc 7: guitar_level -24 0\n"
+                                       "cc 21: ped_routa_1_threshold 1 0.25\n", errors);
+    CHECK (map && errors.empty() && map->name == "Eight knobs" && map->ties.size() == 3);
+    for (const auto& e : errors) std::cout << "    " << describe (e, "good.controllers") << "\n";
+    if (! map) return;
+    CHECK ((map->ties[0] == ControllerTie { 21, "amp_drive", 0, 1 }) && (map->ties[1] == ControllerTie { 7, "guitar_level", -24, 0 }));
+    const auto text = writeControllers (*map);
+    CHECK (text == "format: 1\nname: Eight knobs\ncc 7: guitar_level -24 0\ncc 21: amp_drive\ncc 21: ped_routa_1_threshold 1 0.25\n");
+    const auto again = parseControllers (text, errors);
+    CHECK (again && writeControllers (*again) == text);
+    CHECK (parseControllers ("cc 21: amp_drive", errors).has_value() && parseControllers ("", errors)->ties.empty());
+
+    CHECK (! parseControllers ("cc 120: amp_drive\ncc 1: nothing\nknob 3: amp_drive\ncc 2: amp_drive 0\ncc 3: guitar_level -200 0\n"
+                               "cc 4: amp_low\ncc 5: amp_low\nformat: 2\nhello", errors));
+    CHECK_NEAR ("errors found in nine lines", static_cast<double> (errors.size()), 8, 0);
+    for (const auto& e : errors) std::cout << "    " << describe (e, "bad.controllers") << "\n";
+}
+
 TEST ("text", "the IDs of the pedals: 180, and the first and last of them")
 {
     const auto& all = pedalParams();
@@ -119,5 +168,7 @@ TEST ("text", "parameter IDs are unique and still the published ones")
     for (const auto& p : paramTable()) all += std::string (p.id) + " ";
     CHECK (all == "output_gain input_gain amp_drive palm_depth pick_position "
                   "gate_threshold gate_release amp_low amp_mid amp_high amp_tight amp_level cab_position cab_distance "
-                  "guitar_level guitar_width bass_level bass_drive bass_low bass_high bass_tone master_amount "); // add at the end, never change
+                  "guitar_level guitar_width bass_level bass_drive bass_low bass_high bass_tone master_amount "
+                  "guitar_pickup guitar_takes amp_model cab_model strum_mode bass_hand bass_amp bass_lock "
+                  "machine_level machine_sine machine_saw machine_noise machine_octave machine_decay machine_tone "); // add at the end, never change
 }

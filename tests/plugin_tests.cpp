@@ -344,3 +344,372 @@ TEST ("plugin", "what 200 parameters cost")
     std::cout << "    a block of one sample takes " << block << " us, nearly all of it to look at the parameters\n";
     CHECK (state.getSize() < 20000 && block < 50);
 }
+
+//============================================================================== the whole instrument
+namespace {
+/** A plugin that plays, block by block. */
+struct Player
+{
+    Player() { midi.ensureSize (4096); prepare(); }
+    void prepare() { p.setRateAndBufferSizeDetails (48000, 256); p.prepareToPlay (48000, 256); }
+    /** What comes out on the left. The messages lie at the start. */
+    std::vector<float> run (int blocks, std::initializer_list<juce::MidiMessage> messages = {})
+    {
+        std::vector<float> all;
+        for (const auto& m : messages) midi.addEvent (m, 0);
+        for (int i = 0; i < blocks; ++i)
+        {
+            audio.clear();
+            {
+                const AllocationCounter counter;
+                p.processBlock (audio, midi);
+                allocations += counter.count();
+            }
+            midi.clear();
+            all.insert (all.end(), audio.getReadPointer (0), audio.getReadPointer (0) + 256);
+        }
+        return all;
+    }
+    juce::RangedAudioParameter& parameter (const char* id) { return *p.boards().parameters().getParameter (id); }
+    float value (const char* id) { return valueOf (&parameter (id)); }
+    void set (const char* id, float v) { auto& x = parameter (id); x.setValueNotifyingHost (x.convertTo0to1 (v)); }
+    PluginProcessor p;
+    juce::AudioBuffer<float> audio { 2, 256 };
+    juce::MidiBuffer midi;
+    int allocations = 0;
+};
+
+double level (const std::vector<float>& x, std::size_t from = 0)
+{
+    double e = 0;
+    for (std::size_t i = from; i < x.size(); ++i) e += static_cast<double> (x[i]) * static_cast<double> (x[i]);
+    return 10 * std::log10 (e / static_cast<double> (x.size() - from) + 1e-20);
+}
+
+juce::MidiMessage cc (int number, int value) { return juce::MidiMessage::controllerEvent (1, number, value); }
+
+/** Every stroke of the left guitar and of the bass. */
+struct Strokes : tkt::PerformanceObserver
+{
+    void played (tkt::Part p, std::int64_t, const tkt::Stroke& s) noexcept override { (p == tkt::Part::Bass ? bass : guitar) += p == tkt::Part::Bass || p == tkt::Part::GuitarLeft; last = s; }
+    void released (tkt::Part, std::int64_t, const tkt::Release&) noexcept override {}
+    int guitar = 0, bass = 0;
+    tkt::Stroke last {};
+};
+
+/** A WAV file in memory. */
+std::unique_ptr<juce::InputStream> wav (const juce::AudioBuffer<float>& audio, double rate = 48000, int bits = 24)
+{
+    juce::MemoryBlock block;
+    {
+        std::unique_ptr<juce::OutputStream> out (std::make_unique<juce::MemoryOutputStream> (block, false));
+        const auto writer = juce::WavAudioFormat().createWriterFor (out, juce::AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (audio.getNumChannels()).withBitsPerSample (bits));
+        writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
+    }
+    return std::make_unique<juce::MemoryInputStream> (block, true);
+}
+
+/** Silence, a knock and its tail, on one channel or two that differ. */
+juce::AudioBuffer<float> recording (int channels, int length, int start, int seed = 1)
+{
+    juce::AudioBuffer<float> a (channels, length);
+    a.clear();
+    juce::Random dice (seed);
+    for (int c = 0; c < channels; ++c)
+        for (int i = start; i < length; ++i)
+            a.setSample (c, i, 0.4f * std::exp (static_cast<float> (start - i) / 300.0f) * (i == start ? 1.0f : 0.5f * (2 * dice.nextFloat() - 1)));
+    return a;
+}
+}
+
+TEST ("plugin", "a choice shows its names, and everything new is there for hosts that know the old plugin")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    PluginProcessor p;
+    int choices = 0;
+    for (const auto& info : tkt::paramTable())
+    {
+        const auto* x = p.boards().parameters().getParameter (juce::String (std::string (info.id)));
+        CHECK ((x != nullptr) == (isInstrument ? info.instrument : info.effect));
+        if (x == nullptr) continue;
+        CHECK (x->getVersionHint() == info.since);
+        if (info.steps == 0) continue;
+        ++choices;
+        const auto* c = dynamic_cast<const juce::AudioParameterChoice*> (x);
+        CHECK (c != nullptr && c->choices.size() == info.steps && c->getIndex() == static_cast<int> (info.def));
+        for (int i = 0; i < info.steps; ++i)
+            CHECK (x->getText (x->convertTo0to1 (static_cast<float> (i)), 100) == juce::String (std::string (info.choices[static_cast<std::size_t> (i)])));
+    }
+    CHECK_NEAR ("choices", choices, isInstrument ? 9 : 2, 0);
+    // A host that knows a parameter by its place finds the old ones where they were.
+    CHECK (dynamic_cast<juce::RangedAudioParameter*> (p.getParameters()[0])->paramID == "output_gain");
+}
+
+TEST ("plugin", "pressure, volume, picking place and the strum controller, and all of them back to rest")
+{
+    if (! isInstrument) return;
+    const juce::ScopedJuceInitialiser_GUI gui;
+    Player a, b;
+    Strokes strokes;
+    a.p.engine().setObserver (&strokes);
+    const auto usual = a.run (100, { juce::MidiMessage::noteOn (1, 25, 1.0f) });
+    CHECK (b.run (100, { juce::MidiMessage::noteOn (1, 25, 1.0f), juce::MidiMessage::channelPressureChange (1, 0), cc (11, 127) }).size() == usual.size());
+    const auto picked = strokes.last.position;
+    a.run (10, { cc (2, 127) });
+    a.run (10, { juce::MidiMessage::noteOn (1, 32, 1.0f) });
+    CHECK (strokes.last.position > 0.9f && picked < 0.4f);
+    a.run (10, { cc (74, 0) });
+    a.run (10, { juce::MidiMessage::noteOn (1, 37, 1.0f) });
+    CHECK (strokes.last.position < 0.1f);
+    a.run (10, { cc (121, 0) });
+    a.run (10, { juce::MidiMessage::noteOn (1, 42, 1.0f) });
+    CHECK_NEAR ("picking place after the controllers have been put to rest", static_cast<double> (strokes.last.position), static_cast<double> (picked), 0.1);
+    a.run (100, { juce::MidiMessage::allNotesOff (1) });
+
+    // Volume at 0 silences, and the reset brings it back.
+    a.run (20, { juce::MidiMessage::noteOn (1, 25, 1.0f), cc (11, 0) });
+    CHECK (level (a.run (60), 7680) < -80);
+    a.run (20, { cc (121, 0), juce::MidiMessage::noteOn (1, 25, 1.0f) });
+    CHECK (level (a.run (40)) > -40);
+    a.run (100, { juce::MidiMessage::allNotesOff (1) });
+
+    // The song starts again: the wheel and the pedals stay where they are, because no host sends them again.
+    a.run (1, { cc (1, 127), cc (74, 127), cc (11, 0) });
+    a.p.reset();
+    CHECK (level (a.run (60, { juce::MidiMessage::noteOn (1, 25, 1.0f) }), 7680) < -80);
+    CHECK (strokes.last.position > 0.9f && strokes.last.palm > 0.9f);
+    a.run (1, { cc (121, 0), juce::MidiMessage::allNotesOff (1) });
+    a.p.reset();
+    CHECK (level (a.run (40, { juce::MidiMessage::noteOn (1, 25, 1.0f) })) > -40);
+    CHECK (strokes.last.position < 0.4f && strokes.last.palm < 0.9f);
+    a.run (100, { juce::MidiMessage::allNotesOff (1) });
+
+    // A pad on controller 16: a power chord down and one up.
+    strokes.guitar = 0;
+    a.run (40, { cc (16, 127) });
+    CHECK (strokes.guitar == 3);
+    a.run (40, { cc (16, 0) });
+    CHECK (strokes.guitar == 6);
+
+    // The window's hands.
+    strokes.guitar = 0;
+    CHECK (a.p.hands().strum (false, 0.8f, 1.0f));
+    a.run (20);
+    tkt::Stroke s;
+    s.string = 3;
+    s.fret = 7;
+    CHECK (a.p.hands().strike (s));
+    a.run (40);
+    CHECK (strokes.guitar == 4 && strokes.last.string == 3 && strokes.last.fret == 7);
+    a.p.hands().letGo (3);
+    a.p.hands().endStrum();
+    a.run (60);
+    CHECK (level (a.run (100), 12800) < -80);
+    int taken = 0;
+    while (taken < 1000 && a.p.hands().endStrum()) ++taken; // nobody plays: the queue says so
+    CHECK (taken > 50 && taken < 1000);
+    CHECK_NEAR ("allocations", a.allocations + b.allocations, 0, 0);
+}
+
+TEST ("plugin", "a controller learns its parameter, moves it at once, and the project keeps the tie")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    Player a, b;
+    auto& ties = a.p.controllers();
+    CHECK (ties.available() == isInstrument);
+    if (! isInstrument)
+    {
+        ties.learn ("amp_drive");
+        CHECK (ties.learning().isEmpty() && ! ties.tie (tkt::tieFor (21, "amp_drive")) && ties.setText ("cc 21: amp_drive").isNotEmpty());
+        return;
+    }
+    struct Told final : juce::AudioProcessorListener
+    {
+        void audioProcessorParameterChanged (juce::AudioProcessor*, int index, float v) override { ++moves; lastIndex = index; last = v; }
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override { dirty += d.nonParameterStateChanged; }
+        int moves = 0, dirty = 0, lastIndex = -1;
+        float last = 0;
+    } host;
+    a.p.addListener (&host);
+    const auto messages = [&] { juce::Thread::sleep (40); juce::Timer::callPendingTimersSynchronously(); };
+
+    a.run (1, { cc (21, 64), cc (22, 5) });
+    ties.learn ("amp_drive");
+    CHECK (ties.learning() == "amp_drive");
+    a.run (2, { cc (22, 5) });               // says where it stands, but does not move
+    messages();
+    CHECK (ties.ties().empty() && ties.learning() == "amp_drive");
+    const float before = a.value ("amp_drive");
+    a.run (2, { cc (21, 65) });
+    messages();
+    CHECK (ties.learning().isEmpty() && ties.ties() == std::vector { tkt::tieFor (21, "amp_drive") } && host.dirty == 1);
+    CHECK (juce::exactlyEqual (a.value ("amp_drive"), before));
+
+    a.run (1, { cc (21, 127) });
+    CHECK (a.value ("amp_drive") == 1.0f && host.moves == 0); // at once, and the host is told by the window's thread
+    messages();
+    CHECK (host.moves == 1 && host.last == 1.0f && host.lastIndex == a.parameter ("amp_drive").getParameterIndex());
+
+    // Part of a range the wrong way round, a choice, and one controller for two parameters.
+    CHECK (ties.setText ("cc 21: guitar_level 0 -24\ncc 21: amp_model\ncc 1: amp_drive").isEmpty());
+    a.run (1, { cc (21, 127) });
+    a.run (1, { cc (21, 0) });
+    CHECK (std::abs (a.value ("guitar_level")) < 1e-4f && juce::exactlyEqual (a.value ("amp_model"), 0.0f));
+    a.run (1, { cc (21, 127) });
+    CHECK (std::abs (a.value ("guitar_level") + 24.0f) < 1e-4f && juce::exactlyEqual (a.value ("amp_model"), 3.0f));
+    a.run (1, { cc (21, 40) });
+    CHECK (juce::exactlyEqual (a.value ("amp_model"), 1.0f));
+
+    // The mod wheel is tied to the drive now, and no palm any more.
+    Strokes strokes;
+    a.p.engine().setObserver (&strokes);
+    a.run (1, { cc (1, 127), juce::MidiMessage::noteOn (1, 25, 1.0f) });
+    a.run (10);
+    CHECK (strokes.last.palm == 0.0f && a.value ("amp_drive") == 1.0f);
+
+    // What is wrong with a text, and that nothing changes then.
+    const auto kept = ties.ties();
+    const auto wrong = ties.setText ("cc 21: amp_drive\ncc 300: amp_low\ncc 3: input_gain");
+    CHECK (wrong.contains ("Line 2") && ties.ties() == kept);
+    CHECK (ties.setText ("cc 3: input_gain").contains ("input_gain") && ties.ties() == kept); // that one is the effect's
+    CHECK (! ties.tie ({ 130, "amp_drive", 0, 1 }) && ! ties.tie ({ 3, "nothing", 0, 1 }));
+    std::cout << "    " << wrong.replace ("\n", "\n    ") << "\n";
+
+    // The project: the ties, and also what a controller moved a moment ago.
+    open (b.p, stateOf (a.p));
+    CHECK (b.p.controllers().ties() == kept && b.value ("amp_drive") == 1.0f && juce::exactlyEqual (b.value ("amp_model"), 1.0f));
+    CHECK (b.p.controllers().text ("Mine") == "format: 1\nname: Mine\ncc 1: amp_drive\ncc 21: guitar_level 0 -24\ncc 21: amp_model\n");
+    b.run (1, { cc (1, 0) });
+    CHECK (b.value ("amp_drive") == 0.0f);
+    open (b.p, stateOf (a.p)); // right away, before anyone could tell the host of the move
+    CHECK (b.value ("amp_drive") == 1.0f);
+    ties.untie ("amp_drive");
+    a.run (1, { cc (1, 0) });
+    CHECK (ties.ties().size() == 2 && a.value ("amp_drive") == 1.0f);
+    const auto plain = juce::parseXML ("<takatalvi format=\"1\" seed=\"77\"/>");
+    juce::MemoryBlock old;
+    juce::AudioProcessor::copyXmlToBinary (*plain, old);
+    open (b.p, old);
+    CHECK (b.p.controllers().ties().empty());
+
+    // Learning, tying and playing at the same time.
+    for (int i = 0; i < 200; ++i)
+    {
+        if (i % 3 == 0) ties.tie ({ i % 120, i % 2 == 0 ? "amp_low" : "ped_routa_1_threshold", 0, 1 });
+        if (i % 7 == 0) ties.untie ("amp_low");
+        a.run (1, { cc (i % 120, i % 128) });
+    }
+    CHECK_NEAR ("allocations", a.allocations + b.allocations, 0, 0);
+    a.p.removeListener (&host);
+}
+
+TEST ("plugin", "the riffs that come along, chosen, played by a key below the guitar and kept in the project")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    CHECK (Riffs::all().size() >= 3);
+    for (const auto& e : Riffs::all())
+    {
+        std::cout << "    " << e.id << ": " << e.guitar.name << ", " << e.guitar.events.size() << " notes, bass " << (e.bass ? static_cast<int> (e.bass->events.size()) : 0) << "\n";
+        CHECK (e.bass.has_value() && ! e.guitar.events.empty());
+    }
+    Player a, b;
+    auto& riffs = a.p.riffs();
+    CHECK (riffs.available() == isInstrument && riffs.chosen() == -1);
+    riffs.choose (1);
+    if (! isInstrument) { CHECK (riffs.chosen() == -1); return; }
+    CHECK (riffs.chosen() == 1);
+    riffs.choose (99);
+    CHECK (riffs.chosen() == 1);
+    Strokes strokes;
+    a.p.engine().setObserver (&strokes);
+    a.run (400, { juce::MidiMessage::noteOn (1, tkt::Engine::kRiffHome, 1.0f) });
+    std::cout << "    strokes in 2 s of " << Riffs::all()[1].id << ": " << strokes.guitar << " of the guitar, " << strokes.bass << " of the bass\n";
+    CHECK ((strokes.guitar > 0) == (riffs.position() >= 0) && (strokes.guitar > 0) == (strokes.bass > 0)); // none from a riff player that is a stand-in
+    a.run (20, { juce::MidiMessage::noteOff (1, tkt::Engine::kRiffHome) });
+    CHECK (riffs.position() < 0);
+
+    open (b.p, stateOf (a.p));
+    CHECK (b.p.riffs().chosen() == 1);
+    riffs.choose (-1);
+    open (b.p, stateOf (a.p));
+    CHECK (b.p.riffs().chosen() == -1);
+    auto xml = juce::AudioProcessor::getXmlFromBinary (stateOf (a.p).getData(), static_cast<int> (stateOf (a.p).getSize()));
+    xml->setAttribute ("riff", "of a later version");
+    juce::MemoryBlock odd;
+    juce::AudioProcessor::copyXmlToBinary (*xml, odd);
+    open (b.p, odd);
+    CHECK (b.p.riffs().chosen() == -1);
+
+    // Another riff every few blocks while a key holds it.
+    a.run (1, { juce::MidiMessage::noteOn (1, 5, 1.0f) });
+    for (int i = 0; i < 100; ++i) { riffs.choose (i % 4 - 1); a.run (3); }
+    a.run (1, { juce::MidiMessage::noteOff (1, 5) });
+    CHECK (level (a.run (300), 60000) < -80);
+    CHECK_NEAR ("allocations", a.allocations + b.allocations, 0, 0);
+}
+
+TEST ("plugin", "the user's own cabinet: what a file has to be, and a project that keeps it to the last bit")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    Player a, b, plain;
+    auto& own = a.p.ownCabinet();
+    CHECK (! own.exists());
+    CHECK (own.load (std::make_unique<juce::MemoryInputStream> ("rubbish", 7, true), "x").isNotEmpty());
+    CHECK (own.load (juce::File::getCurrentWorkingDirectory().getChildFile ("nothing.wav")).isNotEmpty());
+    juce::AudioBuffer<float> silence (1, 1000);
+    silence.clear();
+    CHECK (own.load (wav (silence), "x").isNotEmpty() && ! own.exists());
+    CHECK (own.load (wav (juce::AudioBuffer<float> (1, 0)), "x").isNotEmpty());
+
+    a.set ("cab_model", static_cast<float> (tkt::kOwnCabinet));
+    const auto withNone = stateOf (a.p).getSize();
+    CHECK (own.load (wav (recording (2, 48000 * 3, 20000)), "Two microphones").isEmpty() && own.exists() && own.name() == "Two microphones");
+    const auto state = stateOf (a.p);
+    std::cout << "    200 ms in stereo at 48 kHz adds " << (state.getSize() - withNone) / 1024 << " kB to the project\n";
+    CHECK (state.getSize() - withNone < 90 * 1024);
+
+    const auto sound = [] (Player& x)
+    {
+        x.prepare();
+        std::vector<float> all;
+        for (int i = 0; i < 100; ++i)
+        {
+            fill (x.audio, x.midi, i);
+            x.p.processBlock (x.audio, x.midi);
+            all.insert (all.end(), x.audio.getReadPointer (0), x.audio.getReadPointer (0) + 256);
+        }
+        x.midi.clear();
+        return all;
+    };
+    open (b.p, state);
+    CHECK (b.p.ownCabinet().exists() && b.p.ownCabinet().name() == "Two microphones" && stateOf (b.p) == state);
+    const auto first = sound (a);
+    CHECK (first == sound (b) && level (first) > -60);
+
+    // Taken away it is the closed four again, also in the project.
+    own.clear();
+    CHECK (! own.exists() && stateOf (a.p).getSize() == withNone);
+    open (b.p, stateOf (a.p));
+    CHECK (! b.p.ownCabinet().exists());
+    auto noChoice = juce::AudioProcessor::getXmlFromBinary (state.getData(), static_cast<int> (state.getSize()));
+    noChoice->setAttribute ("cabinet_audio", "no such thing");
+    juce::MemoryBlock odd;
+    juce::AudioProcessor::copyXmlToBinary (*noChoice, odd);
+    open (b.p, odd);
+    CHECK (! b.p.ownCabinet().exists());
+
+    // Every kind of file, and changes while it plays.
+    for (const double rate : { 44100.0, 96000.0, 192000.0 })
+        for (const int bits : { 16, 24, 32 })
+            CHECK (own.load (wav (recording (1, static_cast<int> (rate * 0.05), 10), rate, bits), "x").isEmpty());
+    for (int i = 0; i < 60; ++i)
+    {
+        if (i % 3 == 0) own.load (wav (recording (1 + i % 2, 9600, 5, i)), "x");
+        if (i % 10 == 9) own.clear();
+        fill (a.audio, a.midi, i);
+        const AllocationCounter counter;
+        a.p.processBlock (a.audio, a.midi);
+        a.allocations += counter.count();
+    }
+    CHECK_NEAR ("allocations while it is replaced", a.allocations, 0, 0);
+}

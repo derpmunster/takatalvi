@@ -1,7 +1,15 @@
 #pragma once
 #include "Boards.h"
+#include "Controllers.h"
+#include "OwnCabinet.h"
+#include "Riffs.h"
+#include "WindowHands.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <tkt/Engine.h>
+#include <array>
+#include <atomic>
+#include <memory>
+#include <vector>
 
 /** The shell between a host and tkt::Engine. Both plugins are this class; TKT_ENGINE_MODE, set in
     CMake, says which one. It holds no sound code.
@@ -39,8 +47,16 @@ public:
 
     /** For a shell with more to say than MIDI can. Audio thread, right before processBlock. */
     tkt::Engine& engine() noexcept { return *engine_; }
-    /** For the window. */
+    /** What processBlock begins with: the parameters as they stand, what the window plays, and MIDI. A shell that then
+        plays its own notes with engine() does this first, so that they meet the sound that is chosen now. */
+    void takeIn (const juce::MidiBuffer&, int numSamples) noexcept;
+
+    // For the window, on its thread.
     BoardModel& boards() noexcept { return boards_; }
+    ControllerModel& controllers() noexcept { return controllers_; }
+    Riffs& riffs() noexcept { return riffs_; }
+    OwnCabinet& ownCabinet() noexcept { return ownCabinet_; }
+    WindowHands& hands() noexcept { return hands_; }
 
 private:
     static constexpr auto mode = tkt::Engine::Mode::TKT_ENGINE_MODE;
@@ -48,13 +64,24 @@ private:
 
     static BusesProperties createBuses();
     void passParameters() noexcept;
+    void moveTied (const juce::MidiBuffer&) noexcept;
     void handleMidi (const juce::MidiBuffer&, int numSamples) noexcept;
+    void play (int offset, int controller, int value) noexcept;
+    void startOver() noexcept;
 
     std::unique_ptr<tkt::Engine> engine_;
+    EngineKeeper keeper_;
     juce::AudioProcessorValueTreeState parameters_;
-    std::array<juce::AudioParameterFloat*, tkt::kNumParams> values_ {}; // null where this plugin has none
+    // One of the two for each parameter, and neither where this plugin has none.
+    std::array<juce::AudioParameterFloat*, tkt::kNumParams> knobs_ {};
+    std::array<juce::AudioParameterChoice*, tkt::kNumParams> choices_ {};
     std::vector<juce::AudioProcessorParameter*> pedals_;                // as in tkt::pedalParams()
     Boards boards_;
+    Riffs riffs_;
+    OwnCabinet ownCabinet_;
+    Controllers controllers_;
+    WindowHands hands_;
+    std::array<int, 128> standing_;     // where the wheel and the pedals that stay put are, or -1. Audio thread
     std::vector<float> spare_; // right channel when the host gives only one
 
     /** Saved with the project, so that it plays back the same. New copies differ, so that two of

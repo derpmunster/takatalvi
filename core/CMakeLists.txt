@@ -3,7 +3,9 @@ add_library(takatalvi_core STATIC
     ${model_sources}
     src/Board.cpp
     src/BoardText.cpp
+    src/ControllerText.cpp
     src/Engine.cpp
+    src/EnginePlaying.cpp
     src/Factory.cpp
     src/Hand.cpp
     src/Params.cpp

@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "Window.h"
+#include <string_view>
 
 static juce::String text (std::string_view s) { return juce::String::fromUTF8 (s.data(), static_cast<int> (s.size())); }
 
@@ -21,17 +22,28 @@ static std::unique_ptr<juce::RangedAudioParameter> createParameter (const tkt::P
         juce::AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return juce::String (v, 2); }));
 }
 
+/** The version hint for AU is permanent for each parameter; later ones get a higher one. */
+static std::unique_ptr<juce::RangedAudioParameter> createParameter (const tkt::ParamInfo& p)
+{
+    const juce::ParameterID id { text (p.id), p.since };
+    if (p.steps > 0)
+    {
+        juce::StringArray names;
+        for (int i = 0; i < p.steps; ++i) names.add (text (p.choices[static_cast<std::size_t> (i)]));
+        return std::make_unique<juce::AudioParameterChoice> (id, text (p.name), names, static_cast<int> (p.def));
+    }
+    return std::make_unique<juce::AudioParameterFloat> (id, text (p.name), juce::NormalisableRange<float> (p.min, p.max), p.def,
+        juce::AudioParameterFloatAttributes()
+            .withLabel (text (p.unit))
+            .withStringFromValueFunction ([places = p.unit.empty() ? 2 : 1] (float v, int) { return juce::String (v, places); }));
+}
+
 static juce::AudioProcessorValueTreeState::ParameterLayout createLayout (bool instrument)
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
     for (const auto& p : tkt::paramTable())
         if (instrument ? p.instrument : p.effect)
-            // 1 is the version hint for AU. It is permanent for these; later parameters get a higher one.
-            layout.add (std::make_unique<juce::AudioParameterFloat> (
-                juce::ParameterID { text (p.id), 1 }, text (p.name), juce::NormalisableRange<float> (p.min, p.max), p.def,
-                juce::AudioParameterFloatAttributes()
-                    .withLabel (text (p.unit))
-                    .withStringFromValueFunction ([places = p.unit.empty() ? 2 : 1] (float v, int) { return juce::String (v, places); })));
+            layout.add (createParameter (p));
     for (const auto& p : tkt::pedalParams())
         layout.add (createParameter (p));
     return layout;
@@ -48,12 +60,21 @@ juce::AudioProcessor::BusesProperties PluginProcessor::createBuses()
 PluginProcessor::PluginProcessor()
     : AudioProcessor (createBuses()),
       engine_ (tkt::createEngine (mode)),
+      keeper_ (*engine_),
       parameters_ (*this, nullptr, "takatalvi", createLayout (isInstrument)),
-      boards_ (*engine_, *this, parameters_, isInstrument),
+      boards_ (keeper_, *this, parameters_, isInstrument),
+      riffs_ (keeper_, *this, isInstrument),
+      ownCabinet_ (keeper_, *this),
+      controllers_ (*this, parameters_, isInstrument),
       seed_ (static_cast<juce::uint32> (juce::Random::getSystemRandom().nextInt()))
 {
+    standing_.fill (-1);
     for (const auto& p : tkt::paramTable())
-        values_[static_cast<std::size_t> (p.param)] = dynamic_cast<juce::AudioParameterFloat*> (parameters_.getParameter (text (p.id)));
+    {
+        auto* parameter = parameters_.getParameter (text (p.id));
+        knobs_[static_cast<std::size_t> (p.param)] = dynamic_cast<juce::AudioParameterFloat*> (parameter);
+        choices_[static_cast<std::size_t> (p.param)] = dynamic_cast<juce::AudioParameterChoice*> (parameter);
+    }
     for (const auto& p : tkt::pedalParams())
         pedals_.push_back (parameters_.getParameter (text (p.id)));
 }
@@ -62,8 +83,10 @@ PluginProcessor::PluginProcessor()
 void PluginProcessor::passParameters() noexcept
 {
     for (const auto& p : tkt::paramTable())
-        if (const auto* v = values_[static_cast<std::size_t> (p.param)])
-            engine_->setParam (p.param, v->get());
+    {
+        if (const auto* knob = knobs_[static_cast<std::size_t> (p.param)])          engine_->setParam (p.param, knob->get());
+        else if (const auto* choice = choices_[static_cast<std::size_t> (p.param)]) engine_->setParam (p.param, static_cast<float> (choice->getIndex()));
+    }
 
     const auto& all = tkt::pedalParams();
     for (std::size_t i = 0; i < pedals_.size(); ++i)
@@ -74,12 +97,23 @@ void PluginProcessor::prepareToPlay (double sampleRate, int maxBlock)
 {
     passParameters();
     spare_.assign (static_cast<std::size_t> (juce::jmax (1, maxBlock)), 0.0f);
-    boards_.prepare (sampleRate, maxBlock);
-    engine_->reset (seed_);
+    keeper_.prepare (sampleRate, maxBlock);
+    hands_.forget();
+    startOver();
     setLatencySamples (engine_->latencySamples());
 }
 
-void PluginProcessor::reset() { engine_->reset (seed_); }
+void PluginProcessor::reset() { startOver(); }
+
+/** The same performance from its start, with the sound that is chosen now. The player's wheel and pedals stay where
+    they are, and a host sends their places only when they move. */
+void PluginProcessor::startOver() noexcept
+{
+    passParameters();
+    engine_->reset (seed_);
+    for (int i = 0; i < static_cast<int> (standing_.size()); ++i)
+        if (const int value = standing_[static_cast<std::size_t> (i)]; value >= 0) play (0, i, value);
+}
 
 bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layout) const
 {
@@ -93,34 +127,75 @@ bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layout) const
     return in == out || (in == mono && out == stereo);
 }
 
+/** Before the parameters are passed on, so that a tied knob is heard in the block in which it turns. */
+void PluginProcessor::moveTied (const juce::MidiBuffer& midi) noexcept
+{
+    for (const auto m : midi)
+        if (m.numBytes >= 3 && (m.data[0] & 0xf0) == 0xb0)
+            controllers_.moved (m.data[1] & 0x7f, m.data[2] & 0x7f);
+}
+
 void PluginProcessor::handleMidi (const juce::MidiBuffer& midi, int numSamples) noexcept
 {
     // Reads the raw bytes: a juce::MidiMessage allocates for long messages.
     for (const auto m : midi)
     {
-        if (m.numBytes < 3)
+        if (m.numBytes < 2)
             continue;
         const int offset = juce::jlimit (0, juce::jmax (0, numSamples - 1), m.samplePosition);
-        const int kind = m.data[0] & 0xf0, a = m.data[1] & 0x7f, b = m.data[2] & 0x7f;
+        const int kind = m.data[0] & 0xf0, a = m.data[1] & 0x7f;
+        if (kind == 0xd0)
+            engine_->pressure (offset, static_cast<float> (a) / 127.0f);
+        if (m.numBytes < 3)
+            continue;
+        const int b = m.data[2] & 0x7f;
 
         if (kind == 0x90 && b > 0)
             engine_->noteOn (offset, a, static_cast<float> (b) / 127.0f);
         else if (kind == 0x80 || kind == 0x90)
             engine_->noteOff (offset, a);
-        else if (kind == 0xb0 && a == 64)
-            engine_->sustain (offset, b >= 64);
-        else if (kind == 0xb0 && a == 1)
-            engine_->modWheel (static_cast<float> (b) / 127.0f);
         else if (kind == 0xe0)
-            engine_->pitchWheel (static_cast<float> ((b << 7) + a - 8192) / 8192.0f * 200.0f); // two semitones
-        else if (kind == 0xb0 && a == 121) // all controllers back to rest
-        {
+            engine_->pitchWheel (static_cast<float> ((b << 7) + a - 8192) / 8192.0f * 200.0f, offset); // two semitones
+        else if (kind == 0xb0 && ! controllers_.isTied (a))
+            play (offset, a, b);
+    }
+}
+
+void PluginProcessor::takeIn (const juce::MidiBuffer& midi, int numSamples) noexcept
+{
+    if (isInstrument) moveTied (midi);
+    passParameters();
+    if (isInstrument)
+    {
+        hands_.play (*engine_);
+        handleMidi (midi, numSamples);
+    }
+}
+
+/** What a controller does that is not tied to anything (CONTRACTS.md, "Playing by hand"). */
+void PluginProcessor::play (int offset, int number, int value) noexcept
+{
+    const float amount = static_cast<float> (value) / 127.0f;
+    if (number == 74) number = 2;
+    if (number == 1 || number == 2 || number == 11) standing_[static_cast<std::size_t> (number)] = value;
+    switch (number)
+    {
+        case 1:          engine_->modWheel (amount, offset); break;
+        case 2:          engine_->pickPosition (offset, amount); break;
+        case 11:         engine_->expression (offset, amount); break;
+        case 16:         engine_->strumWheel (offset, amount); break;
+        case 64:         engine_->sustain (offset, value >= 64); break;
+        case 120: case 123: engine_->allNotesOff (offset); break;
+        case 121: // all controllers back to rest
+            standing_.fill (-1);
             engine_->sustain (offset, false);
-            engine_->modWheel (0.0f);
-            engine_->pitchWheel (0.0f);
-        }
-        else if (kind == 0xb0 && (a == 120 || a == 123))
-            engine_->allNotesOff (offset);
+            engine_->modWheel (0.0f, offset);
+            engine_->pitchWheel (0.0f, offset);
+            engine_->pressure (offset, 0.0f);
+            engine_->expression (offset, 1.0f);
+            if (const auto* knob = knobs_[static_cast<std::size_t> (tkt::ParamId::PickPosition)]) engine_->pickPosition (offset, knob->get());
+            break;
+        default: break;
     }
 }
 
@@ -131,9 +206,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::MidiB
     if (outputs < 1 || audio.getNumChannels() < outputs)
         return;
 
-    passParameters();
-    if (isInstrument)
-        handleMidi (midi, numSamples);
+    takeIn (midi, numSamples);
+    const juce::ScopeGuard place { [this] { riffs_.place (engine_->riffPosition()); } };
 
     tkt::Engine::Transport transport;
     if (auto* head = getPlayHead())
@@ -175,10 +249,14 @@ juce::AudioProcessorEditor* PluginProcessor::createEditor() { return ui::openWin
 
 void PluginProcessor::getStateInformation (juce::MemoryBlock& block)
 {
+    controllers_.publish();
     auto state = parameters_.copyState();
     state.setProperty ("format", 1, nullptr);
     state.setProperty ("seed", static_cast<juce::int64> (seed_.load()), nullptr);
     boards_.save (state);
+    riffs_.save (state);
+    ownCabinet_.save (state);
+    controllers_.save (state);
     if (const auto xml = state.createXml())
         copyXmlToBinary (*xml, block);
 }
@@ -189,10 +267,14 @@ void PluginProcessor::setStateInformation (const void* data, int size)
     if (xml == nullptr || ! xml->hasTagName (parameters_.state.getType()))
         return;
     const auto state = juce::ValueTree::fromXml (*xml);
+    controllers_.publish(); // a parameter whose move nobody has heard of would not be put back
     if (state.hasProperty ("seed"))
         seed_ = static_cast<juce::uint32> (static_cast<juce::int64> (state.getProperty ("seed")));
+    controllers_.load (state);
     parameters_.replaceState (state);
     boards_.load (state);
+    riffs_.load (state);
+    ownCabinet_.open (state);
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new PluginProcessor(); }

@@ -1,5 +1,6 @@
 #include <tkt/Hand.h>
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 namespace tkt {
@@ -11,7 +12,7 @@ void Hand::reset() noexcept
     strings_.fill ({});
     clock_ = lastPick_ = 0;
     havePicked_ = lastUp_ = pedal_ = false;
-    switch_ = switchId_ = -1;
+    switch_ = switchId_ = strumId_ = root_ = -1;
     bend_ = palmWheel_ = 0.0f;
     anchor_ = 0;
 }
@@ -25,7 +26,7 @@ void Hand::let (int offset, int string, PerformanceSink& sink) noexcept
 }
 
 /** The cheapest place for a note: a free string first, then near where the hand already is. */
-int Hand::chooseString (int note) const noexcept
+int Hand::chooseString (int note, bool alone) const noexcept
 {
     int best = -1, bestCost = 0;
 
@@ -39,7 +40,7 @@ int Hand::chooseString (int note) const noexcept
         if (fret > 0)
             cost += 2 * std::max ({ 0, anchor_ - fret, fret - (anchor_ + kMaxStretch) });
 
-        for (int other = 0; other < tuning_.strings; ++other)
+        for (int other = 0; other < tuning_.strings && ! alone; ++other)
         {
             const auto& finger = strings_[static_cast<std::size_t> (other)];
             const int held = finger.fret;
@@ -93,13 +94,43 @@ void Hand::makeReach (int offset, int string, int fret, PerformanceSink& sink) n
     anchor_ = low;
 }
 
+/** A note's own palm and picking place, on top of what holds for all. */
+static float withPalm (float palm, float press) noexcept
+{
+    press = std::clamp (press, -1.0f, 1.0f);
+    return press > 0.0f ? palm + press * (1.0f - palm) : palm * (1.0f + press);
+}
+static float withPlace (float position, float along) noexcept
+{
+    along = std::clamp (along, -1.0f, 1.0f);
+    return along > 0.0f ? position + along * (1.0f - position) : position * (1.0f + along);
+}
+
+/** Fast notes alternate, slow ones are all down strokes. Notes of one chord share a direction. */
+bool Hand::nextUp (std::int64_t now) noexcept
+{
+    const auto since = now - lastPick_;
+    bool up = false;
+    if (havePicked_ && since <= static_cast<std::int64_t> (0.18 * sampleRate_))
+        up = since < static_cast<std::int64_t> (0.02 * sampleRate_) ? lastUp_ : ! lastUp_;
+
+    if (! havePicked_ || since >= static_cast<std::int64_t> (0.02 * sampleRate_))
+        lastPick_ = now;
+    lastUp_ = up;
+    havePicked_ = true;
+    return up;
+}
+
 void Hand::noteOn (int offset, int note, float velocity, PerformanceSink& sink, const NoteTouch& touch) noexcept
 {
     const int id = touch.id >= 0 ? touch.id : note;
     if (note >= kFirstSwitch && note <= kLastSwitch)
     {
         if (note == kStrumDown || note == kStrumUp)
+        {
             strum (offset, note == kStrumUp, velocity, velocity, position_, sink);
+            strumId_ = ringsAlone() ? id : -1;
+        }
         else if (note - kFirstSwitch <= static_cast<int> (Articulation::Scrape))
         {
             switch_ = note;
@@ -108,18 +139,23 @@ void Hand::noteOn (int offset, int note, float velocity, PerformanceSink& sink, 
         return;
     }
 
-    const int string = chooseString (note);
-    if (string < 0)
+    if (chooseString (note, true) < 0)
         return; // outside the instrument
-
+    endStrum (offset, sink); // the hand comes back from the chord that it struck by itself
+    const int string = chooseString (note);
     const int fret = note - tuning_.midi[static_cast<std::size_t> (string)];
+
+    root_ = note;
+    for (int s = 0; s < tuning_.strings; ++s)
+        if (const auto& finger = strings_[static_cast<std::size_t> (s)]; finger.note >= 0)
+            root_ = std::min (root_, tuning_.midi[static_cast<std::size_t> (s)] + finger.fret);
 
     if (strumMode_)
     {
         if (strings_[static_cast<std::size_t> (string)].fret >= 0)
             let (offset, string, sink);
         makeReach (offset, string, fret, sink);
-        strings_[static_cast<std::size_t> (string)] = { fret, id, false };
+        strings_[static_cast<std::size_t> (string)] = { fret, id, false, false, touch.palm, touch.position, touch.cents };
         return;
     }
 
@@ -133,8 +169,7 @@ void Hand::noteOn (int offset, int note, float velocity, PerformanceSink& sink, 
     s.velocity = 0.5f + 0.5f * key;
     s.palm = std::clamp ((0.85f - key) / 0.45f, 0.0f, 1.0f) * palmDepth_;
     s.palm += palmWheel_ * (1.0f - s.palm);
-    const float press = std::clamp (touch.palm, -1.0f, 1.0f);
-    s.palm = press > 0.0f ? s.palm + press * (1.0f - s.palm) : s.palm * (1.0f + press);
+    s.palm = withPalm (s.palm, touch.palm);
     s.art = s.palm > 0.0f ? Articulation::PalmMute : Articulation::Open;
     if (switch_ >= 0)
     {
@@ -142,24 +177,11 @@ void Hand::noteOn (int offset, int note, float velocity, PerformanceSink& sink, 
         s.palm = s.art == Articulation::PalmMute ? 1.0f : 0.0f;
     }
     s.bendCents = bend_;
-    const float along = std::clamp (touch.position, -1.0f, 1.0f);
-    s.position = along > 0.0f ? position_ + along * (1.0f - position_) : position_ * (1.0f + along);
-
-    // Fast notes alternate, slow ones are all down strokes. Notes of one chord share a direction.
-    const auto now = clock_ + offset;
-    const auto since = now - lastPick_;
-    if (! havePicked_ || since > static_cast<std::int64_t> (0.18 * sampleRate_))
-        s.up = false;
-    else
-        s.up = since < static_cast<std::int64_t> (0.02 * sampleRate_) ? lastUp_ : ! lastUp_;
-
-    if (! havePicked_ || since >= static_cast<std::int64_t> (0.02 * sampleRate_))
-        lastPick_ = now;
-    lastUp_ = s.up;
-    havePicked_ = true;
+    s.position = withPlace (position_, touch.position);
+    s.up = nextUp (clock_ + offset);
 
     perform (s, sink);
-    strings_[static_cast<std::size_t> (string)].note = id;
+    strings_[static_cast<std::size_t> (string)] = { fret, id, false, false, touch.palm, touch.position, touch.cents };
     if (touch.cents != 0.0f)
         sink.bend ({ offset, s.string, touch.cents });
 }
@@ -167,14 +189,19 @@ void Hand::noteOn (int offset, int note, float velocity, PerformanceSink& sink, 
 void Hand::bend (int offset, int id, float cents, PerformanceSink& sink) noexcept
 {
     for (int s = 0; s < tuning_.strings; ++s)
-        if (strings_[static_cast<std::size_t> (s)].note == id)
+        if (auto& finger = strings_[static_cast<std::size_t> (s)]; finger.note == id)
+        {
+            finger.cents = cents;
             sink.bend ({ offset, static_cast<std::uint8_t> (s), cents });
+        }
 }
 
 void Hand::noteOff (int offset, int id, PerformanceSink& sink) noexcept
 {
     if (id == switchId_)
         switch_ = switchId_ = -1;
+    if (id == strumId_)
+        endStrum (offset, sink);
     for (int s = 0; s < tuning_.strings; ++s)
     {
         auto& finger = strings_[static_cast<std::size_t> (s)];
@@ -197,35 +224,139 @@ void Hand::sustain (int offset, bool down, PerformanceSink& sink) noexcept
 void Hand::allNotesOff (int offset, PerformanceSink& sink) noexcept
 {
     pedal_ = false;
-    switch_ = switchId_ = -1;
+    switch_ = switchId_ = strumId_ = -1;
     for (int s = 0; s < kMaxStrings; ++s)
         let (offset, s, sink);
 }
 
-void Hand::strum (int offset, bool up, float speed, float velocity, float position, PerformanceSink& sink) noexcept
+/** The last root, its fifth and its octave, on strings that lie side by side as far as the tuning lets them: where
+    all three fit, and there as low on the neck as they go. */
+void Hand::fingerPowerChord() noexcept
+{
+    const int root = root_ >= 0 && chooseString (root_, true) >= 0 ? root_ : tuning_.midi[0];
+    std::array<int, kMaxStrings> best {};
+    int most = 0, bestReach = 0, bestLow = 0;
+    for (int from = 0; from < tuning_.strings; ++from)
+    {
+        std::array<int, kMaxStrings> frets {};
+        frets.fill (-1);
+        int string = from, low = 0, high = 0, count = 0;
+        for (const int above : { 0, 7, 12 })
+        {
+            for (int s = string; s < tuning_.strings; ++s)
+            {
+                const int fret = root + above - tuning_.midi[static_cast<std::size_t> (s)];
+                if (fret < 0 || fret > kMaxFret)
+                    continue;
+                if (fret > 0 && low > 0 && (fret > low + kMaxStretch || fret < high - kMaxStretch))
+                    continue;
+                if (fret > 0)
+                {
+                    low = low > 0 ? std::min (low, fret) : fret;
+                    high = std::max (high, fret);
+                }
+                frets[static_cast<std::size_t> (s)] = fret;
+                string = s + 1;
+                ++count;
+                break;
+            }
+            if (count == 0)
+                break; // no place for the root from here on
+        }
+        const int reach = *std::max_element (frets.begin(), frets.end());
+        if (count > most || (count == most && count > 0 && reach < bestReach))
+        {
+            best = frets;
+            most = count;
+            bestReach = reach;
+            bestLow = low;
+        }
+    }
+    for (std::size_t s = 0; s < best.size() && most > 0; ++s)
+        if (best[s] >= 0) strings_[s] = { best[s], -1, false, true };
+    anchor_ = bestLow;
+}
+
+bool Hand::ringsAlone() const noexcept
+{
+    return std::any_of (strings_.begin(), strings_.end(), [] (const Fingered& f) { return f.alone; });
+}
+
+void Hand::strum (int offset, bool up, float speed, float velocity, float position, PerformanceSink& sink, float palm) noexcept
 {
     const double gap = (0.022 - 0.019 * std::clamp (static_cast<double> (speed), 0.0, 1.0)) * sampleRate_;
     int struck = 0;
 
+    if (std::all_of (strings_.begin(), strings_.end(), [] (const Fingered& f) { return f.fret < 0; }))
+        fingerPowerChord();
+
     for (int i = 0; i < tuning_.strings; ++i)
     {
         const int string = up ? tuning_.strings - 1 - i : i;
-        const int fret = strings_[static_cast<std::size_t> (string)].fret;
-        if (fret < 0)
+        const auto& finger = strings_[static_cast<std::size_t> (string)];
+        if (finger.fret < 0)
             continue;
 
         Stroke s;
         s.sampleOffset = offset + static_cast<int> (struck++ * gap);
         s.string = static_cast<std::uint8_t> (string);
-        s.fret = static_cast<std::uint8_t> (fret);
+        s.fret = static_cast<std::uint8_t> (finger.fret);
         s.velocity = std::clamp (velocity, 0.0f, 1.0f);
         s.up = up;
-        s.position = position;
+        s.position = withPlace (position, finger.position);
         s.bendCents = bend_;
-        s.palm = palmWheel_;
+        s.palm = withPalm (palm >= 0.0f ? std::min (palm, 1.0f) : palmWheel_, finger.palm);
         s.art = s.palm > 0.0f ? Articulation::PalmMute : Articulation::Open;
         sink.stroke (s);
+        if (finger.cents != 0.0f)
+            sink.bend ({ s.sampleOffset, s.string, finger.cents });
     }
+}
+
+void Hand::endStrum (int offset, PerformanceSink& sink) noexcept
+{
+    strumId_ = -1;
+    for (int s = 0; s < tuning_.strings; ++s)
+    {
+        auto& finger = strings_[static_cast<std::size_t> (s)];
+        if (! finger.alone)
+            continue;
+        finger.alone = false;
+        if (pedal_) finger.pedal = true;
+        else let (offset, s, sink);
+    }
+}
+
+int Hand::follow (const Stroke& how, int note, PerformanceSink& sink) noexcept
+{
+    int low = 127, high = 0;
+    for (int s = 0; s < tuning_.strings; ++s)
+    {
+        low = std::min (low, tuning_.midi[static_cast<std::size_t> (s)]);
+        high = std::max (high, tuning_.midi[static_cast<std::size_t> (s)] + kMaxFret);
+    }
+    while (note < low) note += 12;
+    while (note > high) note -= 12;
+
+    // A finger that lands, pulls off or slides stays on its string. Everything else goes where it is easiest.
+    int string = -1;
+    if (how.art == Articulation::HammerOn || how.art == Articulation::PullOff || how.art == Articulation::Slide)
+        for (int s = 0; s < tuning_.strings; ++s)
+            if (const int fret = note - tuning_.midi[static_cast<std::size_t> (s)]; strings_[static_cast<std::size_t> (s)].fret >= 0 && fret >= 0 && fret <= kMaxFret)
+                string = s;
+    if (string < 0) string = chooseString (note, true);
+    if (string < 0) return -1;
+
+    for (int s = 0; s < tuning_.strings; ++s)
+        if (s != string && strings_[static_cast<std::size_t> (s)].fret >= 0)
+            let (how.sampleOffset, s, sink);
+
+    auto s = how;
+    s.string = static_cast<std::uint8_t> (string);
+    s.fret = static_cast<std::uint8_t> (note - tuning_.midi[static_cast<std::size_t> (string)]);
+    s.up = nextUp (clock_ + how.sampleOffset);
+    perform (s, sink);
+    return string;
 }
 
 void Hand::perform (const Stroke& s, PerformanceSink& sink) noexcept

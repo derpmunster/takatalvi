@@ -73,6 +73,13 @@ inline constexpr std::string_view kPedals[] = {
     "ped_usva_2_mode",
 };
 
+/** The kinds, the takes, the machine layer and playing by hand. */
+inline constexpr std::string_view kInstrumentKinds[] = {
+    "guitar_pickup", "guitar_takes", "amp_model", "cab_model", "strum_mode", "bass_hand", "bass_amp", "bass_lock",
+    "machine_level", "machine_sine", "machine_saw", "machine_noise", "machine_octave", "machine_decay", "machine_tone",
+};
+inline constexpr std::string_view kEffectKinds[] = { "amp_model", "cab_model" };
+
 template <std::size_t... N>
 constexpr auto join (const std::string_view (&... lists)[N])
 {
@@ -82,7 +89,7 @@ constexpr auto join (const std::string_view (&... lists)[N])
     (add (lists), ...);
     return all;
 }
-inline constexpr auto kInstrumentOrder = join (kInstrumentFirst, kPedals);
-inline constexpr auto kEffectOrder = join (kEffectFirst, kPedals);
+inline constexpr auto kInstrumentOrder = join (kInstrumentFirst, kPedals, kInstrumentKinds);
+inline constexpr auto kEffectOrder = join (kEffectFirst, kPedals, kEffectKinds);
 
 } // namespace tkt::fl

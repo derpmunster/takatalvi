@@ -10,6 +10,14 @@ endif()
 # The bundle IDs are permanent too: macOS uses them for installing and signing.
 set(TKT_MANUFACTURER_CODE Tkta)
 
+# The riffs that come with the plugin and their bass lines, compiled in as they are. Two libraries, because a riff
+# and its bass line have the same file name.
+file(GLOB tkt_riffs CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/riffs/*.riff")
+file(GLOB tkt_bass_lines CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/bass/*.riff")
+juce_add_binary_data(tkt_riff_data NAMESPACE RiffData HEADER_NAME RiffData.h SOURCES ${tkt_riffs})
+juce_add_binary_data(tkt_bass_line_data NAMESPACE BassLineData HEADER_NAME BassLineData.h SOURCES ${tkt_bass_lines})
+set_target_properties(tkt_riff_data tkt_bass_line_data PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # The native FL Studio version, <target>_FL. FL finds a plugin by its folder: <Product>/<Product>_x64.dll,
 # or .dylib on a Mac, where the same name serves Apple Silicon too.
 function(tkt_add_fl_studio_plugin target product)
@@ -62,8 +70,16 @@ function(tkt_add_plugin target)
     target_sources(${target} PRIVATE
         Boards.cpp
         Boards.h
+        Controllers.cpp
+        Controllers.h
+        EngineKeeper.h
+        OwnCabinet.cpp
+        OwnCabinet.h
         PluginProcessor.cpp
         PluginProcessor.h
+        Riffs.cpp
+        Riffs.h
+        WindowHands.h
         ${tkt_ui_sources})
     target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/ui")
     target_compile_definitions(${target} PUBLIC
@@ -77,7 +93,7 @@ function(tkt_add_plugin target)
         target_compile_options(${target} PRIVATE -ffp-contract=off)
     endif()
     target_link_libraries(${target}
-        PRIVATE takatalvi_core tkt_ui_fonts juce::juce_audio_utils
+        PRIVATE takatalvi_core tkt_ui_fonts tkt_riff_data tkt_bass_line_data juce::juce_audio_utils
         PUBLIC juce::juce_recommended_config_flags)
 
     if(TKT_BUILD_FL)

@@ -6,8 +6,9 @@ namespace tkt {
 // Never change or reuse one, not even for a parameter that has been removed. A range is part of
 // the promise too, because hosts store automation as 0 to 1. Add new parameters freely.
 //
-// Reserved for pedals, so that the scheme is fixed before the first one exists:
-//   ped_<type>_<copy>_<knob>, e.g. ped_routa_1_threshold. Copy is 1 or 2.
+// The order of a parameter's choices is part of the promise as well: they are saved as numbers from 0.
+//
+// Names that begin with ped_ belong to the pedals, see PedalParams.h.
 static constexpr std::array<ParamInfo, kNumParams> table { {
     { ParamId::OutputGain,   "output_gain",   "Output",        "dB", -60.0f, 12.0f, 0.0f, true,  true },
     { ParamId::InputGain,    "input_gain",    "Input",         "dB", -24.0f, 24.0f, 0.0f, false, true },
@@ -31,6 +32,21 @@ static constexpr std::array<ParamInfo, kNumParams> table { {
     { ParamId::BassHigh,     "bass_high",     "Bass high part", "",    0.0f,  1.0f, 0.5f, true,  false },
     { ParamId::BassTone,     "bass_tone",     "Bass tone",     "",     0.0f,  1.0f, 0.5f, true,  false },
     { ParamId::MasterAmount, "master_amount", "Master",        "",     0.0f,  1.0f, 0.5f, true,  false },
+    { ParamId::GuitarPickup, "guitar_pickup", "Pickup",        "",     0.0f,  2.0f, 0.0f, true,  false, 3, { "Tight", "Thick", "Clear" }, 3 },
+    { ParamId::GuitarTakes,  "guitar_takes",  "Takes",         "",     0.0f,  1.0f, 0.0f, true,  false, 2, { "Two", "Four" }, 3 },
+    { ParamId::AmpModel,     "amp_model",     "Amp",           "",     0.0f,  3.0f, 3.0f, true,  true,  4, { "Clean", "Crunch", "Modern", "Industrial" }, 3 },
+    { ParamId::CabModel,     "cab_model",     "Cabinet",       "",     0.0f,  3.0f, 0.0f, true,  true,  4, { "Closed four", "Open two", "Small and boxy", "Own" }, 3 },
+    { ParamId::StrumMode,    "strum_mode",    "Strum mode",    "",     0.0f,  1.0f, 0.0f, true,  false, 2, { "Off", "On" }, 3 },
+    { ParamId::BassHand,     "bass_hand",     "Bass hand",     "",     0.0f,  2.0f, 0.0f, true,  false, 3, { "Pick", "Finger", "Slap" }, 3 },
+    { ParamId::BassAmp,      "bass_amp",      "Bass amp",      "",     0.0f,  1.0f, 1.0f, true,  false, 2, { "Clean", "Driven" }, 3 },
+    { ParamId::BassLock,     "bass_lock",     "Lock to guitar", "",    0.0f,  1.0f, 0.0f, true,  false, 2, { "Off", "On" }, 3 },
+    { ParamId::MachineLevel, "machine_level", "Machine",       "",     0.0f,  1.0f, 0.0f, true,  false, 0, {}, 3 },
+    { ParamId::MachineSine,  "machine_sine",  "Machine sine",  "",     0.0f,  1.0f, 0.5f, true,  false, 0, {}, 3 },
+    { ParamId::MachineSaw,   "machine_saw",   "Machine saw",   "",     0.0f,  1.0f, 0.5f, true,  false, 0, {}, 3 },
+    { ParamId::MachineNoise, "machine_noise", "Machine noise", "",     0.0f,  1.0f, 0.2f, true,  false, 0, {}, 3 },
+    { ParamId::MachineOctave, "machine_octave", "Machine octave", "",  0.0f,  2.0f, 0.0f, true,  false, 3, { "Down", "As played", "Up" }, 3 },
+    { ParamId::MachineDecay, "machine_decay", "Machine decay", "",     0.0f,  1.0f, 0.5f, true,  false, 0, {}, 3 },
+    { ParamId::MachineTone,  "machine_tone",  "Machine tone",  "",     0.0f,  1.0f, 0.5f, true,  false, 0, {}, 3 },
 } };
 
 const std::array<ParamInfo, kNumParams>& paramTable() noexcept { return table; }

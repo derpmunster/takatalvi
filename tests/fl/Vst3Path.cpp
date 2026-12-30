@@ -61,6 +61,7 @@ int main (int argc, char** argv)
     const auto* native = reinterpret_cast<const float*> (wanted.data());
     if (wanted.size() != 2 * script::kLength * sizeof (float)) return fail ("no sound from the native plugin");
     const auto notes = script::notes();
+    const auto moves = script::controllers();
     const auto guitar = script::guitar();
     double loudest = 0, energy = 0, worst = 0, difference = 0;
     int equal = 0;
@@ -71,6 +72,9 @@ int main (int argc, char** argv)
         audio.clear();
         if (generator)
         {
+            for (const auto& m : moves)
+                if (m.at >= at && m.at < at + 480)
+                    midi.addEvent (m.number == script::kPressure ? juce::MidiMessage::channelPressureChange (1, m.value) : juce::MidiMessage::controllerEvent (1, m.number, m.value), m.at - at);
             for (const auto& n : notes)
                 if (const int end = n.at + n.length - at; end >= 0 && end < 480) midi.addEvent (juce::MidiMessage::noteOff (1, n.key), end);
             for (const auto& n : notes)
@@ -92,7 +96,7 @@ int main (int argc, char** argv)
     }
 
     const auto db = [] (double x) { return x > 0 ? juce::String (20 * std::log10 (x), 1) + " dB" : juce::String ("nothing"); };
-    std::cout << "      12 s, " << (generator ? notes.size() : 0) << " notes. The VST3 peaks at " << db (loudest) << " full scale. Largest difference: " << db (worst)
+    std::cout << "      12 s, " << (generator ? notes.size() : 0) << " notes, " << (generator ? moves.size() : 0) << " moves of controllers. The VST3 peaks at " << db (loudest) << " full scale. Largest difference: " << db (worst)
               << ". Difference to sound in all: " << db (std::sqrt (difference / juce::jmax (energy, 1e-20))) << ". "
               << 100.0 * equal / (2.0 * script::kLength) << " % of the samples are the same number" << std::endl;
     if (loudest < 0.05) return fail ("the VST3 is silent");

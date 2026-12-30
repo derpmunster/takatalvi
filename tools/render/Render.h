@@ -3,11 +3,14 @@
 #include "measure/Measure.h"
 #include "measure/Wav.h"
 #include <tkt/Engine.h>
+#include <tkt/Models.h>
 #include <tkt/PresetText.h>
 #include <tkt/RiffText.h>
 #include <array>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace tkt {
 
@@ -30,6 +33,9 @@ Session makeSession (const Riff& riff, const std::optional<Riff>& bass, const st
 /** A board put in another order while the riff plays. */
 struct Reorder { double seconds = 0; BoardKind board = BoardKind::Guitar; BoardOrder order; };
 
+/** A parameter that moves while the riff plays: one of paramTable(), or else a pedal's. */
+struct Turn { double seconds = 0; const ParamInfo* param = nullptr; int pedal = -1; float value = 0; };
+
 struct RenderSettings
 {
     int rate = 48000, block = 128;
@@ -37,6 +43,8 @@ struct RenderSettings
     double tail = 2.0;
     double drumLevel = -3.0;     ///< loudness of the drums against everything else, in LU
     std::vector<Reorder> reorders {}; ///< in the order of their times
+    std::vector<Turn> turns {};       ///< so are these
+    std::optional<Impulse> cabinet {}; ///< the user's own, which cab_model has as its last choice
 };
 
 struct PlayedEvent { std::int64_t time = 0; bool isRelease = false; Stroke stroke; };
@@ -49,12 +57,14 @@ struct Rendered
     std::array<std::vector<float>, kNumParts> strings; ///< mono, before each part's chain
     std::array<Audio, kNumParts> parts;          ///< stereo, after chain, level and pan, before the master
     std::array<std::vector<PlayedEvent>, kNumParts> played; ///< what each take really did, `string` set for releases too
+    bool plays (Part p) const { return ! played[static_cast<std::size_t> (p)].empty(); }
     int latency = 0;                             ///< of the engine; already taken out of every signal here
     int droppedEvents = 0;
     double cpuPercent = 0, worstBlockPercent = 0;
 };
 
-/** Plays through a fresh engine. Same arguments, same samples, at any block size. */
+/** Plays through a fresh engine. Same arguments, same samples, at any block size. A bass line of its own wins over
+    the lock to the guitars. */
 Rendered render (Engine&, const Session&, const Preset&, const RenderSettings&);
 
 struct NoteResult

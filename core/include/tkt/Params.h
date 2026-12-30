@@ -10,10 +10,15 @@ enum class ParamId
     OutputGain, InputGain, AmpDrive, PalmDepth, PickPosition,
     GateThreshold, GateRelease, AmpLow, AmpMid, AmpHigh, AmpTight, AmpLevel, CabPosition, CabDistance,
     GuitarLevel, GuitarWidth, BassLevel, BassDrive, BassLow, BassHigh, BassTone, MasterAmount,
+    GuitarPickup, GuitarTakes, AmpModel, CabModel, StrumMode, BassHand, BassAmp, BassLock,
+    MachineLevel, MachineSine, MachineSaw, MachineNoise, MachineOctave, MachineDecay, MachineTone,
     Count
 };
 
 inline constexpr int kNumParams = static_cast<int> (ParamId::Count);
+inline constexpr int kMaxChoices = 4;
+/** The place of the user's own recording in `cab_model`, after the modelled ones. */
+inline constexpr int kOwnCabinet = 3;
 
 struct ParamInfo
 {
@@ -21,8 +26,11 @@ struct ParamInfo
     std::string_view id;     ///< PERMANENT, see Params.cpp
     std::string_view name;   ///< shown to the user, free to change
     std::string_view unit;
-    float min, max, def;
+    float min, max, def;     ///< a choice counts from 0
     bool instrument, effect; ///< which of the two plugins has it
+    int steps = 0;           ///< how many choices there are, or 0 for a knob
+    std::array<std::string_view, kMaxChoices> choices {}; ///< their names, free to change; their order is not
+    int since = 1;           ///< goes up with every group of parameters that is added. AU hosts sort by it
 };
 
 const std::array<ParamInfo, kNumParams>& paramTable() noexcept;
