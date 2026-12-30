@@ -5,6 +5,8 @@ set_target_properties(tkt_ui_fonts PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 set(tkt_ui_sources)
 foreach(file BoardEdit.h BoardModel.h Controls.cpp Controls.h Look.cpp Look.h MemoryBoards.h MixView.cpp MixView.h Parts.h ControllerModel.h
+             Instrument.cpp Instrument.h InstrumentChoice.cpp InstrumentChoice.h InstrumentPicture.cpp InstrumentPicture.h
+             InstrumentStage.cpp InstrumentStage.h Strings.cpp Strings.h
              PedalArt.cpp PedalArt.h PedalTile.cpp PedalTile.h PedalsView.cpp PedalsView.h PlayView.cpp PlayView.h RiffsView.cpp RiffsView.h Window.cpp Window.h)
     list(APPEND tkt_ui_sources "${CMAKE_CURRENT_SOURCE_DIR}/${file}")
 endforeach()
