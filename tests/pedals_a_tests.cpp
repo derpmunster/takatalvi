@@ -480,9 +480,10 @@ TEST ("pedals_a", "Railo's octaves come with the stroke and go with the hand")
     for (const bool above : { false, true })
     {
         const auto y = pedal (PedalType::Railo, { { 0, above ? 0.0f : 1.0f }, { 1, above ? 1.0f : 0.0f }, { 2, 0.0f }, { 3, 1.0f } }, { x, x }, x, 48000).l;
-        const double start = mean (y, 0, 0.015) - mean (x, 0, 0.015), end = mean (y, 0.4, 0.45) - mean (y, 0, 0.1);
-        std::cout << "    octave " << (above ? "above" : "below") << ": first 15 ms against the string " << start << " dB, 0.1 s after the hand " << end << " dB\n";
+        const double start = mean (y, 0, 0.015) - mean (x, 0, 0.015), soon = mean (y, 0.34, 0.36) - mean (y, 0, 0.1), end = mean (y, 0.4, 0.45) - mean (y, 0, 0.1);
+        std::cout << "    octave " << (above ? "above" : "below") << ": first 15 ms against the string " << start << " dB, 40 to 60 ms after the hand " << soon << ", after 0.1 s " << end << " dB\n";
         CHECK (start > -3);
+        CHECK (soon < -34); // -29 when what is read is not told that the string has stopped
         CHECK (end < -50);
     }
 }
