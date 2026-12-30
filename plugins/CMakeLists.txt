@@ -64,7 +64,7 @@ function(tkt_add_plugin target)
         Boards.h
         PluginProcessor.cpp
         PluginProcessor.h
-        "${PROJECT_SOURCE_DIR}/ui/PlaceholderEditor.h")
+        ${tkt_ui_sources})
     target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/ui")
     target_compile_definitions(${target} PUBLIC
         TKT_ENGINE_MODE=${arg_MODE}
@@ -77,7 +77,7 @@ function(tkt_add_plugin target)
         target_compile_options(${target} PRIVATE -ffp-contract=off)
     endif()
     target_link_libraries(${target}
-        PRIVATE takatalvi_core juce::juce_audio_utils
+        PRIVATE takatalvi_core tkt_ui_fonts juce::juce_audio_utils
         PUBLIC juce::juce_recommended_config_flags)
 
     if(TKT_BUILD_FL)

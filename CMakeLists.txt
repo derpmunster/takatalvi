@@ -72,6 +72,7 @@ if(TKT_BUILD_PLUGINS)
     if(TKT_BUILD_FL)
         include(cmake/FLStudioSDK.cmake)
     endif()
+    add_subdirectory(ui)
     add_subdirectory(plugins)
 endif()
 
