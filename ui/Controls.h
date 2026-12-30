@@ -20,8 +20,8 @@ juce::Component* learningControl (const juce::Component& anywhere);
 void showParameterMenu (juce::Component& control, const juce::MouseEvent&, juce::RangedAudioParameter&, std::function<void()> reset);
 /** The same from the keyboard. True if this is the key for it: Shift and F10. */
 bool showParameterMenu (juce::Component& control, const juce::KeyPress&, juce::RangedAudioParameter&, std::function<void()> reset);
-/** What such a menu holds, without the host's part. */
-juce::PopupMenu parameterMenu (juce::Component& control, juce::RangedAudioParameter&, std::function<void()> reset);
+/** What such a menu holds: the host's own part or, if there is none, ours, and then the controllers. */
+juce::PopupMenu parameterMenu (juce::Component& control, juce::RangedAudioParameter&, std::function<void()> reset, const juce::HostProvidedContextMenu* = nullptr);
 /** "CC 21", and the range where it is not the whole one. */
 juce::String tieText (const tkt::ControllerTie&, const juce::RangedAudioParameter&);
 

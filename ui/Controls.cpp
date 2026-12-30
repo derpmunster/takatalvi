@@ -161,21 +161,12 @@ void showMenu (juce::Component& control, std::optional<juce::Point<int>> mouse, 
         if (auto* host = editor->getHostContext())
             hosts = host->getContextMenuForParameter (&parameter);
 
-    juce::PopupMenu menu;
-    if (hosts != nullptr)
+    if (const auto learning = learningFor (control); hosts != nullptr && (learning == nullptr || ! learning->model.available()))
     {
-        const auto learning = learningFor (control);
-        if (learning == nullptr || ! learning->model.available())
-        {
-            hosts->showNativeMenu (editor->getLocalPoint (&control, mouse.value_or (control.getLocalBounds().getCentre())));
-            return;
-        }
-        menu = hosts->getEquivalentPopupMenu();
-        addControllers (menu, control, parameter);
+        hosts->showNativeMenu (editor->getLocalPoint (&control, mouse.value_or (control.getLocalBounds().getCentre())));
+        return;
     }
-    else
-        menu = parameterMenu (control, parameter, std::move (reset));
-
+    auto menu = parameterMenu (control, parameter, std::move (reset), hosts.get());
     menu.setLookAndFeel (&control.getLookAndFeel());
     const auto options = juce::PopupMenu::Options().withDeletionCheck (control);
     menu.showMenuAsync (mouse ? options.withMousePosition() : options.withTargetComponent (control));
@@ -203,11 +194,16 @@ juce::String tieText (const tkt::ControllerTie& tie, const juce::RangedAudioPara
     return tie == whole ? name : name + ", " + shownValue (p, tie.from) + " to " + shownValue (p, tie.to);
 }
 
-juce::PopupMenu parameterMenu (juce::Component& control, juce::RangedAudioParameter& parameter, std::function<void()> reset)
+juce::PopupMenu parameterMenu (juce::Component& control, juce::RangedAudioParameter& parameter, std::function<void()> reset, const juce::HostProvidedContextMenu* host)
 {
     juce::PopupMenu menu;
-    menu.addSectionHeader (parameter.getName (64));
-    menu.addItem ("Reset to " + shownValue (parameter, parameter.convertFrom0to1 (parameter.getDefaultValue())), std::move (reset));
+    if (host != nullptr)
+        menu = host->getEquivalentPopupMenu();
+    else
+    {
+        menu.addSectionHeader (parameter.getName (64));
+        menu.addItem ("Reset to " + shownValue (parameter, parameter.convertFrom0to1 (parameter.getDefaultValue())), std::move (reset));
+    }
     addControllers (menu, control, parameter);
     return menu;
 }

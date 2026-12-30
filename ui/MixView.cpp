@@ -321,17 +321,15 @@ juce::String MixView::waitingFor() const
 
 void MixView::refresh()
 {
-    const auto* cabinet = choice ("cab_model");
-    const bool chosen = cabinet != nullptr && cabinet->chosen() == tkt::kOwnCabinet, own = cabinet_ != nullptr && cabinet_->exists();
+    // From the parameters, because their controls may hear of a change only after this.
+    const auto now = [this] (juce::StringRef id) { const auto* p = findParameter (processor_, id); return p != nullptr ? p->convertFrom0to1 (p->getValue()) : 0.0f; };
+    const bool chosen = juce::roundToInt (now ("cab_model")) == tkt::kOwnCabinet, own = cabinet_ != nullptr && cabinet_->exists();
     for (const auto* id : { "cab_position", "cab_distance" }) // a recording has its microphone in it
         if (auto* k = knob (id)) k->setDim (chosen && own);
-    if (auto* level = knob ("machine_level"))
-    {
-        const bool off = level->getValue() <= 0;
-        for (const auto* id : { "machine_sine", "machine_saw", "machine_noise", "machine_decay", "machine_tone" })
-            if (auto* k = knob (id)) k->setDim (off);
-        if (auto* c = choice ("machine_octave")) c->setDim (off);
-    }
+    const bool still = now ("machine_level") <= 0;
+    for (const auto* id : { "machine_sine", "machine_saw", "machine_noise", "machine_decay", "machine_tone" })
+        if (auto* k = knob (id)) k->setDim (still);
+    if (auto* c = choice ("machine_octave")) c->setDim (still);
 
     if (cabinetBox_ != nullptr)
     {
