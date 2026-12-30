@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Takatalvi guide</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #080c17; color: #b9c9e2; font: 17px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.5rem 5rem; }
+  h1 { color: #e8f0fa; font-weight: 500; letter-spacing: .3em; margin: 0 0 1rem; }
+  h2 { color: #e8f0fa; font-size: 1.35rem; margin: 2.5rem 0 .5rem; }
+  b { color: #e8f0fa; font-weight: 600; }
+  li { margin: .4rem 0; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { text-align: left; padding: .45rem .8rem .45rem 0; border-bottom: 1px solid #24304a; vertical-align: top; }
+  th { color: #8fa3c0; font-weight: 500; }
+  td:first-child { white-space: nowrap; color: #e8f0fa; }
+</style>
+<main>
+<h1>TAKATALVI</h1>
+<p><b>Takatalvi</b> is an instrument: nine-string guitars and basses, their pedals, amps and cabinets, and riffs to start from. <b>Takatalvi FX</b> is the same pedals and amps as an effect, for a guitar that you play yourself or for any other sound.</p>
+<p>This is a test version. A project made with it may not open in a later one.</p>
+
+<h2>Start in FL Studio</h2>
+<ol>
+  <li>Choose <b>Options &gt; Manage plugins &gt; Find installed plugins</b>.</li>
+  <li>Add <b>Takatalvi</b> like any other instrument. Takatalvi FX goes into an effect slot of the mixer.</li>
+  <li>Write notes from <b>C#2</b> up. That is FL Studio's name for the lowest string of the nine.</li>
+</ol>
+
+<h2>Notes in the piano roll</h2>
+<p>Each note can have its own technique, its own bend and its own palm.</p>
+<ul>
+  <li><b>Bend one note</b>: draw a slide note (the triangle in the piano roll's tools) over it, at the pitch it should reach. The longer the slide note, the slower the bend. The note's <b>fine pitch</b> moves it by less than a semitone.</li>
+  <li><b>Bend one string of a chord</b>: a slide note moves only the notes of its own color. Give the string that bends one of the colors 11 to 16, which are plain notes too, and the slide note the same color.</li>
+  <li><b>Mod X</b> is the palm: right is tighter, left lifts it. <b>Mod Y</b> is where the pick strikes: down is near the bridge and brighter, up is near the neck.</li>
+  <li><b>Color</b> is the technique:</li>
+</ul>
+<table>
+  <tr><th>Color</th><th>The note is</th></tr>
+  <tr><td>1</td><td>plain</td></tr>
+  <tr><td>2</td><td>palm muted</td></tr>
+  <tr><td>3</td><td>dead: the string is damped, only the knock is heard</td></tr>
+  <tr><td>4, 5</td><td>a hammer-on, a pull-off. They go on from the nearest note that is still held, so let that one overlap a little</td></tr>
+  <tr><td>6</td><td>a slide along the string, from the nearest note that is still held</td></tr>
+  <tr><td>7</td><td>played with vibrato</td></tr>
+  <tr><td>8, 9</td><td>a natural harmonic, a pinch harmonic</td></tr>
+  <tr><td>10</td><td>a pick scrape</td></tr>
+  <tr><td>11 to 16</td><td>plain</td></tr>
+</table>
+
+<h2>Riffs</h2>
+<ul>
+  <li>Choose a riff on the <b>Riffs</b> tab and press <b>Play</b>. It goes on while you look at the other tabs and try presets. <b>Stop</b> is in the bar at the top.</li>
+  <li><b>To piano roll</b> puts the riff's notes into the pattern that is open in FL Studio, on this channel, with their techniques and palms. It adds and never deletes, so start with an empty pattern. With <b>Bass</b> chosen it sends the bass line, for a second Takatalvi with a bass on its Play tab.</li>
+  <li>The keys C0 to B1 play the chosen riff in the song's tempo. C1 plays it at its own pitch.</li>
+</ul>
+<p>In other music programs, drag the riff as MIDI onto a track, or save it as a file.</p>
+
+<h2>Techniques from a keyboard</h2>
+<p>These keys work in every music program. FL Studio calls the first one C8, others C7.</p>
+<table>
+  <tr><th>Key</th><th>Does</th></tr>
+  <tr><td>C8 to A8</td><td>the technique of the notes played while it is held: plain, palm mute, dead note, hammer-on, pull-off, slide, vibrato, harmonic, pinch harmonic, scrape</td></tr>
+  <tr><td>A#8, B8</td><td>strum down, strum up</td></tr>
+  <tr><td>Wheel</td><td>modulation mutes with the palm</td></tr>
+</table>
+
+<h2>What was installed</h2>
+<p>The FL Studio plugins are in <b>Plugins\Fruity</b> of each FL Studio that you chose, the VST3 plugins in <b>Common Files\VST3</b>, and the apps and this guide in <b>Program Files\Takatalvi</b>. To remove them, use Windows' list of installed apps. Your own presets are in <b>Documents\Takatalvi\Presets</b> and stay.</p>
+<p>Takatalvi is free. The license is beside this guide.</p>
+</main>
+</html>

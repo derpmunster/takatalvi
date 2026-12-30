@@ -129,6 +129,8 @@ jobs:
           cp -R "build/plugins/fl/Release/Takatalvi" "upload/FL Studio/Generators/"
           cp -R "build/plugins/fl/Release/Takatalvi FX" "upload/FL Studio/Effects/"
           cp LICENSE.txt upload/
+          cp ui/fonts/Inter-LICENSE.txt "upload/Inter font license.txt"
+          if [ "$RUNNER_OS" = Windows ]; then cp installer/guide.html "upload/Takatalvi guide.html"; fi
           find upload -type f \( -name '*.pdb' -o -name '*.lib' -o -name '*.exp' \) -delete
           # A plain upload loses the file permissions that Mac bundles need.
           if [ "$RUNNER_OS" = macOS ]; then
@@ -143,3 +145,33 @@ jobs:
           name: takatalvi-${{ matrix.id }}
           path: upload
           if-no-files-found: error
+
+      # The installer has the same files. Inno Setup 6.7.1 is on GitHub's Windows machines.
+      - name: Make the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = [regex]::Match((Get-Content CMakeLists.txt -Raw), 'project\(takatalvi VERSION ([\d.]+)').Groups[1].Value + '.' + $env:GITHUB_RUN_NUMBER
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DVersion=$version" "/DFiles=$pwd\upload" "/O$pwd\setup" installer\windows\setup.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install, update and remove it
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: installer/windows/test.ps1 -Setup (Get-Item setup/*.exe) -Files upload -FLHost (Get-ChildItem build -Recurse -Filter tkt_fl_host.exe)[0].FullName -Pluginval "$env:RUNNER_TEMP\pluginval\pluginval.exe"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Windows'
+        with:
+          name: takatalvi-windows-setup
+          path: setup
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: A picture of every page of the installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($s in 100, 150) { pwsh installer/windows/screenshots.ps1 -Setup (Get-Item setup/*.exe) -Out pages -Scale $s; $bad += $LASTEXITCODE }
+          foreach ($f in Get-ChildItem pages -Filter *.png) { "@@IMG $($f.BaseName)"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName), 'InsertLineBreaks'); '@@END' }
+          exit $bad

@@ -10,6 +10,8 @@ Every dependency and every reference recording. If a licence is unclear, it is n
 | Black And Blue Basses | 1.002 | https://github.com/sfzinstruments/karoryfer.black-and-blue-basses | CC0 1.0 (licence file read 2026-12-29) | Measuring only, never shipped |
 | Guitar-TECHS | Zenodo 14963133, v1 | https://zenodo.org/records/14963133 | CC BY 4.0; Pedroza et al., ICASSP 2025 | Measuring only, never shipped |
 | TapparSAW | commit 238310f | https://github.com/derpmunster/TapparSAW | MIT | Adapted in core/src/strings/ModelledStrings.cpp: the palm's n-squared law, the signed pickup comb, stroke-to-stroke variation, and from phase 3 the scrape's knock for every turn of the winding with its speeds, and two fingers that take turns. Ideas only in core/src/tone. Notice in the file and in LICENSE.txt; ship it with the plugin |
+| TapparSAW, the installer | its `installer/windows` on 2026-12-30 | https://github.com/derpmunster/TapparSAW | MIT (in LICENSE.txt) | Adapted in `installer/windows`: `setup.iss`, `test.ps1`, `screenshots.ps1` |
+| Inno Setup | 6.7.1, from GitHub's Windows machines | https://jrsoftware.org/isinfo.php | Inno Setup License: free, also for commercial use | Makes the installer; its small loader is part of it |
 | EG-IPT | Zenodo 15205644 | https://zenodo.org/records/15205644 | CC BY 4.0; Fiorini, Brochec, Borg | Measuring only (tone study), never shipped |
 | High-gain amplifier recordings | Zenodo 7970723 | https://zenodo.org/records/7970723 | CC BY 4.0; Miklánek, Wright, Välimäki | Measuring only (tone study), never shipped |
 | Growlybass | GitHub, 2026-12-29 | https://github.com/sfzinstruments/karoryfer.growlybass | CC0 1.0 | Measuring only (tone study), never shipped |
