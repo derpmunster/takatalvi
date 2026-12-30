@@ -10,4 +10,4 @@ macro 4: Middle 0.5 | amp_mid 1
 macro 5: High 0.5 | amp_high 1
 macro 6: Distance 0.5 | cab_distance 0.5
 macro 7: Master 0.5 | master_amount 1
-macro 8: Bass 0.5 | bass_level 12
+macro 8: Pick 0.5 | pick_position 0.4

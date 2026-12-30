@@ -142,7 +142,7 @@ struct Scratch
         writer->writeFromAudioSampleBuffer (knock, 0, 2400);
         return file (name);
     }
-    const juce::File folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("tkt-view-tests", {});
+    const juce::File folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("tkt-view-tests-" + juce::Uuid().toString());
 };
 
 struct MenuLine { juce::String text; bool enabled, ticked; std::function<void()> action; };
@@ -1045,7 +1045,7 @@ struct Library
     ~Library() { dir.deleteRecursively(); }
     int place (const juce::String& name) const { for (int i = 0; i < presets.count(); ++i) if (presets.entry (i).name == name) return i; return -1; }
     Presets& presets;
-    juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("takatalvi-library", "");
+    juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("takatalvi-library-" + juce::Uuid().toString());
 };
 juce::String nameOf (Room& r, int i) { return r.p.presets().entry (i).name; }
 }

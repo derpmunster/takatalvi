@@ -1,0 +1,30 @@
+# Tuned by measurement only so far: nobody has listened to it.
+format: 1
+name: Kaivos
+group: bass
+use: A picked bass with clank and grit that is still heard under four guitars. The lows stay clean.
+keys_play: 1
+bass_hand: 0
+bass_amp: 1
+ped_paine_1_squeeze: 0.4
+ped_paine_1_blend: 0.6
+bass_board: paine.1 | napa.1
+bass_drive: 0.70
+bass_low: 0.60
+bass_high: 0.35
+bass_tone: 0.72
+pick_position: 0.12
+ped_napa_1_cut: 0.55
+ped_napa_1_low: 0.70
+ped_napa_1_mud: 0.30
+ped_napa_1_bite: 0.60
+ped_napa_1_high: 0.97
+bass_level: 1.5
+macro 1: Grit 0.6 | bass_drive 0.7
+macro 2: Weight 0.5 | bass_low 0.8
+macro 3: Clank 0.5 | bass_high 0.5
+macro 4: Tone 0.6 | bass_tone 0.7
+macro 5: Hollow 0.5 | ped_napa_1_mud -0.6
+macro 6: Bridge 0.6 | pick_position -0.2
+macro 7: Snarl 0.5 | ped_napa_1_bite 0.7
+macro 8: Glue 0.5 | master_amount 1

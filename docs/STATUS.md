@@ -14,7 +14,7 @@ The owner's brief is kept outside this public repository, in the project's files
 | Native FL Studio versions | build on Windows and macOS and pass the stand-in host, sample-identical to the VST3. Not yet tried in the real FL Studio |
 | Phase 3: 3 pickups, 4 amps, 4 cabinets, 2 bass rigs, 3 bass hands, harmonics, scrapes, vibrato, machine layer, riff player, four takes, bass lock, strum mode, controller ties | built, joined and measured, see the ledger. Nobody has heard any of it |
 | Phase 3 in the window | built: Play (six instruments, strummed and picked with the mouse), Riffs (tab, playing, MIDI files) and Mix (every choice and knob, own cabinet, learning controllers). In look C, which the owner has not chosen yet; another look replaces `ui/InstrumentPicture.cpp`. Not tried by a person or in a real host |
-| Presets | the system is built: eight macros, a list, one's own, one step back. Only the first of 80 presets exists |
+| Presets | the system is built: eight macros, a list, one's own, one step back. 11 of 80 presets exist, tuned by measurement only. The next ones wait for the owner's ears |
 | Logic, Live, Reaper, FL Studio | not tested |
 | CI | Windows and macOS. `main` is green on both since 5588fde. If a Mac runner is missing, "Re-run failed jobs" is enough |
 | Raw nine-string recording | none found with a clear licence, and the owner has no access to one |

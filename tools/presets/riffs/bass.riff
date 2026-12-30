@@ -1,0 +1,27 @@
+# For measuring presets, not for the library: short and long notes on four strings, and hard stops. Original.
+format: 1
+name: Measure bass
+type: bass
+bpm: 120
+meter: 4/4
+bars: 4
+tuning: standard
+root: C#1
+
+1.1.0     5 2  d 0    0.75   0.62
+1.2.0     5 2  u 0.3  0.5    0.52
+1.2.480   5 2  d 0.3  0.5    0.55
+1.4.0     5 8  d 0    0.5    0.62
+1.4.480   5 7  u 0    0.5    0.6
+2.1.0     5 2  d 0    0.75   0.62
+2.2.0     5 3  d 0    1      0.6
+2.3.0     5 2  d 0.4  0.5    0.55
+2.3.480   5 2  u 0.4  0.5    0.52
+2.4.0     5 2  d 0.4  0.5    0.55
+3.1.0     5 2  d 0    3      0.7
+3.4.480   5 2  d 0.4  0.5    0.55
+4.1.0     4 2  d 0    0.5    0.6
+4.1.480   4 2  u 0.3  0.5    0.52
+4.2.0     3 2  d 0    1      0.62
+4.3.0     2 2  d 0    0.5    0.58
+4.3.480   5 3  d 0    0.5    0.62

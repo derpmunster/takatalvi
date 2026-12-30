@@ -289,7 +289,7 @@ void Engine::playHands (std::int64_t until, const Transport& transport, std::int
 
 void Engine::RiffHand::stroke (const Stroke& s) noexcept
 {
-    auto mine = s;
+    auto mine = lessMuted (s, engine.hand().palmDepth());
     mine.sampleOffset += offset;
     if (bass)
     {

@@ -1,0 +1,35 @@
+# Tuned by measurement only so far: nobody has listened to it.
+format: 1
+name: Vika
+group: industrial
+use: A machine that is about to break: crushed, filtered by the playing and torn at the edges.
+amp_model: 3
+amp_drive: 0.75
+amp_low: 0.45
+amp_mid: 0.65
+amp_high: 0.45
+cab_model: 2
+machine_level: 0.3
+machine_sine: 0.2
+machine_saw: 0.4
+machine_noise: 0.35
+machine_octave: 1
+machine_decay: 0.3
+ped_kide_1_bits: 0.55
+ped_kide_1_rate: 0.5
+ped_kide_1_blend: 0.55
+ped_avanto_1_mode: 1
+ped_avanto_1_frequency: 0.55
+ped_avanto_1_peak: 0.5
+ped_avanto_1_amount: 0.55
+ped_avanto_1_blend: 0.6
+board: avanto.1 | kide.1
+guitar_level: -3.1
+macro 1: Damage 0.5 | ped_kide_1_bits 0.7 | ped_kide_1_rate 0.6
+macro 2: Crushed 0.55 | ped_kide_1_blend 1
+macro 3: Throat 0.5 | ped_avanto_1_frequency 0.8
+macro 4: Snap 0.5 | ped_avanto_1_amount 0.8 | ped_avanto_1_peak 0.8 | ped_avanto_1_blend 0.7
+macro 5: Machine 0.3 | machine_level 1
+macro 6: Steam 0.35 | machine_noise 0.9
+macro 7: Middle 0.5 | amp_mid 0.7
+macro 8: Weight 0.4 | amp_low 0.9

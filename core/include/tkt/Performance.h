@@ -38,6 +38,14 @@ struct Stroke
     float bendCents = 0.0f;
 };
 
+/** A riff's stroke with the `palm_depth` knob at `depth`: at 1 as it is written, at 0 without a mute. */
+inline Stroke lessMuted (Stroke s, float depth) noexcept
+{
+    s.palm *= depth;
+    if (s.palm <= 0.0f && s.art == Articulation::PalmMute) s.art = Articulation::Open;
+    return s;
+}
+
 struct Release
 {
     int sampleOffset = 0;

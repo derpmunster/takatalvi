@@ -201,6 +201,24 @@ TEST ("render", "a macro of a preset sounds like its parameters, also when it is
     CHECK (later != still && std::equal (still[0].begin(), still[0].begin() + 40000, later[0].begin()));
 }
 
+TEST ("render", "a pick position that is turned is where the next strokes fall")
+{
+    std::vector<TextError> errors;
+    const auto rest = parsePreset ("format: 1\nname: A\npick_position: 0.2\n", errors), away = parsePreset ("format: 1\nname: B\npick_position: 0.8\n", errors);
+    CHECK (rest && away && errors.empty());
+    if (! rest || ! away) return;
+    const auto e = createEngine (Engine::Mode::Instrument);
+    const auto play = [&] (const Preset& p, double at)
+    {
+        RenderSettings s;
+        if (at >= 0) s.turns.push_back ({ at, findParam ("pick_position"), -1, 0.8f });
+        return render (*e, guitarOnly(), p, s).output.channels;
+    };
+    const auto still = play (*rest, -1), later = play (*rest, 1.0);
+    CHECK (play (*rest, 0) == play (*away, -1));
+    CHECK (later != still && std::equal (still[0].begin(), still[0].begin() + 40000, later[0].begin()));
+}
+
 TEST ("render", "parts that do not fit together are refused with a reason")
 {
     const auto riff = readRiff ("neutral.riff"), bass = readRiff ("neutral-bass.riff");

@@ -467,7 +467,13 @@ TEST ("board", "orders from another thread while the sound plays: nothing alloca
     audio.join();
     std::cout << "    " << asked << " orders asked for, " << blocks << " blocks played\n";
     CHECK_NEAR ("allocations and frees on the audio thread", allocations, 0, 0);
-    CHECK (wild == 0 && ! e->isChanging() && e->board (BoardKind::Guitar) == last && e->droppedEvents() == 0);
+    CHECK_NEAR ("samples out of all bounds", wild, 0, 0);
+    CHECK_NEAR ("strokes lost", e->droppedEvents(), 0, 0);
+    CHECK (e->board (BoardKind::Guitar) == last);
+    // The playing changes amps and cabinets to the end, and 3 to 4 in 100 blocks end in such a fade. Left alone, all is settled.
+    std::vector<float> l (256), r (256);
+    for (int i = 0; i < 100; ++i) e->process (l.data(), r.data(), 256, {});
+    CHECK (! e->isChanging());
 }
 
 TEST ("board", "no order changes the latency, and both boards reach their own part")

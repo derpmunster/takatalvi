@@ -12,6 +12,7 @@ Change this file before changing an interface. Only the orchestrator edits it.
 Mouse, MIDI and riffs all become the same thing, so they sound the same.
 - `struct Stroke { int sampleOffset; uint8_t string; uint8_t fret; float velocity; Articulation art; float palm; bool up; float position; float bendCents; }`
 - String 0 is the LOWEST string. `palm` is 0 open to 1 tight. `position` is 0 at the bridge to 1 at the neck.
+- `palm_depth` scales every palm mute, whether a key, a riff or the mouse asks for it. At its default of 1 a riff sounds as it is written. `lessMuted()` does it for a riff's strokes; the others arrive scaled.
 - `struct Release { int sampleOffset; uint8_t string; }`
 - `Hand` turns MIDI notes, chords and strums into strokes and releases, and enforces one note per string and one hand position.
 
@@ -137,6 +138,8 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 - `content/presets/instrument` and `effect` are compiled in. `ensilumi` is what a new plugin has: its own defaults, bit for bit, and all macros resting at 0.5, where a project from before the presets has them too.
 - The user's own are files of the same kind in `Documents/<plugin>/Presets`, read when the list opens.
 - The bar at the top has the name and the arrows, `PresetsView` the list. The macros are on the Play view, or on the effect's Mix.
+
+**A new factory preset** goes in `content/presets/instrument/` and has to pass `tools/presets/check_presets.py`: -12.7 LUFS within 0.5, at most -1 dBTP, at least 3.0 unlike each other one of its group, and each macro moves the sound by at least 1.0 from end to end without changing the loudness by more than 8 LU. It plays the riffs in `tools/presets/riffs/`, which are for measuring only.
 
 **A riff as MIDI** (`RiffMidi.h`). Guitar and bass are two files of one track each. Played back into the instrument, pitches, techniques and places are those of the riff player. Notes cannot say: the string, where a pitch lies on several; the direction of a stroke; a palm mute together with a technique; two techniques in one chord. Natural harmonics go out as plain notes at the pitch that sounds.
 

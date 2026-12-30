@@ -1,0 +1,31 @@
+# Tuned by measurement only so far: nobody has listened to it.
+format: 1
+name: Sulatto
+group: industrial
+use: A marching wall of guitar and machine, 80 to 130 bpm. The saw follows every stroke and stops with it.
+amp_model: 3
+machine_level: 0.6
+machine_noise: 0.1
+machine_decay: 0.45
+ped_isku_1_strike: 0.7
+ped_paine_1_squeeze: 0.6
+ped_paine_1_blend: 0.45
+board: isku.1 | paine.1
+amp_drive: 0.60
+amp_low: 0.40
+amp_mid: 0.20
+amp_high: 0.55
+amp_tight: 0.20
+cab_position: 0.03
+machine_saw: 0.55
+machine_sine: 0.20
+machine_tone: 0.55
+guitar_level: 0.7
+macro 1: Machine 0.6 | machine_level 1
+macro 2: Drive 0.5 | amp_drive 0.8
+macro 3: Ring 0.4 | machine_decay 0.9
+macro 4: Buzz 0.5 | machine_tone 0.88 | machine_saw 0.5
+macro 5: Steam 0.1 | machine_noise 0.9
+macro 6: Strike 0.6 | ped_isku_1_strike 0.7 | ped_isku_1_body -0.6
+macro 7: Pressure 0.5 | ped_paine_1_squeeze 0.7 | ped_paine_1_blend 0.7
+macro 8: Weight 0.5 | amp_low 0.8

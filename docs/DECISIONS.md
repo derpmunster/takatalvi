@@ -26,3 +26,4 @@ D1 to D11 are in the owner's brief (see `STATUS.md`). Later ones go here.
 | D31 | 2026-12-30 | The keys play the instrument on screen (`keys_play`) | Whoever picks a bass expects to hear it from the keys too. |
 | D32 | 2026-12-30 | Macros add to parameters on the way to the engine and never move them | No fight with a hand or with automation, no second recording of the same movement, and a macro at rest changes no bit. |
 | D33 | 2026-12-30 | A preset leaves the input level, the strum mode, the riff, the controllers and the own cabinet alone | They belong to the player and the computer, not to the sound. |
+| D34 | 2026-12-30 | `palm_depth` also scales the mutes of a riff | The knob did nothing while a riff played. At its default nothing changes. |

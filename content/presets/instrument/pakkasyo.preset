@@ -1,0 +1,28 @@
+# Tuned by measurement only so far: nobody has listened to it.
+format: 1
+name: Pakkasyö
+group: rhythm
+use: Tight, dry chugs with hard stops, 90 to 160 bpm. The overdrive only cuts the lows and tightens.
+amp_model: 2
+ped_pakkanen_1_level: 0.8
+ped_routa_1_threshold: 0.55
+ped_routa_1_release: 0.2
+board: routa.1 pakkanen.1 |
+amp_drive: 0.55
+amp_low: 0.55
+amp_mid: 0.65
+amp_high: 0.55
+amp_tight: 0.65
+cab_position: 0.25
+ped_pakkanen_1_drive: 0.12
+ped_pakkanen_1_tight: 0.60
+ped_pakkanen_1_tone: 0.50
+guitar_level: -5.6
+macro 1: Drive 0.4 | amp_drive 0.7 | ped_pakkanen_1_drive 0.2
+macro 2: Tight 0.5 | amp_tight 0.6 | ped_pakkanen_1_tight 0.7
+macro 3: Weight 0.4 | amp_low 0.7 | cab_position 0.3
+macro 4: Middle 0.6 | amp_mid 0.85
+macro 5: Bite 0.5 | amp_high 0.8 | ped_pakkanen_1_tone 0.6
+macro 6: Mute 1 | palm_depth 0.7
+macro 7: Room 0 | cab_distance 0.7
+macro 8: Pick 0.4 | pick_position 0.4

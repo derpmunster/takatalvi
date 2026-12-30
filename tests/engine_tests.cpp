@@ -756,6 +756,33 @@ const std::string riffHead = "format: 1\nname: T\ntype: riff\nbpm: 120\nmeter: 4
 const std::string bassHead = "format: 1\nname: T\ntype: bass\nbpm: 120\nmeter: 4/4\nbars: 1\ntuning: standard\nroot: C#1\n\n";
 }
 
+TEST ("engine", "the palm knob says how much a riff's mutes are muted, and leaves its open notes open")
+{
+    std::vector<TextError> errors;
+    const auto riff = parseRiff (riffHead + "1.1.0 9 0 d 0.8 1 0.6\n1.2.0 9 5 d 0 1 0.7\n1.3.0 8 1 d 0.4 1 0.7\n", errors);
+    CHECK (riff && errors.empty());
+    if (! riff) return;
+    for (const float depth : { 1.0f, 0.5f, 0.0f })
+    {
+        Heard heard;
+        Band b;
+        b.engine->setObserver (&heard);
+        b.engine->setRiff (&*riff);
+        b.engine->setParam (ParamId::PalmDepth, depth);
+        b.engine->noteOn (0, Engine::kRiffHome, 1.0f);
+        std::vector<float> l (512), r (512);
+        for (int done = 0; done < 90000; done += 512) b.engine->process (l.data(), r.data(), 512, { 120, 0, false });
+        std::vector<Stroke> played;
+        for (const auto& n : heard.notes) if (n.part == Part::GuitarLeft) played.push_back (n.stroke);
+        CHECK (played.size() == 3);
+        if (played.size() != 3) continue;
+        CHECK_NEAR ("a tight mute", played[0].palm, 0.8f * depth, 0.08); // each take is played a little differently
+        CHECK_NEAR ("a loose one", played[2].palm, 0.4f * depth, 0.08);
+        CHECK (played[1].palm == 0.0f && played[1].art == Articulation::Open);
+        CHECK (played[0].art == (depth > 0 ? Articulation::PalmMute : Articulation::Open));
+    }
+}
+
 TEST ("engine", "a riff key plays what the riff player says, each take in its own way, and lets go of all of it")
 {
     std::vector<TextError> errors;

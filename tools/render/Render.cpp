@@ -189,7 +189,7 @@ Rendered render (Engine& engine, const Session& session, const Preset& preset, c
     for (auto& p : out.strings) p.assign (total, 0.0f);
 
     std::size_t nextGuitar = 0, nextBass = 0;
-    const auto feed = [] (const std::vector<TimedEvent>& events, std::size_t& next, std::size_t at, std::size_t n, auto&& perform)
+    const auto feed = [&knobs] (const std::vector<TimedEvent>& events, std::size_t& next, std::size_t at, std::size_t n, auto&& perform)
     {
         for (; next < events.size() && events[next].time < static_cast<std::int64_t> (at + n); ++next)
         {
@@ -202,8 +202,9 @@ Rendered render (Engine& engine, const Session& session, const Preset& preset, c
             }
             else
             {
-                auto k = events[next].stroke;
+                auto k = lessMuted (events[next].stroke, std::clamp (knobs.now (ParamId::PalmDepth), 0.0f, 1.0f));
                 k.sampleOffset = offset;
+                k.position = std::clamp (knobs.now (ParamId::PickPosition), 0.0f, 1.0f); // both as in the plugin: where the knob is now
                 perform (k);
             }
         }

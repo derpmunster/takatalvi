@@ -1,0 +1,25 @@
+# Tuned by measurement only so far: nobody has listened to it.
+format: 1
+name: Kallio
+group: bass
+use: A round fingered bass that carries the lowest octave under busy guitars and stays out of their way.
+keys_play: 1
+bass_hand: 1
+bass_amp: 1
+bass_drive: 0.35
+bass_low: 0.6
+bass_high: 0.5
+bass_tone: 0.4
+pick_position: 0.45
+ped_paine_1_squeeze: 0.6
+ped_paine_1_blend: 0.8
+bass_board: paine.1 |
+bass_level: 2.5
+macro 1: Weight 0.5 | bass_low 0.6
+macro 2: Growl 0.45 | bass_drive 0.7
+macro 3: Presence 0.5 | bass_high 0.8
+macro 4: Tone 0.4 | bass_tone 1
+macro 5: Even 0.6 | ped_paine_1_squeeze 0.8
+macro 6: Attack 0.4 | ped_paine_1_attack 0.9 | ped_paine_1_level 0.25
+macro 7: Neck 0.5 | pick_position 0.9
+macro 8: Glue 0.5 | master_amount 1

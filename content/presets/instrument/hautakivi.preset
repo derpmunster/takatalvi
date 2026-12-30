@@ -1,0 +1,29 @@
+# Tuned by measurement only so far: nobody has listened to it.
+format: 1
+name: Hautakivi
+group: rhythm
+use: Scooped and cold for thrash gallops, 140 to 200 bpm. The middle is cut behind the amp, not before it.
+amp_model: 2
+master_amount: 0.65
+ped_napa_1_level: 0.70
+board: | napa.1
+amp_drive: 0.60
+amp_low: 0.45
+amp_mid: 0.13
+amp_high: 0.70
+amp_tight: 0.42
+cab_position: 0.03
+ped_napa_1_cut: 0.42
+ped_napa_1_low: 0.30
+ped_napa_1_mud: 0.25
+ped_napa_1_bite: 0.30
+ped_napa_1_high: 0.70
+guitar_level: 9.4
+macro 1: Drive 0.5 | amp_drive 0.8
+macro 2: Scoop 0.6 | amp_mid -0.32 | ped_napa_1_mud -0.4
+macro 3: Weight 0.5 | amp_low 0.6 | ped_napa_1_low 0.6
+macro 4: Ice 0.5 | amp_high 0.6 | ped_napa_1_high 0.6
+macro 5: Tight 0.6 | amp_tight 0.7
+macro 6: Glue 0.65 | master_amount 1
+macro 7: Room 0 | cab_distance 0.7
+macro 8: Pick 0.4 | pick_position 0.4

@@ -1,0 +1,31 @@
+# Tuned by measurement only so far: nobody has listened to it.
+format: 1
+name: Tunturi
+group: wall
+use: Four guitars and a bass in unison from one key. Open chords and slow riffs, 60 to 120 bpm.
+guitar_takes: 1
+guitar_pickup: 1
+amp_model: 2
+amp_drive: 0.5
+amp_low: 0.45
+amp_mid: 0.55
+amp_high: 0.55
+amp_tight: 0.6
+bass_lock: 1
+bass_drive: 0.65
+bass_low: 0.6
+bass_high: 0.55
+master_amount: 0.6
+ped_usva_1_size: 0.4
+ped_usva_1_decay: 0.3
+ped_usva_1_blend: 0.12
+board: | usva.1
+guitar_level: 0.0
+macro 1: Drive 0.5 | amp_drive 0.8
+macro 2: Bass 0.6 | bass_level 15
+macro 3: Grit 0.5 | bass_drive 0.7 | bass_high 0.6
+macro 4: Tight 0.5 | amp_tight 0.8
+macro 5: Middle 0.5 | amp_mid 0.9
+macro 6: Bite 0.5 | amp_high 0.9
+macro 7: Space 0.15 | ped_usva_1_blend 0.6 | ped_usva_1_decay 0.4
+macro 8: Pressure 0.6 | master_amount 1

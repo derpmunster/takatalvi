@@ -31,6 +31,7 @@ public:
     void setPalmDepth (float depth) noexcept { palmDepth_ = depth; }
     void setPickPosition (float position) noexcept { position_ = position; }
     float pickPosition() const noexcept { return position_; }
+    float palmDepth() const noexcept { return palmDepth_; }
     /** On: held keys only finger the chord, and strum() strikes it. A note's touch is kept for the strike. */
     void setStrumMode (bool on) noexcept { strumMode_ = on; }
     /** The lowest note of the power chord that strum() plays while nothing is held, until a key comes down. One that

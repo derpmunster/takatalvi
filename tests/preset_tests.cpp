@@ -19,7 +19,7 @@ struct Folder
     Folder() { dir.createDirectory(); }
     ~Folder() { dir.deleteRecursively(); }
     void write (const juce::String& name, const juce::String& text) const { dir.getChildFile (name + ".preset").replaceWithText (text); }
-    juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("takatalvi-presets", "");
+    juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("takatalvi-presets-" + juce::Uuid().toString());
 };
 
 /** Plays a low note now and then, or hears a tone. */
@@ -288,5 +288,8 @@ TEST ("presets", "choosing, saving and opening from other threads while the soun
     audio.join();
     host.join();
     std::cout << "    " << blocks << " blocks beside it\n";
-    CHECK (blocks > 10 && a.p.presets().chosen() == 0);
+    CHECK (blocks > 10);
+    // Whatever the last of them left behind, the next choice counts.
+    a.p.presets().choose (0);
+    CHECK (a.p.presets().chosen() == 0 && a.p.presets().macros()[0].name == Player().p.presets().macros()[0].name);
 }

@@ -109,3 +109,17 @@ What to listen for: Routa, sudden silence between chugs. Paine, full chugs with 
 
 - **The Mac's window test** was wrong, not the window: macOS sent the real pointer's place in the middle of the test's drag. With that pointer parked and its messages left out, 20 of 20 runs pass on a Mac, and `main` is green on both systems.
 - The test that a controller learns failed once on a busy computer. It waited a fixed 40 ms for a clock that a thread of JUCE's drives. It now waits until the clock has come.
+
+## 2026-12-30: the first batch of presets, measured only
+
+| Eleven presets, each on the riff of its group | Result |
+| --- | --- |
+| Loudness | -12.9 to -12.5 LUFS |
+| Highest true peak | -1.5 dBTP |
+| The two most alike in a group (3.0 is the least allowed) | 4.6 |
+| The weakest of 88 macros, from end to end (1.0 is the least allowed) | 1.0 |
+| Four presets moved towards the bands of the tone study, average distance before and after | 8.3 to 4.3, 4.2 to 1.6, 7.1 to 5.2, 5.0 to 2.9 dB |
+
+- Nobody has listened to them. The numbers say that they differ and are equally loud, not that they are good.
+- The pick position did nothing in the renderer when it was turned with `--set` or a macro, and `palm_depth` did nothing to a riff anywhere. Both fixed.
+- **Tests that failed by chance, not the plugin:** the board test on Windows looked whether all changes were over while the random playing had just begun one (3 to 4 in 100 block ends). It now lets the engine settle first. Two test programs at once could share a folder of presets; each has its own now.

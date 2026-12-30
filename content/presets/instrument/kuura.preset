@@ -1,0 +1,35 @@
+# Tuned by measurement only so far: nobody has listened to it.
+format: 1
+name: Kuura
+group: clean
+use: Clear broken chords that ring into each other, with a slow shimmer and a long, dark room.
+guitar_pickup: 2
+amp_model: 0
+amp_drive: 0.35
+amp_low: 0.45
+amp_mid: 0.45
+amp_high: 0.6
+amp_tight: 0.4
+cab_model: 1
+cab_position: 0.35
+pick_position: 0.4
+gate_threshold: 0.1
+ped_paine_1_squeeze: 0.5
+ped_paine_1_blend: 0.7
+ped_revontuli_1_speed: 0.2
+ped_revontuli_1_depth: 0.5
+ped_revontuli_1_blend: 0.35
+ped_usva_1_size: 0.75
+ped_usva_1_decay: 0.6
+ped_usva_1_tone: 0.35
+ped_usva_1_blend: 0.4
+board: paine.1 | revontuli.1 usva.1
+guitar_level: -2.3
+macro 1: Warmth 0.4 | amp_drive 0.8 | amp_low 0.5
+macro 2: Glass 0.5 | amp_high 0.8
+macro 3: Even 0.5 | ped_paine_1_squeeze 0.8 | ped_paine_1_blend 0.4
+macro 4: Shimmer 0.35 | ped_revontuli_1_blend 0.9 | ped_revontuli_1_depth 0.5
+macro 5: Speed 0.2 | ped_revontuli_1_speed 0.9
+macro 6: Space 0.4 | ped_usva_1_blend 0.9
+macro 7: Tail 0.5 | ped_usva_1_decay 0.7 | ped_usva_1_size 0.4
+macro 8: Neck 0.4 | pick_position 0.9
