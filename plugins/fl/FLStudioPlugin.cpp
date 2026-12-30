@@ -15,8 +15,9 @@ namespace {
 constexpr bool isInstrument = tkt::Engine::Mode::TKT_ENGINE_MODE == tkt::Engine::Mode::Instrument;
 constexpr int kKnob = FromMIDI_Max; // a parameter goes from 0 to this in FL
 constexpr int kBlock = 512;
-/** Not messages of FL's. The stand-in host in tests/fl moves pedals with them, as a hand in the window would. */
-constexpr intptr_t kReorder = 0x544b5401, kUndo = 0x544b5402;
+/** Not messages of FL's. The stand-in host in tests/fl does with them what a hand in the window would: moves pedals,
+    chooses a riff, loads a cabinet, and ties controllers. */
+constexpr intptr_t kReorder = 0x544b5401, kUndo = 0x544b5402, kRiff = 0x544b5403, kCabinet = 0x544b5404, kControllers = 0x544b5405;
 constexpr char kStateMark[4] = { 'T', 'K', 'T', '1' };
 
 TFruityPlugInfo* pluginInfo()
@@ -130,6 +131,14 @@ public:
             case kUndo:
                 if (index == 0) processor_.boards().undo(); else processor_.boards().redo();
                 break;
+            case kRiff:
+                processor_.riffs().choose (static_cast<int> (index));
+                return processor_.riffs().chosen() == static_cast<int> (index) ? 1 : 0;
+            case kCabinet:
+                if (value == 0) { processor_.ownCabinet().clear(); return 1; }
+                return processor_.ownCabinet().load (juce::File (juce::String::fromUTF8 (reinterpret_cast<const char*> (value)))).isEmpty() ? 1 : 0;
+            case kControllers:
+                return value != 0 && processor_.controllers().setText (juce::String::fromUTF8 (reinterpret_cast<const char*> (value))).isEmpty() ? 1 : 0;
             default: break;
         }
         return 0;
@@ -215,8 +224,8 @@ public:
         juce::MemoryBlock state (static_cast<std::size_t> (size));
         if (! read (stream, state.getData(), state.getSize()))
             return;
+        publish(); // or what FL has moved would stay where it is
         const juce::ScopedValueSetter<bool> quiet (hostKnows_, true);
-        for (auto& k : knobs_) k.moved = false;
         processor_.setStateInformation (state.getData(), size);
         prepare (processor_.getSampleRate()); // the project's own performance, from its start
     }
@@ -268,20 +277,16 @@ public:
     int _stdcall OutputVoice_ProcessEvent (TOutVoiceHandle, int, int, int) override { return 0; }
     void _stdcall OutputVoice_Kill (TVoiceHandle) override {}
 
-    /** Controllers. FL turns the pitch wheel into the notes' own pitch by itself. */
+    /** Controllers and pressure. FL turns the pitch wheel into the notes' own pitch by itself. */
     void _stdcall MIDIIn (int& message) override
     {
-        if (! isInstrument || (message & 0xf0) != 0xb0)
+        const int kind = message & 0xf0;
+        if (! isInstrument || (kind != 0xb0 && kind != 0xd0))
             return;
         FLStudioPlugin* none = nullptr;
         active.compare_exchange_strong (none, this);
-        if (active != this)
-            return; // FL gives a controller to every channel; only the one in use follows it
-        const int number = (message >> 8) & 127, value = (message >> 16) & 127;
-        if (number == 1) wheel_ = static_cast<float> (value) / 127.0f;
-        else if (number == 64) pedal_ = value >= 64 ? 1 : 0;
-        else if (number == 120 || number == 123) panic_ = true;
-        else if (number == 121) { wheel_ = 0.0f; pedal_ = 0; }
+        if (active == this) // FL gives a controller to every channel; only the one in use follows it
+            messages_.put (message);
     }
 
 private:
@@ -305,6 +310,34 @@ private:
         }
         float value = 1, target = 1, step = 0;
         int left = 0;
+    };
+
+    /** What has come from FL's threads since the last block, in order. A hand that moves faster than it can be played
+        loses the oldest. */
+    class MidiQueue
+    {
+    public:
+        static constexpr std::size_t kMost = 256;
+        void put (int message) noexcept { at (last_.fetch_add (1)).store (message | kThere, std::memory_order_release); }
+        template <typename Function> void take (Function&& f) noexcept
+        {
+            const auto last = last_.load (std::memory_order_acquire);
+            if (last - next_ > messages_.size()) next_ = last - static_cast<unsigned> (messages_.size());
+            for (; next_ != last; ++next_)
+            {
+                const int m = at (next_).exchange (0, std::memory_order_acquire);
+                if (m == 0)
+                    return; // it is being written at this moment, and comes with the next block
+                f (m & ~kThere);
+            }
+        }
+
+    private:
+        static constexpr int kThere = 1 << 24; // so that no message is 0
+        std::atomic<int>& at (unsigned i) noexcept { return messages_[i % messages_.size()]; }
+        std::array<std::atomic<int>, kMost> messages_ {};
+        std::atomic<unsigned> last_ { 0 };
+        unsigned next_ = 0;
     };
 
     juce::RangedAudioParameter* parameterAt (intptr_t i) const noexcept { return i >= 0 && i < kParams ? knobs_[i].parameter : nullptr; }
@@ -344,6 +377,7 @@ private:
             juce::Thread::sleep (1);
         processor_.setRateAndBufferSizeDetails (sampleRate, kBlock);
         processor_.prepareToPlay (sampleRate, kBlock);
+        midi_.ensureSize (static_cast<int> (MidiQueue::kMost) * 9); // each takes three bytes and six for its place
         busy_.store (false, std::memory_order_release);
         host_.Dispatcher (HostTag, FHD_SetLatency, 0, processor_.getLatencySamples());
     }
@@ -388,11 +422,14 @@ private:
             processor_.reset();
         if (! isInstrument)
             return;
-        auto& engine = processor_.engine();
-        if (panic_.exchange (false)) engine.allNotesOff (0);
-        if (const int pedal = pedal_.exchange (-1); pedal >= 0) engine.sustain (0, pedal == 1);
-        engine.modWheel (wheel_);
-        voices_.play (engine);
+        midi_.clear();
+        messages_.take ([this] (int m)
+        {
+            const juce::uint8 bytes[] = { static_cast<juce::uint8> (m & 0xf0), static_cast<juce::uint8> ((m >> 8) & 127), static_cast<juce::uint8> ((m >> 16) & 127) };
+            midi_.addEvent (bytes, 3, 0);
+        });
+        processor_.takeIn (midi_, 1);
+        voices_.play (processor_.engine());
     }
 
     juce::Optional<PositionInfo> getPosition() const override
@@ -531,14 +568,13 @@ private:
     std::unique_ptr<juce::AudioProcessorEditor> editor_;
     bool hostKnows_ = false; // window thread
 
-    std::atomic<bool> busy_ { false }, playing_ { false }, panic_ { false };
+    std::atomic<bool> busy_ { false }, playing_ { false };
     std::atomic<double> bpm_ { 120.0 };
-    std::atomic<float> wheel_ { 0.0f };
-    std::atomic<int> pedal_ { -1 };
+    MidiQueue messages_;
     tkt::fl::Voices voices_;
 
     // Audio thread only.
-    juce::MidiBuffer noMidi_;
+    juce::MidiBuffer midi_, noMidi_;
     float left_[kBlock] {}, right_[kBlock] {};
     Gain gainL_, gainR_;
     TFPTime time_ {};

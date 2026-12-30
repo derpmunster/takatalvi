@@ -203,6 +203,7 @@ using Create = TFruityPlug* (_stdcall*) (TFruityPlugHost*, TPluginTag);
 Host host;
 Create create = nullptr;
 bool generator = true;
+std::string cabinetFile; ///< a recording of a cabinet, for the plugin to load
 
 Create open (const char* path)
 {
@@ -280,6 +281,23 @@ struct Channel
     bool reorder (const char* board, bool bass = false) const { return plugin->Dispatcher (0x544b5401, bass ? 1 : 0, reinterpret_cast<intptr_t> (board)) == 1; }
     void undo() const { plugin->Dispatcher (0x544b5402, 0, 0); }
     void redo() const { plugin->Dispatcher (0x544b5402, 1, 0); }
+    bool chooseRiff (int index) const { return plugin->Dispatcher (0x544b5403, index, 0) == 1; }
+    bool loadCabinet (const char* file) const { return plugin->Dispatcher (0x544b5404, 0, reinterpret_cast<intptr_t> (file)) == 1; }
+    bool tie (const char* text) const { return plugin->Dispatcher (0x544b5405, 0, reinterpret_cast<intptr_t> (text)) == 1; }
+    /** A controller, or pressure, as FL passes it on. */
+    void midi (int number, int value) const
+    {
+        int m = number == script::kPressure ? 0xd0 | value << 8 : 0xb0 | number << 8 | value << 16;
+        plugin->MIDIIn (m);
+    }
+    /** The value that shows this name, for a parameter with choices. */
+    void choose (const std::string& parameter, const std::string& wanted) const
+    {
+        const int i = find (parameter);
+        for (int v = 0; v <= 65536 && i >= 0; v += 128)
+            if (name (FPN_ParamValue, i, v) == wanted) { set (i, v); return; }
+        check (false, parameter + " has no " + wanted);
+    }
     /** A switch goes from one of its places to the next. */
     bool isSwitch (int index) const { return (plugin->Dispatcher (FPD_GetParamInfo, index, 0) & PI_CantInterpolate) != 0; }
 
@@ -327,6 +345,18 @@ void setUp (const Channel& c)
     c.set (c.find ("Output"), 52000);
     c.set (c.find ("Revontuli 1 Mode"), 65536);
     c.set (c.find ("Napa 2 On"), 0);
+    // Of each kind another one than usual, and the user's own cabinet.
+    c.choose ("Amp", "Crunch");
+    c.choose ("Cabinet", "Own");
+    bool more = c.loadCabinet (cabinetFile.c_str()) && ! c.loadCabinet ("nothing.wav") && c.tie (script::kTies) == generator && c.chooseRiff (1) == generator && ! c.tie ("cc 5: nothing");
+    if (generator)
+    {
+        c.choose ("Pickup", "Thick");
+        c.choose ("Takes", "Four");
+        c.choose ("Bass hand", "Finger");
+        c.choose ("Lock to guitar", "On");
+    }
+    check (more, "a cabinet is loaded, a riff chosen and controllers tied, and what makes no sense is refused");
     check (c.reorder ("routa.1 pakkanen.1 | revontuli.1 kaiku.1") && c.reorder ("napa.2 paine.2 |", true) == generator && ! c.reorder ("routa.1 routa.1 |"),
            "pedals are put on the boards, and an order that cannot be is refused");
 }
@@ -355,7 +385,8 @@ void testBasics()
         c.set (i, 1 << 29); // finer numbers than we asked for
         all &= isSwitch || std::abs (c.get (i) - 32768) <= 1;
     }
-    all &= c.name (FPN_Param, 999).empty() && c.get (-1) == 0 && switches == 44 && c.name (FPN_ParamValue, c.find ("Avanto 1 Mode"), 65536) == "In time";
+    all &= c.name (FPN_Param, 999).empty() && c.get (-1) == 0 && switches == 44 + (generator ? 9 : 2) && c.name (FPN_ParamValue, c.find ("Avanto 1 Mode"), 65536) == "In time"
+           && c.name (FPN_ParamValue, c.find ("Amp"), 65536) == "Industrial" && c.name (FPN_ParamValue, c.find ("Cabinet"), 0) == "Closed four";
     check (all, "every parameter has its name, shows its value, and can be moved and read back");
     say (c.name (FPN_Param, 0), " at half: ", c.name (FPN_ParamValue, 0, 32768));
     c.plugin->ProcessParam (0, 65536, REC_UpdateValue | REC_ShowHint);
@@ -510,6 +541,56 @@ void testNotes()
         c.run (1);
         check (rms (c.last (0.1)) < 1e-4, "All notes off is heard");
     }
+    {
+        // Strum mode: FL's notes finger, the strum keys strike, and a note's own Mod X still is its palm.
+        double tail[2] {}; // open, and with the palm
+        Channel c;
+        c.choose ("Strum mode", "On");
+        bool good = true;
+        for (const int palm : { 0, 1 })
+        {
+            c.on (28, 100, 0, static_cast<float> (palm));
+            c.on (35, 100, 0, static_cast<float> (palm));
+            c.run (0.3);
+            const double held = rms (c.last (0.2));
+            c.on (106); // the key for a down stroke
+            c.run (0.7);
+            const double struck = rms (c.last (0.7));
+            tail[palm] = db (rms (c.last (0.2)), rms (c.last (0.7).first (9600)));
+            for (auto& v : c.voices) c.off (*v);
+            c.run (1);
+            say ("strum mode: fingered ", db (held, 1), " dBFS, struck ", db (struck, 1), " dBFS, let go ", db (rms (c.last (0.1)), 1), " dBFS; the end ", -tail[palm], " dB under the start");
+            good &= held < 1e-6 && struck > 0.01 && rms (c.last (0.1)) < 1e-4;
+        }
+        check (good, "in strum mode notes only finger the chord, and the strum keys strike it");
+        check (tail[1] < tail[0] - 6, "and Mod X still is the palm");
+        c.voices.clear();
+        c.midi (16, 127); // nothing held: a power chord on the last root
+        c.run (0.3);
+        check (rms (c.last (0.2)) > 0.01, "controller 16 strums, also when no note is held");
+        c.midi (16, 0);
+        c.midi (123, 0);
+        c.run (1);
+        check (rms (c.last (0.1)) < 1e-4 && clean (c.left), "and all of it can be stopped");
+    }
+    {
+        // A pad is hit and let go between two blocks, and one that is tied moves its parameter.
+        Channel c;
+        check (c.tie ("cc 30: output_gain -60 0\n"), "a controller is tied");
+        c.on (40, 128);
+        c.run (0.3);
+        const double before = rms (c.last (0.1));
+        c.midi (30, 127);
+        c.midi (30, 0);
+        c.run (0.3);
+        const double down = rms (c.last (0.1));
+        check (c.get (c.find ("Output")) <= 1 && db (down, before) < -40, "a tied controller moves its parameter, the last of several counts, and FL can read it");
+        Channel d;
+        d.reopen (c.save());
+        d.midi (30, 127);
+        d.run (0.01);
+        check (std::abs (d.get (d.find ("Output")) - 54613) <= 1, "and the tie comes back with the project");
+    }
 }
 
 void testRepeatable (const std::string& work)
@@ -525,6 +606,7 @@ void testRepeatable (const std::string& work)
     {
         struct Event { int at; bool on; std::size_t note; };
         const auto notes = script::notes();
+        const auto knobs = script::controllers();
         std::vector<Event> events;
         for (std::size_t i = 0; i < notes.size(); ++i) { events.push_back ({ notes[i].at, true, i }); events.push_back ({ notes[i].at + notes[i].length, false, i }); }
         std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.at != b.at ? a.at < b.at : a.on < b.on; });
@@ -533,9 +615,12 @@ void testRepeatable (const std::string& work)
         c.right.clear();
         std::size_t next = 0;
         const auto* hand = move ? std::begin (moves) : std::end (moves);
+        std::size_t knob = 0;
+        c.plugin->Dispatcher (FPD_SetFocus, 0, 1); // so that FL's controllers are for this channel
         for (int at = 0; at < script::kLength;)
         {
             for (; hand != std::end (moves) && hand->at == at; ++hand) c.reorder (hand->board, hand->bass);
+            for (; knob < knobs.size() && knobs[knob].at == at; ++knob) c.midi (knobs[knob].number, knobs[knob].value);
             for (; next < events.size() && events[next].at == at; ++next)
             {
                 const auto& n = notes[events[next].note];
@@ -545,6 +630,7 @@ void testRepeatable (const std::string& work)
             }
             int until = next < events.size() ? events[next].at : script::kLength;
             if (hand != std::end (moves)) until = std::min (until, hand->at);
+            if (knob < knobs.size()) until = std::min (until, knobs[knob].at);
             const int n = std::min (size, until - at);
             c.block (n);
             at += n;
@@ -558,9 +644,19 @@ void testRepeatable (const std::string& work)
     say (script::kLength / script::kRate, " s of playing took ", std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count(), " s of one core");
     play (b, 173);
     check (rms (a.left) > 0.01 && clean (a.left) && a.left == b.left && a.right == b.right, "the same project sounds the same to the last bit, at another block size too");
+    a.reopen (state); // the controllers have moved what they are tied to
+    play (a, 256);
+    check (a.left == b.left, "and again from the project");
+    a.reopen (state);
+    b.reopen (state);
+    check (a.tie ("") && b.tie (""), "all ties are taken away");
+    play (a, 256);
     a.plugin->Dispatcher (FPD_Flush, 0, 0);
     play (a, 256);
+    play (b, 173);
     check (a.left == b.left, "and again after Stop");
+    a.reopen (state);
+    play (a, 256);
     Channel d;
     d.reopen (state);
     b.reopen (state);
@@ -870,6 +966,10 @@ void testThreads()
         for (int k = 0; k < 10; ++k) // a hand that cannot make up its mind
         {
             moved += c.reorder (randomBoard().c_str(), generator && k % 3 == 0);
+            if (k == 2) c.chooseRiff (static_cast<int> (hand() % 4) - 1);
+            if (k == 6) c.loadCabinet (hand() % 3 == 0 ? nullptr : cabinetFile.c_str());
+            if (k == 8) c.tie (hand() % 2 == 0 ? script::kTies : "cc 21: amp_low");
+            c.midi (static_cast<int> (hand() % 129), static_cast<int> (hand() % 128));
             if (k == 4) c.undo();
             window::pump (0.002);
             std::this_thread::sleep_for (std::chrono::milliseconds (i % 3));
@@ -879,7 +979,7 @@ void testThreads()
     mixer.join();
     if (frame != nullptr) { c.plugin->Dispatcher (FPD_ShowEditor, 0, 0); window::closeFrame (frame); }
     say (blocks.load(), " blocks played beside it, and ", moved, " orders of pedals");
-    check (blocks > 200 && moved == 600 && good && host.mixLocks == 0, "sound, automation, saving, a new sample rate, pedals moved and the window side by side");
+    check (blocks > 200 && moved == 600 && good && host.mixLocks == 0, "sound, automation, controllers, saving, a new sample rate, pedals, riffs and cabinets changed and the window side by side");
 }
 
 void testLives()
@@ -919,6 +1019,9 @@ int main (int argc, char** argv)
         testWindow();
         return failed;
     }
+    cabinetFile = std::string (argv[3]) + "/cabinet.wav";
+    const auto recording = script::cabinet();
+    script::save (cabinetFile, recording.data(), recording.size());
     testBasics();
     testSaving();
     if (generator)

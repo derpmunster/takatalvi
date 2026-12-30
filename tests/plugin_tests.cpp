@@ -473,6 +473,17 @@ TEST ("plugin", "pressure, volume, picking place and the strum controller, and a
     CHECK (level (a.run (40)) > -40);
     a.run (100, { juce::MidiMessage::allNotesOff (1) });
 
+    // The song starts again: the wheel and the pedals stay where they are, because no host sends them again.
+    a.run (1, { cc (1, 127), cc (74, 127), cc (11, 0) });
+    a.p.reset();
+    CHECK (level (a.run (60, { juce::MidiMessage::noteOn (1, 25, 1.0f) }), 7680) < -80);
+    CHECK (strokes.last.position > 0.9f && strokes.last.palm > 0.9f);
+    a.run (1, { cc (121, 0), juce::MidiMessage::allNotesOff (1) });
+    a.p.reset();
+    CHECK (level (a.run (40, { juce::MidiMessage::noteOn (1, 25, 1.0f) })) > -40);
+    CHECK (strokes.last.position < 0.4f && strokes.last.palm < 0.9f);
+    a.run (100, { juce::MidiMessage::allNotesOff (1) });
+
     // A pad on controller 16: a power chord down and one up.
     strokes.guitar = 0;
     a.run (40, { cc (16, 127) });
@@ -570,6 +581,8 @@ TEST ("plugin", "a controller learns its parameter, moves it at once, and the pr
     CHECK (b.p.controllers().text ("Mine") == "format: 1\nname: Mine\ncc 1: amp_drive\ncc 21: guitar_level 0 -24\ncc 21: amp_model\n");
     b.run (1, { cc (1, 0) });
     CHECK (b.value ("amp_drive") == 0.0f);
+    open (b.p, stateOf (a.p)); // right away, before anyone could tell the host of the move
+    CHECK (b.value ("amp_drive") == 1.0f);
     ties.untie ("amp_drive");
     a.run (1, { cc (1, 0) });
     CHECK (ties.ties().size() == 2 && a.value ("amp_drive") == 1.0f);

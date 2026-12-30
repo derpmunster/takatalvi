@@ -43,9 +43,9 @@ public:
 
     /** For a shell with more to say than MIDI can. Audio thread, right before processBlock. */
     tkt::Engine& engine() noexcept { return *engine_; }
-    /** One of the player's controllers, 0 to 127: moves what it is tied to, or does what the contract says. Audio
-        thread, right before processBlock. */
-    void controller (int offset, int number, int value) noexcept { if (! controllers_.moved (number, value)) play (offset, number, value); }
+    /** What processBlock begins with: the parameters as they stand, what the window plays, and MIDI. A shell that then
+        plays its own notes with engine() does this first, so that they meet the sound that is chosen now. */
+    void takeIn (const juce::MidiBuffer&, int numSamples) noexcept;
 
     // For the window, on its thread.
     BoardModel& boards() noexcept { return boards_; }
@@ -63,6 +63,7 @@ private:
     void moveTied (const juce::MidiBuffer&) noexcept;
     void handleMidi (const juce::MidiBuffer&, int numSamples) noexcept;
     void play (int offset, int controller, int value) noexcept;
+    void startOver() noexcept;
 
     std::unique_ptr<tkt::Engine> engine_;
     EngineKeeper keeper_;
@@ -76,6 +77,7 @@ private:
     OwnCabinet ownCabinet_;
     Controllers controllers_;
     WindowHands hands_;
+    std::array<int, 128> standing_;     // where the wheel and the pedals that stay put are, or -1. Audio thread
     std::vector<float> spare_; // right channel when the host gives only one
 
     /** Saved with the project, so that it plays back the same. New copies differ, so that two of
