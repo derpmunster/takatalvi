@@ -14,7 +14,7 @@ using namespace tkt::bench;
 
 namespace {
 
-constexpr std::array kMine { PedalType::Routa, PedalType::Paine, PedalType::Isku, PedalType::Pakkanen, PedalType::Ahjo };
+constexpr std::array kMine { PedalType::Routa, PedalType::Paine, PedalType::Isku, PedalType::Pakkanen, PedalType::Ahjo, PedalType::Halla };
 
 struct Case { PedalType type; int mode; };
 std::vector<Case> cases()
@@ -398,4 +398,29 @@ TEST ("pedals_a", "Ahjo works without an amp, and the saw's equaliser stands beh
     const double range = share (play (1, { { mid, 1.0f } }), 900, 1400) - share (play (1, { { mid, 0.0f } }), 900, 1400);
     std::cout << "    Saw, 900 to 1400 Hz from one end of Mid to the other: " << range << " dB of the whole\n";
     CHECK (range > 11);
+}
+
+TEST ("pedals_a", "Halla holds a note up, then chokes it, and is silent in rests")
+{
+    const auto x = strings (std::vector<Note> { { 0.2, 0, 0, 0.7f, 0.8f }, { 2.5, 0, 0, 0.0f, 0.8f } }, 9, 48000);
+    const auto fall = [] (const Buffer& b, double start, double t) { return rms (b, start + t, start + t + 0.1) - rms (b, start, start + 0.1); };
+    const auto y = pedal (PedalType::Halla, {}, { x, x }, x, 48000).l;
+    for (const auto& [start, held, choked] : { std::tuple { 0.2, 0.3, 1.8 }, { 2.5, 0.8, 6.0 } })
+    {
+        std::cout << "    " << (start < 1 ? "palm-muted" : "open") << " C#1: after " << held << " s in " << fall (x, start, held) << ", out " << fall (y, start, held)
+                  << " dB; after " << choked << " s in " << fall (x, start, choked) << ", out " << fall (y, start, choked) << " dB\n";
+        CHECK (fall (y, start, held) > fall (x, start, held) + 3);
+        CHECK (fall (y, start, choked) < fall (x, start, choked) - 6);
+    }
+    // Noise at -70 dBFS all along: in the rest after the riff's last stroke it is under the riff by more than it was going in.
+    auto noisy = guitar();
+    addNoise (noisy, -70);
+    const auto z = pedal (PedalType::Halla, {}, { noisy, noisy }, noisy, 48000).l;
+    const double in = rms (noisy, 18.0, 18.2) - rms (noisy), out = rms (z, 18.0, 18.2) - rms (z);
+    std::cout << "    noise in a rest: in " << in << ", out " << out << " dB under the riff\n";
+    CHECK (out < in - 20);
+    // More tear chokes sooner.
+    const auto torn = pedal (PedalType::Halla, { { knobOf (PedalType::Halla, "tear"), 1.0f } }, { x, x }, x, 48000).l;
+    const auto whole = pedal (PedalType::Halla, { { knobOf (PedalType::Halla, "tear"), 0.0f } }, { x, x }, x, 48000).l;
+    CHECK (fall (torn, 0.2, 0.8) < fall (whole, 0.2, 0.8) - 15);
 }
