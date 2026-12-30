@@ -64,15 +64,15 @@ Say 'A fresh install with two FL Studios'
 StandIn $a; StandIn $b; Place "$ImageLine\Downloader\Downloader.exe"
 Check ((Install) -eq 0) 'it says it is done'
 Same 'both FL Studios, VST3, app and the rest' (Wanted $a, $b) ($a, $b)
-Check ((Test-Path "$Start\$Name.lnk") -and (Test-Path "$Start\$FX.lnk") -and (Test-Path "$Start\$Name guide.lnk") -and !(Test-Path $Desktop)) 'the two apps and the guide are in the Start menu, and nothing is on the desktop'
+Check ((Test-Path "$Start\$Name.lnk") -and !(Test-Path "$Start\$FX.lnk") -and (Test-Path "$Start\$Name guide.lnk") -and !(Test-Path $Desktop)) 'the app and the guide are in the Start menu, and nothing is on the desktop'
 $e = Get-ItemProperty $Entry; Check ($e.DisplayName -eq $Name -and (Split-Path $Setup -Leaf) -eq "$Name-$($e.DisplayVersion)-Windows-Setup.exe") "Windows lists it as $($e.DisplayName) $($e.DisplayVersion)"
 Check (((Mine) -join "`n") -eq $mine) "the user's own files and settings are as they were"
-if ($FLHost) { foreach ($t in @(@((Plugin $b), $Name, 'generator'), @((Effect $b), $FX, 'effect'))) { New-Item -ItemType Directory -Force "$Work\$($t[2])" | Out-Null; & $FLHost "$($t[0])\$($t[1])_x64.dll" $t[2] "$Work\$($t[2])" | Select-Object -Last 1 | Out-Host; Check ($LASTEXITCODE -eq 0) "the installed FL Studio $($t[2]) opens and plays" } }
-if ($Pluginval) { foreach ($v in $Vst3, $Vst3FX) { $code = Run $Pluginval "--strictness-level 5 --validate `"$v`""; Check ($code -eq 0) "the installed $(Split-Path $v -Leaf) opens and plays" } }
+if ($FLHost) { foreach ($t in @(, @((Plugin $b), $Name, 'generator'))) { New-Item -ItemType Directory -Force "$Work\$($t[2])" | Out-Null; & $FLHost "$($t[0])\$($t[1])_x64.dll" $t[2] "$Work\$($t[2])" | Select-Object -Last 1 | Out-Host; Check ($LASTEXITCODE -eq 0) "the installed FL Studio $($t[2]) opens and plays" } }
+if ($Pluginval) { foreach ($v in @($Vst3)) { $code = Run $Pluginval "--strictness-level 5 --validate `"$v`""; Check ($code -eq 0) "the installed $(Split-Path $v -Leaf) opens and plays" } }
 $mine = (Mine) -join "`n" # the hosts may have saved something, as a real one does
 
 Say 'Updates'
-Place "$App\Renamed since.txt"; Add-Content "$App\Installed files.txt" 'Renamed since.txt'; $own = "$App\My notes.txt"; Place $own; Set-Content "$(Plugin $a)\$((Get-ChildItem (Plugin $a))[0].Name)" 'an older plugin'; Set-Content "$(Effect $a)\$((Get-ChildItem (Effect $a))[0].Name)" 'an older plugin'
+Place "$App\Renamed since.txt"; Add-Content "$App\Installed files.txt" 'Renamed since.txt'; $own = "$App\My notes.txt"; Place $own; Set-Content "$(Plugin $a)\$((Get-ChildItem (Plugin $a))[0].Name)" 'an older plugin'
 Check ((Install) -eq 0) 'an update says it is done'
 Same 'after it' (Wanted $a, $b) ($a, $b) $own
 Check ((Test-Path $own) -and !(Test-Path "$App\Renamed since.txt")) 'a file that is no longer part of it is gone, and one of the user''s in the same folder is left'
@@ -81,7 +81,7 @@ Say 'With other plugins beside it'
 $others = "$env:CommonProgramFiles\VST3\Other Synth.vst3", "$b\Plugins\Fruity\Generators\Other Synth\Other_x64.dll", "$b\Plugins\Fruity\Effects\Other FX\Other_x64.dll"; $others | ForEach-Object { Place $_ 'another plugin' }
 
 Say 'Removal, after one FL Studio has been deleted'
-$foreign = "$(Plugin $b)\My notes.txt", "$Vst3FX\My notes.txt", $own; $foreign[0..1] | ForEach-Object { Place $_ }; Remove-Item $a -Recurse -Force
+$foreign = "$(Plugin $b)\My notes.txt", "$Vst3\My notes.txt", $own; $foreign[0..1] | ForEach-Object { Place $_ }; Remove-Item $a -Recurse -Force
 Check ((Remove) -eq 0) 'it says it is done'
 $left = @(InPlace $a, $b); Check (($left.Count -eq 3) -and !($foreign | Where-Object { $_ -notin $left })) "nothing of ours is left, and the three files that are not ours are: $($left.Count)"
 Check (!(Test-Path $Start) -and !(Test-Path $Entry) -and (Test-Path "$b\Plugins\Fruity\Generators\Sytrus\Sytrus_x64.dll")) 'the Start menu entries and the entry in Windows'' list are gone, and FL Studio''s own files are not'
@@ -119,8 +119,8 @@ Check (!$user.HasExited) 'and the program still runs'; $user.Kill(); $user.WaitF
 $held = [IO.File]::Open("$App\$Name guide.html", 'Open', 'Read', 'Read'); Check ((Install) -eq 7 -and (& $state) -eq $before) 'the same with the guide open in a reader that holds on to it'; $held.Dispose()
 Check ((Install) -eq 0) 'with both closed it installs'; $null = Remove; Gone 'removed'
 
-Say 'Over a test build that was copied in by hand'
-Clear-All; StandIn $a; Copy-Item "$Files\FL Studio\*" "$a\Plugins\Fruity" -Recurse -Force; New-Item -ItemType Directory -Force (Split-Path $Vst3) | Out-Null; Copy-Item "$Files\$Name.vst3\Contents\x86_64-win\$Name.vst3" $Vst3; Copy-Item "$Files\$FX.vst3" (Split-Path $Vst3) -Recurse; Add-Content "$(Plugin $a)\$($Name)_x64.dll" 'older'
-Check ((Install) -eq 0) 'it says it is done'; Same 'the new files and none of the old' (Wanted $a) $a; $null = Remove; Gone 'removed'; Check (!(Test-Path (Plugin $a)) -and !(Test-Path (Effect $a))) 'with the folders that were made by hand'
+Say 'Over a test build that was copied in by hand, with the effects version that builds up to 6 had'
+Clear-All; StandIn $a; Copy-Item "$Files\FL Studio\*" "$a\Plugins\Fruity" -Recurse -Force; New-Item -ItemType Directory -Force (Split-Path $Vst3) | Out-Null; Copy-Item "$Files\$Name.vst3\Contents\x86_64-win\$Name.vst3" $Vst3; $old = "$Vst3FX\Contents\x86_64-win\$FX.vst3", "$(Effect $a)\$($FX)_x64.dll"; $old | ForEach-Object { Place $_ 'build 6' }; Add-Content "$(Plugin $a)\$($Name)_x64.dll" 'older'
+Check ((Install) -eq 0) 'it says it is done'; Same 'the new files and none of the old' (Wanted $a) $a $old; $null = Remove; Check (!($old | Where-Object { !(Test-Path -LiteralPath $_) -or (Get-Content -LiteralPath $_) -ne 'build 6' })) 'the effects version is left as it was'; Remove-Item -LiteralPath $Vst3FX, (Effect $a) -Recurse -Force; Gone 'removed'; Check (!(Test-Path (Plugin $a))) 'with the folder that was made by hand'
 Check (((Mine) -join "`n") -eq $mine) "after all of it the user's own files and settings are as they were"
 Clear-All; Say "$($script:bad) failed"; exit $script:bad

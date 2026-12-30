@@ -12,13 +12,13 @@ The owner's brief is kept outside this public repository, in the project's files
 | Pedal window | built: drag, click, undo. Tried only on Linux |
 | Looks | the owner chose C, Frost engraving, then a skull for the main guitar, then manga ink, strings that swing and lightning (D35): "Looks great!" The sketches in `docs/looks/` are history |
 | Listening page | a private page of the owner's with every preset, riff, bass line, lick and solo, and a place for notes on each. The address is in the project's memory |
-| Licks and solos | 4 licks, all marked good. 3 solos in their fourth version, with bends, slides and vibratos after recordings of players (D49), with chords and bass of their own in `content/chords`, and a fourth for Kiskot, asked for by the owner as MIDI too; they wait for the owner's ears. None of it is in the plugin yet |
+| Licks and solos | 4 licks, all marked good. 3 solos in their fourth version, with bends, slides and vibratos after recordings of players (D49), with chords and bass of their own in `content/chords`, and a fourth for Kiskot, asked for by the owner as MIDI too; the owner marked all of them good in round four. None of it is in the plugin yet |
 | Native FL Studio versions | build on Windows and macOS and pass the stand-in host, sample-identical to the VST3. The owner runs it in the real FL Studio on Windows (2026-12-30): riffs go on over tabs and follow its tempo, and the piano roll button, bends for each note and note colours work |
 | Phase 3: 3 pickups, 4 amps, 6 cabinets with one's own, 2 bass rigs, 3 bass hands, harmonics, scrapes, vibrato, machine layer, riff player, four takes, bass lock, strum mode, controller ties | built, joined and measured, see the ledger. Nobody has heard any of it |
 | Phase 3 in the window | built: Play (six instruments, strummed and picked with the mouse), Riffs (tab, playing, MIDI files) and Mix (every choice and knob, own cabinet, learning controllers). In manga ink, with a switch for the lightning. Not tried by a person or in a real host |
 | Presets | the system is built: eight macros, a list, one's own, one step back. 19 of 80 presets exist. The owner has heard all. Suo, Jääsaha, Kuura, Kelo and Mursu were retuned after round three. Each of the 8 newer ones has three patterns with bass lines in `content/patterns`, in a mix on round four of the listening page |
-| Takatalvi FX, the effects version | stopped on 2026-12-31 by the owner's decision (D52). It stays in the builds as it is, with no new features. Never released: only test builds |
-| Windows installer | one Setup for both products, with a guide. Installed, updated and removed on GitHub's Windows machine on every push. Not signed |
+| Takatalvi FX, the effects version | stopped on 2026-12-31 by the owner's decision (D52). It is still built and tested as it is, and from build 7 on it is left out of the downloads and the installer. Never released: only test builds |
+| Windows installer | one Setup, with a guide. Installed, updated and removed on GitHub's Windows machine on every push. Not signed |
 | Logic, Live, Reaper | not tested |
 | CI | Windows and macOS. `main` is green on both since 5588fde. If a Mac runner is missing, "Re-run failed jobs" is enough |
 | Raw nine-string recording | none found with a clear licence, and the owner has no access to one |

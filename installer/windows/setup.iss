@@ -1,10 +1,9 @@
-; The Windows installer of Takatalvi and Takatalvi FX (Inno Setup 6.7 or later). Adapted from TapparSAW's, MIT licence, see LICENSE.txt.
+; The Windows installer of Takatalvi (Inno Setup 6.7 or later). Adapted from TapparSAW's, MIT licence, see LICENSE.txt.
 ;
 ;   ISCC /DVersion=1.2.3 /DFiles=<gathered folder> /O<where to> setup.iss
 ;
 ; The gathered folder is the one that a test build's download is packed from:
-;   FL Studio\Generators\Takatalvi\   FL Studio\Effects\Takatalvi FX\
-;   Takatalvi.vst3\   Takatalvi FX.vst3\   Takatalvi.exe   Takatalvi FX.exe   and the guide and the licences
+;   FL Studio\Generators\Takatalvi\   Takatalvi.vst3\   Takatalvi.exe   and the guide and the licences
 ;
 ; Silent use:  Setup.exe /VERYSILENT /SUPPRESSMSGBOXES [/COMPONENTS="fl,vst3,app"] [/TASKS="desktopicon"] [/FL="C:\one|D:\two"] [/LOG="file"]
 ; Exit codes: 0 done, 7 nothing was changed (the log says why, a file in use for one), others as in Inno Setup's manual.
@@ -16,6 +15,8 @@
   #error Give the gathered folder: /DFiles=...
 #endif
 #define Name "Takatalvi"
+; Test builds up to 6 had an effects version too. An update leaves it where it is, so that songs which use it still open, and the uninstaller,
+; which adds to its list with every version, takes it away with the rest
 #define FX Name + " FX"
 #define Guide Name + " guide.html"
 #define Pictures AddBackslash(SourcePath) + "pictures\"
@@ -87,7 +88,7 @@ Name: "all"; Description: "Everything"; Flags: iscustom
 [Components]
 Name: "fl"; Description: "FL Studio plugin"; Types: all
 Name: "vst3"; Description: "VST3 plugin"; Types: all
-Name: "app"; Description: "Standalone apps"; Types: all
+Name: "app"; Description: "Standalone app"; Types: all
 
 [Tasks]
 Name: "desktopicon"; Description: "Desktop shortcut"; Components: app; Flags: unchecked
@@ -99,14 +100,9 @@ Name: "{commoncf64}\VST3\{#Name}.vst3"; Components: vst3; Flags: uninsalwaysunin
 Name: "{commoncf64}\VST3\{#Name}.vst3\Contents"; Components: vst3; Flags: uninsalwaysuninstall
 Name: "{commoncf64}\VST3\{#Name}.vst3\Contents\x86_64-win"; Components: vst3; Flags: uninsalwaysuninstall
 Name: "{commoncf64}\VST3\{#Name}.vst3\Contents\Resources"; Components: vst3; Flags: uninsalwaysuninstall
-Name: "{commoncf64}\VST3\{#FX}.vst3"; Components: vst3; Flags: uninsalwaysuninstall
-Name: "{commoncf64}\VST3\{#FX}.vst3\Contents"; Components: vst3; Flags: uninsalwaysuninstall
-Name: "{commoncf64}\VST3\{#FX}.vst3\Contents\x86_64-win"; Components: vst3; Flags: uninsalwaysuninstall
-Name: "{commoncf64}\VST3\{#FX}.vst3\Contents\Resources"; Components: vst3; Flags: uninsalwaysuninstall
 #define I
 #sub FLDir
 Name: "{code:FLTarget|{#I}}\Generators\{#Name}"; Components: fl; Check: HasFL({#I}); Flags: uninsalwaysuninstall
-Name: "{code:FLTarget|{#I}}\Effects\{#FX}"; Components: fl; Check: HasFL({#I}); Flags: uninsalwaysuninstall
 #endsub
 #for {I = 0; I < Slots; I++} FLDir
 
@@ -116,7 +112,6 @@ Source: "{#Files}\FL Studio\*"; DestDir: "{code:FLTarget|{#I}}"; Components: fl;
 #endsub
 #for {I = 0; I < Slots; I++} FLFiles
 Source: "{#Files}\{#Name}.vst3\*"; DestDir: "{commoncf64}\VST3\{#Name}.vst3"; Components: vst3; Flags: {#Copying} recursesubdirs
-Source: "{#Files}\{#FX}.vst3\*"; DestDir: "{commoncf64}\VST3\{#FX}.vst3"; Components: vst3; Flags: {#Copying} recursesubdirs
 Source: "{#Files}\*.exe"; DestDir: "{app}"; Components: app; Flags: {#Copying}
 Source: "{#Files}\*"; DestDir: "{app}"; Excludes: "*.exe"; BeforeInstall: Remember; Flags: {#Copying}
 
@@ -125,7 +120,6 @@ Type: files; Name: "{app}\{#List}"
 
 [Icons]
 Name: "{group}\{#Name}"; Filename: "{app}\{#Name}.exe"; Components: app
-Name: "{group}\{#FX}"; Filename: "{app}\{#FX}.exe"; Components: app
 Name: "{group}\{#Name} guide"; Filename: "{app}\{#Guide}"
 Name: "{commondesktop}\{#Name}"; Filename: "{app}\{#Name}.exe"; Tasks: desktopicon
 
@@ -287,12 +281,12 @@ begin
   for N := 0 to FLs.Count - 1 do begin
     S := ExtractFileName(FLs[N]);
     if CompareText(ExtractFileDir(FLs[N]), ExpandConstant('{commonpf64}\Image-Line')) <> 0 then S := FLs[N];
-    Choices.AddCheckBox('Instrument and effect for ' + S, '', 0, Ticked.IndexOf(FLs[N]) >= 0, True, False, False, nil);
+    Choices.AddCheckBox('Plugin for ' + S, '', 0, Ticked.IndexOf(FLs[N]) >= 0, True, False, False, nil);
   end;
-  if FLs.Count = 0 then Choices.AddCheckBox('Instrument and effect for FL Studio: no FL Studio was found on this computer', '', 0, False, False, False, False, nil);
-  Choices.AddCheckBox('VST3 plugins for other music programs', '', 0, VST3, True, False, False, nil);
-  Choices.AddCheckBox('Standalone apps, which need no music program', '', 0, App, True, False, False, nil);
-  Choices.AddCheckBox('Desktop shortcut for the instrument', '', 0, App and Icon, App, False, False, nil);
+  if FLs.Count = 0 then Choices.AddCheckBox('Plugin for FL Studio: no FL Studio was found on this computer', '', 0, False, False, False, False, nil);
+  Choices.AddCheckBox('VST3 plugin for other music programs', '', 0, VST3, True, False, False, nil);
+  Choices.AddCheckBox('Standalone app, which needs no music program', '', 0, App, True, False, False, nil);
+  Choices.AddCheckBox('Desktop shortcut', '', 0, App and Icon, App, False, False, nil);
 end;
 
 function Ticked(FromEnd: Integer): Boolean;  // the lines after FL Studio's: 3 VST3, 2 app, 1 shortcut
@@ -451,11 +445,9 @@ begin
 end;
 
 procedure CurStepChanged(Step: TSetupStep);
-var N: Integer;
 begin
   if (Step = ssInstall) and WizardIsComponentSelected('vst3') then
-    for N := 0 to 1 do
-      if FileExists(VST3Path(N)) then DeleteFile(VST3Path(N));  // a copy by hand of the inner file alone, where our folder goes
+    if FileExists(VST3Path(0)) then DeleteFile(VST3Path(0));  // a copy by hand of the inner file alone, where our folder goes
   if Step = ssPostInstall then RemoveOld;
 end;
 
@@ -486,7 +478,7 @@ begin
     WizardForm.ActiveControl := WizardForm.NextButton;
   end;
   if ID <> wpFinished then Exit;
-  if Chosen.Count > 0 then S := 'In FL Studio: Options > Manage plugins > Find installed plugins. Then add {#Name} like any other instrument, and {#FX} on a mixer track.' #13#10 #13#10;
+  if Chosen.Count > 0 then S := 'In FL Studio: Options > Manage plugins > Find installed plugins. Then add {#Name} like any other instrument.' #13#10 #13#10;
   if WizardIsComponentSelected('vst3') then S := S + 'In another music program: let it scan for new VST3 plugins.' #13#10 #13#10;
   if S = '' then S := 'The guide is in the Start menu.';
   with WizardForm do begin

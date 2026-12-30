@@ -1,6 +1,6 @@
 # Takatalvi
 
-A 9-string metal guitar plugin, and the same pedals and amps as an effect. Start with
+A 9-string metal guitar plugin. Start with
 `docs/STATUS.md`. In development: nothing has been released yet. Freeware, see `LICENSE.txt`.
 
 ## Build and run
@@ -31,16 +31,16 @@ The plugins are in `build/plugins/*_artefacts/Release/`. Validate them with
 
     xvfb-run -a pluginval --strictness-level 10 --validate build/plugins/Takatalvi_artefacts/Release/VST3/Takatalvi.vst3
 
-## The native FL Studio versions
+## The native FL Studio version
 
 On Windows and macOS the build also makes native FL Studio plugins, in `build/plugins/fl/Release/`. It fetches
 Image-Line's SDK for them, which is not open source, into `third_party/flsdk/`, which git ignores.
 `-DTKT_BUILD_FL=OFF` leaves them out. To try a build:
 
-| System | Copy the folder `Takatalvi` to | and the folder `Takatalvi FX` to |
-| --- | --- | --- |
-| Windows | `C:\Program Files\Image-Line\FL Studio <version>\Plugins\Fruity\Generators\` | `...\Plugins\Fruity\Effects\` |
-| macOS | `FL Studio <version>.app/Contents/Resources/FL/Plugins/Fruity/Generators/` | `.../Plugins/Fruity/Effects/` |
+| System | Copy the folder `Takatalvi` to |
+| --- | --- |
+| Windows | `C:\Program Files\Image-Line\FL Studio <version>\Plugins\Fruity\Generators\` |
+| macOS | `FL Studio <version>.app/Contents/Resources/FL/Plugins/Fruity/Generators/` |
 
 Close FL Studio first. Afterwards choose Options > Manage plugins > Find installed plugins in it. macOS may refuse
 to let anything change FL Studio (System Settings > Privacy & Security > App Management). In the piano roll, slide notes slide the string, Mod X is the

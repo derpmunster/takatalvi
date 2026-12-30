@@ -125,10 +125,10 @@ jobs:
           mkdir -p upload
           find build/plugins -path '*/Release/*' \( -name '*.vst3' -o -name '*.component' -o -name '*.app' \) -type d -prune -exec cp -R {} upload/ \;
           find build/plugins -path '*/Release/Standalone/*.exe' -exec cp {} upload/ \;
-          # The native FL Studio versions, in the folders that they go to inside FL Studio.
-          mkdir -p "upload/FL Studio/Generators" "upload/FL Studio/Effects"
+          rm -rf upload/Takatalvi\ FX.* # built and tested, but no longer handed out (D52)
+          # The native FL Studio version, in the folder that it goes to inside FL Studio.
+          mkdir -p "upload/FL Studio/Generators"
           cp -R "build/plugins/fl/Release/Takatalvi" "upload/FL Studio/Generators/"
-          cp -R "build/plugins/fl/Release/Takatalvi FX" "upload/FL Studio/Effects/"
           cp LICENSE.txt upload/
           cp ui/fonts/Inter-LICENSE.txt "upload/Inter font license.txt"
           if [ "$RUNNER_OS" = Windows ]; then cp installer/guide.html "upload/Takatalvi guide.html"; fi
