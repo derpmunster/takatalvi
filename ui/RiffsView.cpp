@@ -382,7 +382,7 @@ void RiffsView::paint (juce::Graphics& g)
     g.setColour (search_.hasKeyboardFocus (false) ? colours::frost : colours::line);
     g.drawRoundedRectangle (search_.getBounds().toFloat().reduced (0.5f), 6.0f, 1.2f);
     const auto all = juce::String (model_.count()), some = juce::String (getNumRows());
-    write (g, all == some ? all + " riffs" : some + " of " + all + " riffs", { static_cast<float> (search_.getX() + 8), static_cast<float> (search_.getBottom() + 5), 200.0f, 16.0f }, font (12.0f), colours::dim);
+    write (g, (all == some ? all : some + " of " + all) + (model_.count() == 1 ? " riff" : " riffs"), { static_cast<float> (search_.getX() + 8), static_cast<float> (search_.getBottom() + 5), 200.0f, 16.0f }, font (12.0f), colours::dim);
 
     const auto* riff = part();
     auto head = head_.toFloat();

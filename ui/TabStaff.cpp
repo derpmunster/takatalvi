@@ -292,7 +292,11 @@ void TabStaff::paintSystem (juce::Graphics& g, int system, juce::Rectangle<float
         write (g, "Palm", { 0, palmTop - 2, left - 6, 13 }, small, colours::dim, juce::Justification::centredRight);
     }
     for (int bar = 0; bar < bars; ++bar)
-        write (g, juce::String (firstBar + bar + 1), { barX (bar) - 24, top + wordsHeight, 24, strokesHeight + 2 }, small, colours::dim, juce::Justification::centredRight);
+    {
+        juce::Rectangle<float> area (barX (bar) - 20, top, 22, wordsHeight);
+        if (std::any_of (signs_.begin(), signs_.end(), [&] (const Sign& s) { return s.system == system && s.wordArea.intersects (area); })) area.translate (0, wordsHeight);
+        write (g, juce::String (firstBar + bar + 1), area, small, colours::dim, juce::Justification::centredRight);
+    }
 
     for (const auto& s : signs_)
         if (s.system == system && s.x - 12 < clip.getRight() && juce::jmax (s.x + 12, s.wordArea.getRight()) > clip.getX()) paintSign (g, s);
