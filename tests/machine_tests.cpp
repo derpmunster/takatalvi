@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include <complex>
+#include <cstdint>
 #include <cstring>
 #include <iostream>
 #include <memory>
@@ -325,7 +326,7 @@ TEST ("machine", "at 0.5 it is as loud as the strings on Murtuma, for any mix an
     const DenormalGuard guard;
     const auto riff = riffOf ("murtuma");
     double strings = 0;
-    for (const std::uint64_t seed : { 1, 2, 3, 4, 5 })
+    for (const std::uint64_t seed : { 1u, 2u, 3u, 4u, 5u })
     {
         const auto g = makeGuitar (PickupKind::TightHumbucker);
         g->prepare (48000, 128);
