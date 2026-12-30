@@ -4,6 +4,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -56,13 +57,20 @@ public:
     bool isDim() const noexcept { return dim_; }
     juce::RangedAudioParameter& parameter() noexcept { return parameter_; }
     int idealWidth() const; ///< so that its name is not cut
+    /** For a macro, which every preset calls something else. */
+    void rename (const juce::String& name, const juce::String& spokenName);
+    const juce::String& shownName() const noexcept { return name_; }
+    /** Where a double click takes it, 0 to 1, if that is not the parameter's own default. A mark stands there, and the
+        ring fills from it. */
+    void setRest (float);
 
 private:
     void moveBy (double part); ///< of the whole range, as one gesture
     juce::Rectangle<float> ring() const;
 
     juce::RangedAudioParameter& parameter_;
-    const juce::String name_;
+    juce::String name_;
+    std::optional<float> rest_;
     const float nameHeight_;
     std::unique_ptr<ScopedDragNotification> held_;
     juce::Point<float> last_;

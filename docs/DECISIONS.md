@@ -23,3 +23,6 @@ D1 to D11 are in the owner's brief (see `STATUS.md`). Later ones go here.
 | D28 | 2026-12-30 | Every amp has the same latency, and so has every bass rig; the Engine fades between kinds in 20 ms | Changing an amp never changes what the host is told. |
 | D29 | 2026-12-30 | The machine layer plays like an instrument and joins the strings before the gate | It follows every stroke, bend and palm, and hits the same pedals and amp as the guitar. |
 | D30 | 2026-12-30 | Phase 3 is built on branch `phase3` until listening point 2 is answered | The test build the owner has stays what the package describes. |
+| D31 | 2026-12-30 | The keys play the instrument on screen (`keys_play`) | Whoever picks a bass expects to hear it from the keys too. |
+| D32 | 2026-12-30 | Macros add to parameters on the way to the engine and never move them | No fight with a hand or with automation, no second recording of the same movement, and a macro at rest changes no bit. |
+| D33 | 2026-12-30 | A preset leaves the input level, the strum mode, the riff, the controllers and the own cabinet alone | They belong to the player and the computer, not to the sound. |

@@ -1,4 +1,5 @@
 #include "MixView.h"
+#include "PresetBar.h"
 #include <tkt/Params.h>
 #include <algorithm>
 #include <cmath>
@@ -105,10 +106,18 @@ MixView::MixView (juce::AudioProcessor& p, const Parts& parts)
     }
     else
     {
-        add (0, "Input", { "input_gain" });
-        add (0, "Gate", { "gate_threshold", "gate_release" });
-        add (0, "Amp", { "amp_model", "amp_drive", "amp_tight", "amp_low", "amp_mid", "amp_high", "amp_level" });
-        add (1, "Cabinet", { "cab_model", "cab_position", "cab_distance" }, cabinetBox_.get());
+        int row = 0;
+        if (parts.presets != nullptr)
+        {
+            presets_ = parts.presets;
+            presets_->addChangeListener (this);
+            add (row++, "Macros", { "macro_1", "macro_2", "macro_3", "macro_4", "macro_5", "macro_6", "macro_7", "macro_8" });
+            changeMacros();
+        }
+        add (row, "Input", { "input_gain" });
+        add (row, "Gate", { "gate_threshold", "gate_release" });
+        add (row, "Amp", { "amp_model", "amp_drive", "amp_tight", "amp_low", "amp_mid", "amp_high", "amp_level" });
+        add (row + 1, "Cabinet", { "cab_model", "cab_position", "cab_distance" }, cabinetBox_.get());
     }
 
     for (const auto* id : { "cab_model", "machine_level" })
@@ -121,6 +130,14 @@ MixView::~MixView()
 {
     if (cabinet_ != nullptr) cabinet_->removeChangeListener (this);
     if (controllers_ != nullptr) controllers_->removeChangeListener (this);
+    if (presets_ != nullptr) presets_->removeChangeListener (this);
+}
+
+/** The preset's own names. */
+void MixView::changeMacros()
+{
+    nameMacros (*presets_, [this] (int i) { return knob ("macro_" + juce::String (i + 1)); });
+    if (! getLocalBounds().isEmpty()) resized();
 }
 
 void MixView::add (int row, const juce::String& name, std::initializer_list<const char*> ids, FileBox* box)

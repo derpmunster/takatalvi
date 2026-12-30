@@ -1,4 +1,5 @@
 #include "PlayView.h"
+#include "PresetBar.h"
 #include <tkt/Models.h>
 #include <utility>
 
@@ -89,8 +90,11 @@ static InstrumentChoice& choiceOf (PlayModel& model, InstrumentChoice& otherwise
     return has != nullptr ? has->instrument() : otherwise;
 }
 
-PlayView::PlayView (juce::AudioProcessor& p, PlayModel& m)
-    : processor_ (p), model_ (m), own_ (p), choice_ (choiceOf (m, own_)), stage_ (m)
+/** Stays while the host runs. */
+static bool& macrosWanted() { static bool wanted = true; return wanted; }
+
+PlayView::PlayView (juce::AudioProcessor& p, PlayModel& m, PresetModel* presets)
+    : processor_ (p), model_ (m), presets_ (presets), own_ (p), choice_ (choiceOf (m, own_)), stage_ (m)
 {
     setOpaque (true);
     setTitle ("Play");
@@ -137,7 +141,21 @@ PlayView::PlayView (juce::AudioProcessor& p, PlayModel& m)
     // The guitar's amp does nothing for a bass, which has its own.
     fill (knobs_[1], "Bass ", { { "palm_depth", "Palm mute" }, { "pick_position", "Pick place" }, { "bass_drive", "Drive" }, { "bass_low", "Low part" }, { "bass_high", "High part" }, { "bass_tone", "Tone" } });
 
-    stage_.palmDepth = [this] { return palmDepth_ != nullptr ? valueOf (palmDepth_) : 1.0f; };
+    if (presets_ != nullptr)
+    {
+        const Row row { { "macro_1", "1" }, { "macro_2", "2" }, { "macro_3", "3" }, { "macro_4", "4" }, { "macro_5", "5" }, { "macro_6", "6" }, { "macro_7", "7" }, { "macro_8", "8" } };
+        fill (knobs_[2], "Macro ", row);
+        macros_.setDescription ("The eight knobs of the preset");
+        macros_.onClick = [this] { showMacros (true); };
+        hands_.onClick = [this] { showMacros (false); };
+        addAndMakeVisible (macros_);
+        addAndMakeVisible (hands_);
+        presets_->addChangeListener (this);
+        preset_ = presets_->chosenName();
+        nameMacros (*presets_, [this] (int i) { return knobs_[2][static_cast<std::size_t> (i)].get(); });
+    }
+
+    stage_.palmDepth = [this] { return palmDepth(); };
     stage_.stepRoot = [this] (int by)
     {
         const int low = model_.tuning (isBass (stage_.shown()) ? tkt::Part::Bass : tkt::Part::GuitarLeft).midi[0];
@@ -154,7 +172,37 @@ PlayView::PlayView (juce::AudioProcessor& p, PlayModel& m)
     clock_ = { this, [this] (double now) { if (isShowing()) tick (now); } };
 }
 
-PlayView::~PlayView() = default;
+PlayView::~PlayView()
+{
+    if (presets_ != nullptr) presets_->removeChangeListener (this);
+}
+
+void PlayView::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    nameMacros (*presets_, [this] (int i) { return knobs_[2][static_cast<std::size_t> (i)].get(); });
+    if (const auto name = presets_->chosenName(); std::exchange (preset_, name) != name) showMacros (true);
+}
+
+void PlayView::showMacros (bool macros)
+{
+    macrosWanted() = macros;
+    refresh();
+}
+
+std::size_t PlayView::row() const { return presets_ != nullptr && macrosWanted() ? 2 : isBass (stage_.shown()) ? 1 : 0; }
+
+float PlayView::palmDepth() const
+{
+    float depth = palmDepth_ != nullptr ? valueOf (palmDepth_) : 1.0f;
+    if (presets_ != nullptr)
+    {
+        const auto macros = presets_->macros();
+        for (std::size_t i = 0; i < macros.size(); ++i)
+            for (const auto& t : macros[i].targets)
+                if (t.parameter == "palm_depth") depth += (valueOf (&knobs_[2][i]->parameter()) - macros[i].rest) * t.amount;
+    }
+    return juce::jlimit (0.0f, 1.0f, depth);
+}
 
 juce::Button& PlayView::instrumentButton (InstrumentKind k) const { return *instruments_[static_cast<std::size_t> (k)]; }
 juce::Button& PlayView::palmSwitch() const { return *palm_; }
@@ -171,7 +219,7 @@ float PlayView::valueOf (const juce::RangedAudioParameter* p) const { return p !
 
 Knob* PlayView::knob (const juce::String& id) const
 {
-    for (const auto& k : knobs_[isBass (stage_.shown())])
+    for (const auto& k : knobs_[row()])
         if (k->parameter().paramID == id) return k.get();
     return nullptr;
 }
@@ -181,7 +229,7 @@ void PlayView::takeInstrument (InstrumentKind kind)
 {
     stage_.letGo(); // on the instrument that it was struck on
     choice_.choose (kind);
-    refresh();
+    showMacros (false); // they are the preset's, which may have been for another instrument
 }
 
 void PlayView::chooseRoot (int note)
@@ -228,8 +276,13 @@ void PlayView::refresh()
     }
     for (int i = 0; i < kNumInstruments; ++i)
         instruments_[static_cast<std::size_t> (i)]->setToggleState (i == static_cast<int> (kind), juce::dontSendNotification);
-    for (const std::size_t side : { std::size_t { 0 }, std::size_t { 1 } })
-        for (auto& k : knobs_[side]) k->setVisible ((side == 1) == bass);
+    const auto now = row();
+    for (std::size_t r = 0; r < knobs_.size(); ++r)
+        for (auto& k : knobs_[r]) k->setVisible (r == now);
+    macros_.setToggleState (now == 2, juce::dontSendNotification);
+    hands_.setToggleState (now != 2, juce::dontSendNotification);
+    hands_.setButtonText (bass ? "Bass" : "Guitar");
+    hands_.setDescription (bass ? "The bass's own knobs" : "The guitar's own knobs");
 
     if (const int root = model_.root(); root != root_)
     {
@@ -315,9 +368,12 @@ void PlayView::resized()
     palm_->setBounds (22, s.getBottom() - 56, 190, 24);
     if (strumMode_ != nullptr) strumMode_->setBounds (220, s.getBottom() - 56, 290, 24);
 
+    const int y = presets_ != nullptr ? s.getBottom() - 16 - knobHeight : s.getCentreY() - knobHeight / 2;
     for (auto& row : knobs_)
         for (std::size_t i = 0; i < row.size(); ++i)
-            row[i]->setBounds (getWidth() - 16 - static_cast<int> (row.size() - i) * knobWidth, s.getCentreY() - knobHeight / 2, knobWidth, knobHeight);
+            row[i]->setBounds (getWidth() - 16 - static_cast<int> (row.size() - i) * knobWidth, y, knobWidth, knobHeight);
+    hands_.setBounds (getWidth() - 24 - 76, s.getY() + 14, 76, 28);
+    macros_.setBounds (hands_.getX() - 6 - 76, s.getY() + 14, 76, 28);
 }
 
 void PlayView::paint (juce::Graphics& g)

@@ -94,7 +94,7 @@ struct Room
     /** What changed is told to whoever listens. */
     void messages()
     {
-        for (juce::ChangeBroadcaster* b : std::initializer_list<juce::ChangeBroadcaster*> { &p.riffs(), &p.ownCabinet(), &p.controllers() }) b->dispatchPendingMessages();
+        for (juce::ChangeBroadcaster* b : std::initializer_list<juce::ChangeBroadcaster*> { &p.riffs(), &p.ownCabinet(), &p.controllers(), &p.presets() }) b->dispatchPendingMessages();
     }
     juce::RangedAudioParameter& parameter (juce::StringRef id) { return *ui::findParameter (p, id); }
     float value (juce::StringRef id) { return parameter (id).convertFrom0to1 (parameter (id).getValue()); }
@@ -201,7 +201,7 @@ TEST ("views", "the Mix view has every choice and knob that is on no pedal, in t
     auto& mix = r.window.mix();
     std::string groups;
     for (int i = 0; i < mix.numGroups(); ++i) groups += (i ? ", " : "") + mix.groupName (i).toStdString();
-    CHECK (groups == (isInstrument ? "Playing, Strings, Machine, Gate, Amp, Cabinet, Guitars, Bass, Master, Controllers" : "Input, Gate, Amp, Cabinet"));
+    CHECK (groups == (isInstrument ? "Playing, Strings, Machine, Gate, Amp, Cabinet, Guitars, Bass, Master, Controllers" : "Macros, Input, Gate, Amp, Cabinet"));
     int choices = 0, knobs = 0;
     for (auto* each : r.p.getParameters())
     {
@@ -209,6 +209,11 @@ TEST ("views", "the Mix view has every choice and knob that is on no pedal, in t
         if (p == nullptr || p->paramID.startsWith ("ped_") || p->paramID == "output_gain") continue; // that one is in the bar
         const auto* knob = mix.knob (p->paramID);
         const auto* choice = mix.choice (p->paramID);
+        if (p->paramID.startsWith ("macro_")) // the instrument has them on the Play view, and the preset names them
+        {
+            CHECK ((knob != nullptr) != isInstrument && choice == nullptr);
+            continue;
+        }
         CHECK ((knob != nullptr) != (choice != nullptr));
         if (choice != nullptr)
         {
@@ -1022,4 +1027,165 @@ TEST ("views", "the Riffs view at every size, for a person to look at")
     own.staff().setPlace (1.2);
     picture (own, "riffs-everything");
     own.setLookAndFeel (nullptr);
+}
+
+//============================================================================== presets
+namespace {
+/** A list as long as it will be, and one of the user's own, in a folder that goes with it. */
+struct Library
+{
+    explicit Library (PluginProcessor& p) : presets (p.presets())
+    {
+        dir.createDirectory();
+        for (const auto* name : { "Harmaa kaiku", "Oma ahjo", "Routa ja rauta" })
+            dir.getChildFile (juce::String (name) + ".preset").replaceWithText ("format: 1\nname: x\nuse: Something for the quiet part, with a long echo\namp_drive: 0.3\nmacro 1: Smoke 0.2 | amp_drive 0.6\nmacro 5: Echo 0 | ped_kaiku_1_blend 0.5\nboard: | kaiku.1\n");
+        presets.setFolder (dir);
+        presets.refresh();
+    }
+    ~Library() { dir.deleteRecursively(); }
+    int place (const juce::String& name) const { for (int i = 0; i < presets.count(); ++i) if (presets.entry (i).name == name) return i; return -1; }
+    Presets& presets;
+    juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("takatalvi-library", "");
+};
+juce::String nameOf (Room& r, int i) { return r.p.presets().entry (i).name; }
+}
+
+TEST ("views", "the bar names the preset, steps through all of them, and opens and closes the list")
+{
+    Room r;
+    const Library library (r.p);
+    auto& bar = *r.window.presetBar();
+    const int n = r.p.presets().count();
+    CHECK (n >= 4 && bar.nameButton().getButtonText() == nameOf (r, 0));
+    for (int i = 1; i <= n; ++i)
+    {
+        bar.after().onClick();
+        r.messages();
+        CHECK (r.p.presets().chosen() == i % n && bar.nameButton().getButtonText() == nameOf (r, i % n) && bar.nameButton().getTitle().contains (nameOf (r, i % n)));
+    }
+    bar.before().onClick();
+    CHECK (r.p.presets().chosen() == n - 1);
+
+    CHECK (! r.window.showsPresets() && r.window.mix().isVisible() && ! r.window.presets()->isVisible());
+    bar.nameButton().onClick();
+    CHECK (r.window.showsPresets() && ! r.window.mix().isVisible() && r.window.presets()->isVisible() && bar.nameButton().getToggleState());
+    CHECK (r.window.keyPressed (escape) && ! r.window.showsPresets() && r.window.mix().isVisible() && ! bar.nameButton().getToggleState());
+    r.window.showPresets (true);
+    r.window.show (ui::Window::View::Pedals); // a tab closes it too
+    CHECK (! r.window.showsPresets() && r.window.pedals().isVisible());
+
+    // It does not lie over anything, however long the name.
+    for (const auto& [w, h, name] : kSizes)
+    {
+        r.window.setSize (w, h);
+        for (auto* c : bar.getParentComponent()->getChildren())
+            if (c != &bar) CHECK (! c->getBounds().intersects (bar.getBounds()));
+        CHECK (bar.getWidth() >= 200 && bar.getParentComponent()->getLocalBounds().contains (bar.getBounds()));
+    }
+}
+
+TEST ("views", "the list: groups, a click that is heard at once, the way back, and saving one's own")
+{
+    Room r;
+    const Library library (r.p);
+    r.window.showPresets (true);
+    auto& view = *r.window.presets();
+    auto& presets = r.p.presets();
+    const int n = presets.count();
+    CHECK (static_cast<int> (view.shown().size()) == n && view.groups().contains ("own") && view.groupButton ("own")->getButtonText() == "Your own  3" && view.groupButton ("")->getToggleState());
+    CHECK (view.list().getSelectedRow() == 0 && ! view.backButton().isEnabled());
+
+    view.groupButton ("own")->onClick();
+    CHECK (view.shown().size() == 3 && view.list().getSelectedRow() == -1 && presets.chosen() == 0);
+    r.set ("amp_high", 0.9f);
+    view.list().selectRow (1);
+    CHECK (nameOf (r, presets.chosen()) == "Oma ahjo" && r.value ("amp_drive") == 0.3f && r.value ("amp_high") == 0.5f && view.backButton().isEnabled() && r.window.showsPresets());
+    CHECK (view.list().getAccessibilityHandler() == nullptr || view.list().getListBoxModel()->getNameForRow (1).contains ("Oma ahjo, Your own. Something"));
+    view.backButton().onClick();
+    CHECK (presets.chosen() == 0 && std::abs (r.value ("amp_high") - 0.9f) < 1e-6f && view.list().getSelectedRow() == -1);
+    view.list().selectRow (0);
+    view.list().getListBoxModel()->returnKeyPressed (0);
+    CHECK (! r.window.showsPresets() && nameOf (r, presets.chosen()) == "Harmaa kaiku");
+
+    // One's own. The same name twice is asked about, and another name is not.
+    r.window.showPresets (true);
+    r.set ("amp_drive", 0.77f);
+    view.saveButton().onClick();
+    CHECK (view.message() == "Give it a name." && presets.count() == n);
+    view.nameField().setText ("Oma ahjo");
+    view.saveButton().onClick();
+    CHECK (view.message().contains ("already") && view.saveButton().getButtonText() == "Replace" && presets.count() == n);
+    view.nameField().setText ("Oma toinen", true);
+    if (view.nameField().onTextChange) view.nameField().onTextChange(); // the field tells it with a message
+    CHECK (view.saveButton().getButtonText() == "Save" && view.message().isEmpty());
+    view.saveButton().onClick();
+    CHECK (view.message() == "Saved." && presets.count() == n + 1 && nameOf (r, presets.chosen()) == "Oma toinen" && view.nameField().isEmpty());
+    CHECK (library.dir.getChildFile ("Oma toinen.preset").loadFileAsString().contains ("amp_drive: 0.77"));
+    view.nameField().setText ("Oma toinen");
+    view.saveButton().onClick();
+    view.saveButton().onClick();
+    CHECK (view.message() == "Saved." && presets.count() == n + 1);
+
+    // A file that somebody takes away is gone when the list opens again.
+    library.dir.getChildFile ("Oma toinen.preset").deleteFile();
+    r.window.showPresets (false);
+    r.window.showPresets (true);
+    CHECK (presets.count() == n && view.list().getSelectedRow() == -1);
+}
+
+TEST ("views", "the macros carry the preset's names and rest where it says, on the Play view or on the effect's Mix")
+{
+    Room r (isInstrument ? ui::Window::View::Play : ui::Window::View::Mix);
+    const Library library (r.p);
+    const auto knob = [&] (int i) { const auto id = "macro_" + juce::String (i); return isInstrument ? r.window.play()->knob (id) : r.window.mix().knob (id); };
+    if (isInstrument) r.window.play()->showMacros (true);
+    CHECK (knob (1) != nullptr && knob (1)->shownName() == "Drive" && knob (1)->isVisible());
+    CHECK (r.p.presets().choose (library.place ("Oma ahjo")));
+    r.messages();
+    CHECK (knob (1)->shownName() == "Smoke" && knob (1)->getTitle() == "Macro 1, Smoke" && ! knob (1)->isDim() && knob (5)->shownName() == "Echo" && knob (2)->isDim());
+    r.set ("macro_1", 0.9f);
+    knob (1)->reset();
+    CHECK (r.value ("macro_1") == 0.2f && r.value ("amp_drive") == 0.3f);
+    if (! isInstrument) return;
+
+    // The hand's own knobs are one click away, and a new preset brings the macros back.
+    auto& play = *r.window.play();
+    play.handButton().onClick();
+    CHECK (play.knob ("macro_1") == nullptr && play.knob ("amp_drive") != nullptr && play.handButton().getButtonText() == "Guitar");
+    r.p.presets().choose (0);
+    r.messages();
+    CHECK (play.knob ("macro_1") != nullptr && play.knob ("macro_1")->shownName() == "Drive");
+    play.instrumentButton (ui::InstrumentKind::DriveBass).onClick();
+    CHECK (play.knob ("bass_drive") != nullptr && play.handButton().getButtonText() == "Bass" && play.handButton().getToggleState());
+    play.showMacros (true);
+
+    // What a macro adds to the palm counts for the mouse too.
+    library.dir.getChildFile ("Palm.preset").replaceWithText ("format: 1\nname: x\npalm_depth: 0.5\nmacro 1: Palm 0.5 | palm_depth 0.8\nmacro_1: 1\n");
+    r.p.presets().refresh();
+    r.p.presets().choose (library.place ("Palm"));
+    CHECK (std::abs (play.stage().palmDepth() - 0.9f) < 1e-6f);
+}
+
+TEST ("views", "presets and macros at every size, for a person to look at")
+{
+    Room r (isInstrument ? ui::Window::View::Play : ui::Window::View::Mix);
+    const Library library (r.p);
+    if (isInstrument) r.window.play()->showMacros (true);
+    for (const auto& [w, h, name] : kSizes)
+    {
+        r.window.setSize (w, h);
+        r.p.presets().choose (name.empty() ? 0 : library.place ("Routa ja rauta"));
+        r.messages();
+        r.window.showPresets (false);
+        picture (r.window, kind + "-macros" + name, w > 2000 ? 1.0f : 2.0f);
+        r.window.showPresets (true);
+        picture (r.window, kind + "-presets" + name, w > 2000 ? 1.0f : 2.0f);
+        auto& view = *r.window.presets();
+        const auto all = view.getLocalBounds();
+        for (auto* c : view.getChildren())
+        {
+            CHECK (all.contains (c->getBounds()));
+            for (auto* other : view.getChildren()) if (other != c) CHECK (! c->getBounds().intersects (other->getBounds()));
+        }
+    }
 }

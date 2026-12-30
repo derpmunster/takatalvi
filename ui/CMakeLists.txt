@@ -7,7 +7,7 @@ set(tkt_ui_sources)
 foreach(file BoardEdit.h BoardModel.h Controls.cpp Controls.h Look.cpp Look.h MemoryBoards.h MixView.cpp MixView.h Parts.h ControllerModel.h
              Instrument.cpp Instrument.h InstrumentChoice.cpp InstrumentChoice.h InstrumentPicture.cpp InstrumentPicture.h
              InstrumentStage.cpp InstrumentStage.h PedalArt.cpp PedalArt.h PedalTile.cpp PedalTile.h PedalsView.cpp PedalsView.h
-             PlayView.cpp PlayView.h RiffFiles.cpp RiffFiles.h RiffsView.cpp RiffsView.h Strings.cpp Strings.h
+             PlayView.cpp PlayView.h PresetBar.cpp PresetBar.h PresetsView.cpp PresetsView.h RiffFiles.cpp RiffFiles.h RiffsView.cpp RiffsView.h Strings.cpp Strings.h
              TabStaff.cpp TabStaff.h Window.cpp Window.h)
     list(APPEND tkt_ui_sources "${CMAKE_CURRENT_SOURCE_DIR}/${file}")
 endforeach()

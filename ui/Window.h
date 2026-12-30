@@ -3,6 +3,8 @@
 #include "MixView.h"
 #include "PedalsView.h"
 #include "PlayView.h"
+#include "PresetBar.h"
+#include "PresetsView.h"
 #include "RiffsView.h"
 
 namespace ui {
@@ -21,10 +23,15 @@ public:
 
     void show (View);
     View view() const noexcept { return view_; }
+    /** The list of the presets, over the view that is open. */
+    void showPresets (bool);
+    bool showsPresets() const noexcept { return listing_; }
     PedalsView& pedals() noexcept { return *pedals_; }
     PlayView* play() noexcept { return play_.get(); }
     RiffsView* riffs() noexcept { return riffs_.get(); }
     MixView& mix() noexcept { return mix_; }
+    PresetBar* presetBar() noexcept { return presetBar_.get(); }
+    PresetsView* presets() noexcept { return presets_.get(); }
     /** How much larger than drawn everything is. */
     float zoom() const noexcept { return zoom_; }
 
@@ -35,6 +42,7 @@ public:
     static constexpr int barHeight = 48, width = PedalsView::minWidth, height = PedalsView::minHeight + barHeight;
 
 private:
+    void refresh();
     /** Those that there are, in the order of their tabs. */
     template <typename Function> void everyView (Function&& f)
     {
@@ -59,6 +67,9 @@ private:
     std::unique_ptr<PlayView> play_;    ///< these two only where there is something to play
     std::unique_ptr<RiffsView> riffs_;
     MixView mix_;
+    std::unique_ptr<PresetBar> presetBar_;
+    std::unique_ptr<PresetsView> presets_;
+    bool listing_ = false;
     View view_ = View::Pedals;
     float zoom_ = 1;
 

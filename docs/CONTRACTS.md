@@ -100,6 +100,7 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 | `bass_amp` | clean, driven | 1 |
 | `bass_lock` | off, on | 0 |
 | `keys_play` | guitars, bass | 0 |
+| `macro_1` to `macro_8` | 0 to 1, in both plugins | 0.5 |
 | `machine_level`, `_sine`, `_saw`, `_noise`, `_octave`, `_decay`, `_tone` | 0 to 1; `_octave` down, as played, up | 0, 0.5, 0.5, 0.2, 0, 0.5, 0.5 |
 
 `amp_model` and `cab_model` are in the effect too. `ParamInfo` gets `steps` (0 for a knob) and the names of the choices.
@@ -129,6 +130,13 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 - `InstrumentPicture` alone is the look. `InstrumentStage` has the hands and what lights up, `Strings` the places and the swing. The instrument on screen follows the parameters that make its sound and `keys_play` (`InstrumentChoice`).
 
 **The mouse on the strings.** The string that the button goes down on is struck alone. Once the hand crosses another, it is a strum of the chord, once for each direction, and again after a turn or a rest of 0.15 s. A click beside the strings damps what the window struck. What is let go rings until 2 s after its stroke, or as long as it was held if that is longer, and the pedal holds it. What keys, riffs or a controller take over is theirs. A fret above 24 means "as fingered, or open". The mouse and the keys play the same instrument, the one on screen.
+
+**Presets.** A preset sets all that makes the sound: every parameter, both boards and the macros. What belongs to the player stays: `input_gain`, `strum_mode`, the riff, the controllers and the own cabinet. The project keeps the sound itself; a preset's name in it is only shown.
+- Text, beside what was there: `group: rhythm` (rhythm, lead, clean, bass, industrial, wall; the effect's are all in `effect`), `use:` in one sentence of 20 to 110 letters, and `macro 1: Weight 0.4 | amp_low 0.5 | ped_napa_1_mud -0.3`: a name of at most 11 letters, where the knob rests, and what its whole way adds to each parameter.
+- **Macros add, they do not move** (`Macros.h`). `PluginProcessor::passParameters` adds them on the way to the engine, so `core` and the native FL Studio shell need not know them. At rest they add exactly 0. They turn knobs only, no choice and no switch, and a factory macro stays inside every parameter's range from end to end.
+- `content/presets/instrument` and `effect` are compiled in. `ensilumi` is what a new plugin has: its own defaults, bit for bit, and all macros resting at 0.5, where a project from before the presets has them too.
+- The user's own are files of the same kind in `Documents/<plugin>/Presets`, read when the list opens.
+- The bar at the top has the name and the arrows, `PresetsView` the list. The macros are on the Play view, or on the effect's Mix.
 
 **A riff as MIDI** (`RiffMidi.h`). Guitar and bass are two files of one track each. Played back into the instrument, pitches, techniques and places are those of the riff player. Notes cannot say: the string, where a pitch lies on several; the direction of a stroke; a palm mute together with a technique; two techniques in one chord. Natural harmonics go out as plain notes at the pitch that sounds.
 

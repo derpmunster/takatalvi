@@ -16,7 +16,7 @@ Window::Window (juce::AudioProcessor& p, BoardModel& boards, const Parts& parts)
     stage_.setInterceptsMouseClicks (false, true);
 
     pedals_ = std::make_unique<PedalsView> (boards);
-    if (parts.play != nullptr) play_ = std::make_unique<PlayView> (p, *parts.play);
+    if (parts.play != nullptr) play_ = std::make_unique<PlayView> (p, *parts.play, parts.presets);
     if (parts.riffs != nullptr) riffs_ = std::make_unique<RiffsView> (*parts.riffs);
     everyView ([this] (View, juce::Component& c) { stage_.addChildComponent (c); });
 
@@ -38,6 +38,16 @@ Window::Window (juce::AudioProcessor& p, BoardModel& boards, const Parts& parts)
             bar_.addAndMakeVisible (*output_);
         }
 
+    if (parts.presets != nullptr)
+    {
+        presetBar_ = std::make_unique<PresetBar> (*parts.presets);
+        presetBar_->onOpen = [this] { showPresets (! listing_); };
+        bar_.addAndMakeVisible (*presetBar_);
+        presets_ = std::make_unique<PresetsView> (*parts.presets);
+        presets_->onClose = [this] { showPresets (false); };
+        stage_.addChildComponent (*presets_);
+    }
+
     if (parts.controllers != nullptr) offerControllers (*this, *parts.controllers);
     show (play_ == nullptr && lastView() == View::Play ? View::Pedals : lastView());
     const auto size = lastSize(); // before the limits below set their own
@@ -51,8 +61,25 @@ Window::~Window() { setLookAndFeel (nullptr); }
 void Window::show (View v)
 {
     lastView() = view_ = v;
-    for (auto& [each, tab] : tabs_) tab->setToggleState (each == v, juce::dontSendNotification);
-    everyView ([v] (View each, juce::Component& c) { c.setVisible (each == v); });
+    listing_ = false;
+    refresh();
+}
+
+void Window::showPresets (bool list)
+{
+    listing_ = list && presets_ != nullptr;
+    refresh();
+    if (listing_ && isShowing()) presets_->list().grabKeyboardFocus();
+}
+
+/** Only what is open is visible, so that nothing else draws. */
+void Window::refresh()
+{
+    for (auto& [each, tab] : tabs_) tab->setToggleState (each == view_ && ! listing_, juce::dontSendNotification);
+    everyView ([this] (View each, juce::Component& c) { c.setVisible (each == view_ && ! listing_); });
+    if (presets_ == nullptr) return;
+    presets_->setVisible (listing_);
+    presetBar_->setOpen (listing_);
 }
 
 void Window::resized()
@@ -66,15 +93,23 @@ void Window::resized()
     auto area = stage_.getLocalBounds();
     bar_.setBounds (area.removeFromTop (barHeight));
     everyView ([area] (View, juce::Component& c) { c.setBounds (area); });
+    if (presets_ != nullptr) presets_->setBounds (area);
 
     auto bar = bar_.getLocalBounds();
     bar.removeFromLeft (48 + juce::GlyphArrangement::getStringWidthInt (font (17.0f, true).withExtraKerningFactor (0.18f), bar_.name));
     for (auto& [v, tab] : tabs_) tab->setBounds (bar.removeFromLeft (tab->idealWidth()));
     if (output_ != nullptr) output_->setBounds (bar.removeFromRight (284).withTrimmedRight (24).reduced (0, 10));
+    if (presetBar_ != nullptr) presetBar_->setBounds (bar.withSizeKeepingCentre (juce::jmin (320, bar.getWidth() - 32), 32));
 }
 
 bool Window::keyPressed (const juce::KeyPress& key)
 {
+    if (listing_)
+    {
+        if (key != juce::KeyPress (juce::KeyPress::escapeKey)) return false;
+        showPresets (false);
+        return true;
+    }
     return view_ == View::Pedals && pedals_->keyPressed (key); // also when nothing on the board has the keys yet
 }
 

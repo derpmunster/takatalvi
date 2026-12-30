@@ -61,7 +61,8 @@ private:
 
     void add (int row, const juce::String& name, std::initializer_list<const char*> ids, FileBox* = nullptr);
     void layOut (Group&, juce::Rectangle<int>);
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
+    void changeListenerCallback (juce::ChangeBroadcaster* who) override { if (who == presets_) changeMacros(); refresh(); }
+    void changeMacros();
     void refresh();                    ///< what is dim, and the words in the boxes
     void setTarget (bool);
     void chooseFile (bool save, const juce::String& title, const juce::String& pattern, std::function<void (const juce::File&)>);
@@ -70,6 +71,7 @@ private:
     juce::AudioProcessor& processor_;
     CabinetModel* const cabinet_;
     ControllerModel* const controllers_;
+    PresetModel* presets_ = nullptr;   ///< where the macros are here, because there is no Play view
     std::vector<Group> groups_;
     std::unique_ptr<FileBox> cabinetBox_, controllersBox_;
     std::vector<std::unique_ptr<juce::ParameterAttachment>> watches_;

@@ -264,6 +264,17 @@ Knob::Knob (juce::RangedAudioParameter& p, const juce::String& name, const juce:
 
 int Knob::idealWidth() const { return juce::GlyphArrangement::getStringWidthInt (font (nameHeight_), name_) + 8; }
 
+void Knob::rename (const juce::String& name, const juce::String& spokenName)
+{
+    setTitle (spokenName);
+    if (std::exchange (name_, name) != name) repaint();
+}
+
+void Knob::setRest (float rest)
+{
+    if (std::exchange (rest_, std::optional<float> (rest)) != rest) repaint();
+}
+
 juce::Rectangle<float> Knob::ring() const
 {
     auto area = getLocalBounds().toFloat();
@@ -289,11 +300,16 @@ void Knob::paint (juce::Graphics& g)
     g.strokePath (track, { 2.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded });
 
     // A knob with its rest in the middle fills from there.
-    const float rest = parameter_.getNormalisableRange().start < 0.0f && parameter_.getNormalisableRange().end > 0.0f
+    const float rest = rest_ ? *rest_ : parameter_.getNormalisableRange().start < 0.0f && parameter_.getNormalisableRange().end > 0.0f
                          ? static_cast<float> (valueToProportionOfLength (0.0)) : 0.0f;
     lit.addCentredArc (c.x, c.y, radius, radius, 0.0f, from + all * juce::jmin (rest, part), from + all * juce::jmax (rest, part) + 0.001f, true);
     g.setColour (busy ? colours::accent : dim_ ? colours::faint : colours::soft);
     g.strokePath (lit, { 2.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded });
+    if (rest_)
+    {
+        g.setColour (dim_ && ! busy ? colours::faint : colours::dim);
+        g.drawLine ({ c.getPointOnCircumference (radius + 2.6f, from + all * rest), c.getPointOnCircumference (radius - 3.6f, from + all * rest) }, 1.6f);
+    }
     const auto tip = c.getPointOnCircumference (radius, from + all * part);
     const auto light = dim_ && ! busy ? colours::dim : colours::frost;
     g.setColour (light);
@@ -309,7 +325,7 @@ void Knob::paint (juce::Graphics& g)
 void Knob::reset()
 {
     const ScopedDragNotification gesture (*this);
-    setValue (parameter_.convertFrom0to1 (parameter_.getDefaultValue()), juce::sendNotificationSync);
+    setValue (parameter_.convertFrom0to1 (rest_.value_or (parameter_.getDefaultValue())), juce::sendNotificationSync);
 }
 
 void Knob::moveBy (double part)
