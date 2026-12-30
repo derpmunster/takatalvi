@@ -3,6 +3,8 @@
 #include <Window.h>
 #include <algorithm>
 #include <chrono>
+#include <iterator>
+#include <set>
 #include <utility>
 
 // The Play view without a screen: the whole instrument behind it, a hand on its strings, and what the strings got.
@@ -167,6 +169,35 @@ struct Room
     float loudest = 0;
     Point<float> hand, went;
     bool down = false, shift = false;
+};
+
+/** What a host's undo history sees. */
+struct History final : juce::AudioProcessorListener
+{
+    explicit History (juce::AudioProcessor& from) : p (from) { p.addListener (this); }
+    ~History() override { p.removeListener (this); }
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int i, float) override
+    {
+        outside += open == 0;
+        if (std::find (moved.begin(), moved.end(), i) == moved.end()) moved.push_back (i);
+    }
+    void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int) override { if (open++ == 0) ++gestures; }
+    void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int) override { --open; }
+    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override { dirty += d.nonParameterStateChanged; }
+    juce::AudioProcessor& p;
+    int open = 0, gestures = 0, outside = 0, dirty = 0;
+    std::vector<int> moved;
+};
+
+/** Hears what a component asks to have drawn again, as the window would. */
+struct Asked final : juce::CachedComponentImage
+{
+    explicit Asked (juce::RectangleList<int>& a) : area (a) {}
+    void paint (juce::Graphics&) override {}
+    bool invalidateAll() override { area.add (0, 0, 10000, 10000); return false; }
+    bool invalidate (const juce::Rectangle<int>& r) override { area.add (r); return false; }
+    void releaseResources() override {}
+    juce::RectangleList<int>& area;
 };
 
 juce::File folder() { return juce::SystemStats::getEnvironmentVariable ("TKT_UI_PICTURES", {}); }
@@ -542,6 +573,29 @@ TEST ("playview", "what is let go rings on, nothing hangs, and nothing is cut of
     CHECK (r.loudest > 0.05f && r.loudest < 1.0f);
 }
 
+TEST ("playview", "a string struck twice at nearly the same time is still the window's own")
+{
+    Room r;
+    for (const auto kind : { InstrumentKind::Rhythm, InstrumentKind::DriveBass })
+    {
+        r.view->choice().choose (kind);
+        r.run (0.02);
+        for (int strikes = 2; strikes < 5; ++strikes)
+        {
+            for (int i = 0; i < strikes; ++i)
+            {
+                r.press (r.stage().placeOf (3, 3));
+                if (i % 2 != 0) r.play();
+                r.release();
+            }
+            r.run (0.05);
+            CHECK (r.listener.count() > 0);
+            r.run (2.1);
+            CHECK (r.listener.count() == 0);
+        }
+    }
+}
+
 TEST ("playview", "keys and mouse: a strum plays the chord that is held, and it stays with the keys")
 {
     Room r;
@@ -590,7 +644,532 @@ TEST ("playview", "keys and mouse: a strum plays the chord that is held, and it 
     CHECK (r.listener.count() == 0);
 }
 
+//============================================================================== without a mouse
+TEST ("playview", "the keys strum, choose the chord and the instrument, mute and damp, and leave the rest to the host")
+{
+    Room r;
+    CHECK (r.stage().getWantsKeyboardFocus() && ! r.stage().getMouseClickGrabsKeyboardFocus()); // a click leaves the typing keyboard to the host
+    for (const auto& [key, wanted] : { std::pair { KeyPress::downKey, "0:0 1:2 2:2" }, { KeyPress::upKey, "2:2 1:2 0:0" } })
+    {
+        CHECK (r.key (key));
+        r.run (0.1);
+        CHECK (r.struck() == wanted);
+    }
+    CHECK (r.key (KeyPress::rightKey));
+    r.run (0.02);
+    CHECK (r.p.playing().root() == 26 && r.view->rootButton (1).getToggleState() && ! r.view->rootButton (0).getToggleState());
+    CHECK (r.key (KeyPress::leftKey) && r.key (KeyPress::leftKey)); // round the corner, to the highest of the row
+    r.run (0.02);
+    CHECK (r.p.playing().root() == 36 && r.view->rootButton (11).getToggleState() && r.view->rootButton (11).getButtonText() == "C5");
+    r.key (KeyPress::downKey);
+    r.run (0.1);
+    CHECK (r.struck() == "2:1 3:3 4:3"); // as low on the neck as it goes
+
+    r.key (KeyPress::downKey, true);
+    r.run (0.1);
+    CHECK (! r.listener.strokes.empty() && r.listener.strokes.back().stroke.palm > 0.99f);
+    r.struck();
+    CHECK (r.listener.count() == 6);
+    CHECK (r.key (KeyPress::escapeKey));
+    r.run (0.1);
+    CHECK (r.listener.count() == 0);
+
+    for (int i = ui::kNumInstruments; --i >= 0;)
+    {
+        CHECK (r.key ('1' + i));
+        CHECK (static_cast<int> (r.stage().shown()) == i);
+        for (int k = 0; k < ui::kNumInstruments; ++k) CHECK (r.view->instrumentButton (static_cast<InstrumentKind> (k)).getToggleState() == (k == i));
+    }
+    r.struck();
+    for (const int key : { KeyPress::spaceKey, static_cast<int> ('z'), static_cast<int> ('q'), static_cast<int> ('7'), static_cast<int> ('0'), KeyPress::tabKey, KeyPress::F1Key }) CHECK (! r.key (key));
+    CHECK (! r.stage().keyPressed (KeyPress (KeyPress::downKey, juce::ModifierKeys::ctrlModifier, 0)));
+    CHECK (! r.view->keyPressed (KeyPress (KeyPress::downKey))); // only what has the focus
+    r.run (0.1);
+    CHECK (r.struck().empty());
+}
+
+TEST ("playview", "the row of chords: twelve roots from the lowest string on, and what the keys leave behind is lit too")
+{
+    Room r;
+    for (int i = 0; i < 12; ++i)
+    {
+        r.view->rootButton (i).onClick();
+        r.run (0.02);
+        r.key (KeyPress::downKey);
+        r.run (0.1);
+        const auto strokes = r.listener.strokes;
+        r.struck();
+        int low = 200;
+        for (const auto& g : strokes) low = juce::jmin (low, r.p.playing().tuning (Part::GuitarLeft).midi[g.stroke.string] + g.stroke.fret);
+        CHECK (low == 25 + i);
+        CHECK (r.view->rootButton (i).getButtonText() == ui::noteName (25 + i, false) + "5");
+    }
+    r.send (juce::MidiMessage::noteOn (1, 40, 1.0f)); // E2
+    r.run (0.05);
+    r.send (juce::MidiMessage::noteOff (1, 40));
+    r.run (0.05);
+    CHECK (r.p.playing().root() == 40 && r.view->rootButton (3).getToggleState());
+
+    // The chord stays with the project, and an old project has none.
+    r.view->rootButton (5).onClick();
+    juce::MemoryBlock state;
+    r.p.getStateInformation (state);
+    Room other;
+    juce::MemoryBlock old;
+    other.p.getStateInformation (old);
+    CHECK (! juce::AudioProcessor::getXmlFromBinary (old.getData(), static_cast<int> (old.getSize()))->hasAttribute ("strum_root"));
+    other.p.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+    other.run (0.05);
+    CHECK (other.p.playing().root() == 30 && other.view->rootButton (5).getToggleState());
+    other.p.setStateInformation (old.getData(), static_cast<int> (old.getSize()));
+    other.run (0.05);
+    CHECK (other.p.playing().root() == 25 && other.view->rootButton (0).getToggleState());
+}
+
+//============================================================================== the instruments
+TEST ("playview", "an instrument is its parameters, set as one step, followed when they move, and kept with the project")
+{
+    Room r;
+    struct Sound { float pickup, hand, amp; };
+    static constexpr std::array<Sound, ui::kNumInstruments> wanted { { { 0, 0, 1 }, { 1, 0, 1 }, { 2, 0, 1 }, { 0, 0, 1 }, { 0, 1, 0 }, { 0, 0, 1 } } };
+    CHECK (r.stage().shown() == InstrumentKind::Rhythm);
+    for (const int i : { 3, 1, 2, 0, 4, 5, 3, 4, 0 })
+    {
+        const auto kind = static_cast<InstrumentKind> (i);
+        const bool bass = ui::isBass (kind);
+        const float pickup = r.valueOf ("guitar_pickup"), machine = r.valueOf ("machine_level"), hand = r.valueOf ("bass_hand"), amp = r.valueOf ("bass_amp");
+        History h (r.p);
+        r.view->instrumentButton (kind).onClick();
+        r.run (0.02);
+        const auto& w = wanted[static_cast<std::size_t> (i)];
+        CHECK (r.stage().shown() == kind && r.stage().instrument().strings == (bass ? 5 : 9));
+        if (bass) CHECK (r.valueOf ("bass_hand") == w.hand && r.valueOf ("bass_amp") == w.amp && r.valueOf ("guitar_pickup") == pickup && r.valueOf ("machine_level") == machine);
+        else      CHECK (r.valueOf ("guitar_pickup") == w.pickup && r.valueOf ("bass_hand") == hand && r.valueOf ("bass_amp") == amp && std::abs (r.valueOf ("machine_level") - (i == 3 ? 0.35f : 0.0f)) < 1e-4f);
+        CHECK (h.open == 0 && h.outside == 0 && h.gestures <= 1 && h.gestures == (h.moved.empty() ? 0 : 1));
+        const int side = h.dirty;
+        r.view->instrumentButton (kind).onClick(); // it is there already
+        CHECK (h.gestures <= 1 && h.dirty == side);
+    }
+
+    // Somebody else moves them: automation, undo, another view.
+    r.set ("guitar_pickup", 1);
+    r.run (0.02);
+    CHECK (r.stage().shown() == InstrumentKind::Heavy);
+    r.set ("guitar_pickup", 0);
+    r.set ("machine_level", 0.8f);
+    r.run (0.02);
+    CHECK (r.stage().shown() == InstrumentKind::Industrial);
+    r.view->instrumentButton (InstrumentKind::Industrial).onClick();
+    CHECK (std::abs (r.valueOf ("machine_level") - 0.8f) < 1e-4f); // as somebody has set it
+    r.set ("bass_hand", 1);
+    r.run (0.02);
+    CHECK (r.stage().shown() == InstrumentKind::Industrial); // the bass is not on screen
+    r.view->instrumentButton (InstrumentKind::DriveBass).onClick();
+    r.set ("bass_hand", 1);
+    r.run (0.02);
+    CHECK (r.stage().shown() == InstrumentKind::FingerBass);
+    r.set ("bass_hand", 2);
+    r.run (0.02);
+    CHECK (r.stage().shown() == InstrumentKind::FingerBass);
+
+    juce::MemoryBlock state;
+    r.p.getStateInformation (state);
+    Room other (2);
+    juce::MemoryBlock before;
+    other.p.getStateInformation (before);
+    other.p.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+    other.run (0.02);
+    CHECK (other.stage().shown() == InstrumentKind::FingerBass);
+    other.p.setStateInformation (before.getData(), static_cast<int> (before.getSize()));
+    other.run (0.02);
+    CHECK (other.stage().shown() == InstrumentKind::Rhythm);
+}
+
+TEST ("playview", "on a bass the mouse plays the bass and the guitar rests, and the other way round")
+{
+    Room r;
+    for (const auto kind : { InstrumentKind::DriveBass, InstrumentKind::FingerBass, InstrumentKind::Clean })
+    {
+        r.view->instrumentButton (kind).onClick();
+        r.run (0.02);
+        const auto here = ui::isBass (kind) ? Part::Bass : Part::GuitarLeft, there = ui::isBass (kind) ? Part::GuitarLeft : Part::Bass;
+        r.click (r.stage().placeOf (3, 4));
+        r.press (r.beside (true, r.pick()));
+        r.move (r.beside (false, r.pick()), 0.1);
+        r.release();
+        r.run (0.1);
+        const auto strokes = r.listener.strokes;
+        const auto got = r.struck (here);
+        CHECK (got.substr (0, 4) == "3:4 " && std::count (got.begin(), got.end(), ':') == 4);
+        for (const auto& g : strokes) CHECK (g.part != there);
+        for (int s = 0; s < 9; ++s) CHECK (! r.listener.rings (there, s));
+        r.shift = true;
+        r.press (r.beside (false, r.pick()));
+        r.move (r.beside (true, r.pick()), 0.1);
+        r.release();
+        r.shift = false;
+        r.run (0.1);
+        CHECK (r.listener.strokes.size() == 3);
+        for (const auto& g : r.listener.strokes) CHECK (g.stroke.palm > 0.99f && g.stroke.up);
+        r.struck();
+        r.run (2.2);
+        CHECK (r.listener.count() == 0);
+    }
+
+    // To change it in the middle of a strum lets go of what was struck, where it was struck.
+    r.press (r.beside (true, r.pick()));
+    r.move (r.beside (false, r.pick()), 0.1);
+    CHECK (r.listener.count() == 6);
+    r.key ('6');
+    CHECK (! r.stage().isHeld());
+    r.run (2.3);
+    CHECK (r.listener.count() == 0);
+}
+
+//============================================================================== silence
+TEST ("playview", "stop, reset, a new project and all-notes-off leave nothing lit, on either instrument, also in the middle of a strum")
+{
+    Room r;
+    juce::MemoryBlock project;
+    r.p.getStateInformation (project);
+    int n = 0;
+    const auto lit = [&]
+    {
+        int count = 0;
+        for (const auto part : { Part::GuitarLeft, Part::Bass })
+            for (int s = 0; s < 9; ++s) count += r.p.playing().sounding (part, s).rings;
+        for (int s = 0; s < r.stage().instrument().strings; ++s) count += r.stage().strings().isLit (s);
+        return count;
+    };
+    for (const auto kind : { InstrumentKind::Rhythm, InstrumentKind::DriveBass })
+        for (const bool held : { false, true })
+            for (int how = 0; how < 6; ++how, ++n)
+            {
+                r.view->choice().choose (kind);
+                r.send (juce::MidiMessage::noteOn (1, 40, 1.0f)); // a key too, and a riff with its bass
+                r.send (juce::MidiMessage::noteOn (1, 12, 1.0f));
+                r.p.riffs().choose (0);
+                r.run (0.02);
+                r.press (r.beside (true, r.pick()));
+                r.move (r.beside (false, r.pick()), 0.1);
+                if (! held) r.release();
+                r.run (0.02);
+                CHECK (lit() > 0);
+                switch (how)
+                {
+                    case 0: r.p.reset(); break;
+                    case 1: r.p.releaseResources(); break;
+                    case 2: r.p.prepareToPlay (Room::rate, Room::block); break;
+                    case 3: r.p.setStateInformation (project.getData(), static_cast<int> (project.getSize())); break;
+                    case 4: r.send (juce::MidiMessage::allNotesOff (1)); r.play(); r.play(); break;
+                    case 5: r.send (juce::MidiMessage::allSoundOff (1)); r.play(); r.play(); break;
+                }
+                r.view->advance (0.01);
+                const int left = lit();
+                if (left != 0) std::cout << "    case " << how << (held ? ", held" : "") << " on the " << r.stage().instrument().name << " leaves " << left << "\n";
+                CHECK (left == 0);
+                if (held) r.release();
+                r.send (juce::MidiMessage::noteOff (1, 40));
+                r.send (juce::MidiMessage::noteOff (1, 12));
+                r.run (0.1);
+                r.struck();
+                if (r.listener.count() != 0 || lit() != 0) std::cout << "    later, case " << how << (held ? ", held" : "") << " on the " << r.stage().instrument().name << ": " << r.listener.count() << " and " << lit() << "\n";
+                CHECK (r.listener.count() == 0 && lit() == 0);
+            }
+    CHECK (n == 24);
+}
+
+TEST ("playview", "when the host plays no sound, a stroke says so and does not come later")
+{
+    Room r;
+    r.p.releaseResources();
+    const auto hint = r.view->message();
+    r.key (KeyPress::downKey);
+    CHECK (r.view->message() != hint && r.view->message().contains ("not playing"));
+    r.click (r.stage().placeOf (3, 3));
+    r.struck();
+    r.p.prepareToPlay (Room::rate, Room::block);
+    r.run (0.2);
+    CHECK (r.struck().empty());
+    r.run (3.0);
+    CHECK (r.view->message() == hint);
+}
+
+namespace {
+
+/** 10,000 things that hands, keys and hosts do, in any order. `noted` is what has to be let go in the end. */
+struct Storm
+{
+    explicit Storm (int seed, bool host) : r (seed), dice (seed), hostToo (host) {}
+
+    Point<float> anywhere()
+    {
+        const auto area = r.stage().getLocalBounds().toFloat();
+        if (dice.nextInt (10) == 0) return { (dice.nextFloat() * 3 - 1) * area.getWidth(), (dice.nextFloat() * 3 - 1) * area.getHeight() };
+        const auto& i = r.stage().instrument();
+        return r.stage().toScreen ({ -40.0f + dice.nextFloat() * (i.scale + 60.0f), (dice.nextFloat() - 0.5f) * 2.6f * i.half (i.scale) });
+    }
+
+    void one()
+    {
+        const auto send = [&] (const juce::MidiMessage& m) { r.midi.addEvent (m, dice.nextInt (400)); };
+        const int what = dice.nextInt (hostToo ? 100 : 86);
+        if (what < 14)      { if (! r.down) r.press (anywhere()); }
+        else if (what < 40) { if (r.down) { r.hand = anywhere(); r.stage().mouseDrag (r.event (r.hand, r.mods())); } }
+        else if (what < 50) { if (r.down) r.release(); }
+        else if (what < 52) { r.down = false; } // nobody says so
+        else if (what < 54) r.shift = dice.nextBool();
+        else if (what < 58)
+        {
+            const std::array<int, 12> keys { KeyPress::downKey, KeyPress::upKey, KeyPress::downKey, KeyPress::upKey, KeyPress::leftKey, KeyPress::rightKey, '1', '2', '3', '4', '5', '6' };
+            r.key (keys[static_cast<std::size_t> (dice.nextInt (12))], dice.nextInt (4) == 0);
+        }
+        else if (what < 59) r.key (KeyPress::escapeKey);
+        else if (what < 68) { const int n = 20 + dice.nextInt (70); send (juce::MidiMessage::noteOn (1, n, dice.nextFloat() * 0.9f + 0.1f)); held.insert (n); }
+        else if (what < 76) { if (! held.empty()) { const int n = *std::next (held.begin(), dice.nextInt (static_cast<int> (held.size()))); send (juce::MidiMessage::noteOff (1, n)); held.erase (n); } }
+        else if (what < 77) { const int n = dice.nextBool() ? 12 : tkt::Hand::kStrumDown; send (juce::MidiMessage::noteOn (1, n, 1.0f)); held.insert (n); }
+        else if (what < 78) send (juce::MidiMessage::controllerEvent (1, 1, dice.nextInt (128)));
+        else if (what < 79) { pedal = dice.nextBool(); send (juce::MidiMessage::controllerEvent (1, 64, pedal ? 127 : 0)); }
+        else if (what < 80) send (juce::MidiMessage::pitchWheel (1, dice.nextInt (16384)));
+        else if (what < 81) r.set (dice.nextBool() ? "strum_mode" : "bass_lock", static_cast<float> (dice.nextInt (2)));
+        else if (what < 82) r.set ("bass_hand", static_cast<float> (dice.nextInt (3)));
+        else if (what < 83) r.view->rootButton (dice.nextInt (12)).onClick();
+        else if (what < 84) r.view->setVisible (! r.view->isVisible());
+        else if (what < 85) r.view->palmSwitch().setToggleState (dice.nextBool(), juce::sendNotificationSync);
+        else if (what < 86) { r.down = false; r.openWindow(); }
+        // What only a host does, and the strum controller, whose chord nobody holds.
+        else if (what < 92) send (juce::MidiMessage::controllerEvent (1, 16, dice.nextInt (128)));
+        else if (what < 94) { r.p.reset(); held.clear(); pedal = false; }
+        else if (what < 95) { r.p.releaseResources(); if (dice.nextBool()) r.p.prepareToPlay (Room::rate, Room::block); held.clear(); pedal = false; }
+        else if (what < 97) send (dice.nextBool() ? juce::MidiMessage::allNotesOff (1) : juce::MidiMessage::allSoundOff (1));
+        else if (what < 98) send (juce::MidiMessage::controllerEvent (1, 121, 0));
+        else if (what < 99) r.p.getStateInformation (project);
+        else if (project.getSize() > 0) r.p.setStateInformation (project.getData(), static_cast<int> (project.getSize()));
+    }
+
+    /** What is seen is what sounds, after every block. */
+    int lies()
+    {
+        int wrong = 0;
+        for (const auto part : { Part::GuitarLeft, Part::Bass })
+            for (int s = 0; s < 9; ++s) wrong += r.p.playing().sounding (part, s).rings != r.listener.rings (part, s);
+        const auto part = ui::isBass (r.stage().shown()) ? Part::Bass : Part::GuitarLeft;
+        for (int s = 0; s < r.stage().instrument().strings && r.view->isVisible(); ++s) wrong += r.stage().strings().isLit (s) != r.listener.rings (part, s);
+        return wrong;
+    }
+
+    void run()
+    {
+        int wrong = 0, most = 0, late = 0;
+        for (int i = 0; i < 10000; ++i)
+        {
+            one();
+            r.play();
+            r.view->advance (Room::block / Room::rate);
+            late = lies() > 0 ? late + 1 : 0;
+            wrong += late > 20; // a new project lets go at once, and of a string that a slow strum has yet to reach, after that
+            most = juce::jmax (most, r.listener.count());
+        }
+        CHECK_NEAR ("strings that were shown otherwise than they sounded", wrong, 0, 0);
+        CHECK (most > 9);
+
+        // Everything that is held is let go, as hands do it.
+        if (dice.nextBool() && r.down) r.release();
+        else r.down = false; // or the mouse is lost
+        r.view->setVisible (dice.nextBool());
+        for (const int n : held) r.send (juce::MidiMessage::noteOff (1, n));
+        r.send (juce::MidiMessage::controllerEvent (1, 64, 0));
+        if (hostToo) r.send (juce::MidiMessage::allNotesOff (1));
+        r.run (3.5);
+        CHECK_NEAR ("strings that hang", r.listener.count(), 0, 0);
+        CHECK (lies() == 0 && ! r.stage().isHeld());
+        r.view->setVisible (true);
+        for (int s = 0; s < r.stage().instrument().strings; ++s) CHECK (! r.stage().strings().isLit (s));
+        r.run (2);
+        r.loudest = 0;
+        r.run (0.5);
+        CHECK (r.loudest < 1e-4f);
+    }
+
+    Room r;
+    juce::Random dice;
+    std::set<int> held;
+    juce::MemoryBlock project;
+    bool hostToo, pedal = false;
+};
+
+} // namespace
+
+TEST ("playview", "10,000 random things of mouse and keys: what is seen sounds, and when all is let go nothing hangs")
+{
+    Storm (11, false).run();
+}
+
+TEST ("playview", "10,000 more with a host that stops, resets, loads projects and turns the strum controller")
+{
+    Storm (12, true).run();
+}
+
 //============================================================================== the picture
+TEST ("playview", "struck strings swing for a while, the lower the wider, and are lit until they are let go")
+{
+    Room r;
+    const auto& strings = r.stage().strings();
+    std::vector<float> widest;
+    std::vector<double> lasts;
+    for (int s = 0; s < 9; ++s)
+    {
+        r.p.playing().letGo (s);
+        r.press (r.stage().placeOf (s, 2));
+        r.run (0.03);
+        CHECK (strings.isLit (s) && strings.isMoving (s) && strings.finger (s) > 1.99f && strings.finger (s) < 2.01f);
+        widest.push_back (strings.swing (s));
+        double t = 0;
+        while (strings.isMoving (s) && t < 30) { r.run (0.05); t += 0.05; }
+        lasts.push_back (t);
+        CHECK (strings.isLit (s)); // it still sounds
+        r.release();
+        r.run (2.2);
+        CHECK (! strings.isLit (s) && ! strings.isMoving (s));
+    }
+    std::cout << "    the lowest swings " << widest.front() << " mm wide for " << lasts.front() << " s, the highest " << widest.back() << " mm for " << lasts.back() << " s\n";
+    for (std::size_t i = 1; i < widest.size(); ++i) CHECK (widest[i] < widest[i - 1] && lasts[i] <= lasts[i - 1]);
+    CHECK (lasts.front() < 8 && lasts.back() > 0.3);
+
+    // A muted one swings less, and shorter.
+    r.shift = true;
+    r.press (r.stage().placeOf (0, 2));
+    r.run (0.03);
+    CHECK (strings.isLit (0) && strings.swing (0) < 0.6f * widest.front());
+    double t = 0;
+    while (strings.isMoving (0) && t < 30) { r.run (0.05); t += 0.05; }
+    CHECK (t < 0.5 * lasts.front());
+    r.release();
+    r.shift = false;
+
+    // What a key slides, the finger follows.
+    r.run (3);
+    r.send (juce::MidiMessage::noteOn (1, 27, 1.0f));
+    r.run (0.1);
+    CHECK (std::abs (strings.finger (0) - 2) < 0.01f);
+    r.p.engine().bend (0, 27, 500);
+    r.run (0.3);
+    CHECK_NEAR ("the finger after a slide of five frets", strings.finger (0), 7, 0.05);
+    r.send (juce::MidiMessage::noteOff (1, 27));
+    r.run (0.1);
+    CHECK (! strings.isLit (0));
+}
+
+TEST ("playview", "at most 60 pictures a second, only while something moves, and only where it moves")
+{
+    Room r;
+    juce::RectangleList<int> area;
+    r.stage().setCachedComponentImage (new Asked (area));
+    // Screens of all kinds, for two seconds each while a string rings.
+    double now = 100;
+    const auto pictures = [&] (double hertz, double seconds)
+    {
+        const int before = r.view->pictures();
+        double next = now;
+        for (double t = 0; t < seconds; t += Room::block / Room::rate)
+        {
+            r.play();
+            now += Room::block / Room::rate;
+            for (; next < now; next += 1.0 / hertz) r.view->tick (next);
+        }
+        return static_cast<double> (r.view->pictures() - before) / seconds;
+    };
+    pictures (60, 0.1);
+    for (const double hertz : { 30.0, 59.94, 60.0, 75.0, 120.0, 144.0, 240.0 })
+    {
+        r.press (r.stage().placeOf (0, 3));
+        const double drawn = pictures (hertz, 1);
+        r.release();
+        std::cout << "    a screen of " << hertz << " Hz: " << drawn << " pictures a second\n";
+        CHECK (drawn <= 61 && drawn >= juce::jmin (hertz, 60.0) - 3);
+        pictures (hertz, 0.5);
+    }
+    pictures (60, 4);
+    area.clear();
+    CHECK_NEAR ("pictures in ten seconds of silence", pictures (60, 10) * 10, 0, 0);
+    CHECK (area.isEmpty());
+
+    // One string that swings leaves the others and the body alone.
+    r.press (r.stage().placeOf (4, 5));
+    pictures (60, 0.1);
+    area.clear();
+    pictures (60, 0.3);
+    const auto moved = area.getBounds();
+    const auto finger = r.stage().placeOf (4, 5), bridge = r.stage().toScreen ({ r.stage().instrument().scale, 0 });
+    std::cout << "    one string: " << moved.toString() << " of " << r.stage().getLocalBounds().toString() << ", finger " << finger.toString() << ", bridge " << bridge.toString() << "\n";
+    CHECK (moved.getHeight() < 24 && moved.getX() >= juce::roundToInt (finger.x) - 20 && moved.getRight() < juce::roundToInt (bridge.x) + 20 && ! moved.isEmpty());
+    r.release();
+
+    // Away from the screen nothing is drawn, and what happened meanwhile is not made up for.
+    r.view->setVisible (false);
+    pictures (60, 3);
+    r.send (juce::MidiMessage::noteOn (1, 25, 1.0f));
+    pictures (60, 3);
+    r.view->setVisible (true);
+    r.view->tick (now += 0.02);
+    CHECK (r.stage().strings().isLit (0) && ! r.stage().strings().isMoving (0));
+    r.send (juce::MidiMessage::noteOff (1, 25));
+    r.run (0.1);
+    r.stage().setCachedComponentImage (nullptr);
+}
+
+TEST ("playview", "what a picture costs, still and with nine strings that swing")
+{
+    Room r;
+    for (const float scale : { 1.0f, 2.5f })
+    {
+        juce::Image screen (juce::Image::RGB, juce::roundToInt (1180 * scale), juce::roundToInt (692 * scale), true, juce::SoftwareImageType());
+        const auto draw = [&] (const juce::RectangleList<int>* area)
+        {
+            juce::Graphics g (screen);
+            if (area != nullptr) // in the screen's own pixels, as a window asks for it
+            {
+                juce::RectangleList<int> pixels;
+                for (const auto& each : *area) pixels.add ((each.toFloat() * scale).getSmallestIntegerContainer());
+                if (! g.reduceClipRegion (pixels)) return;
+            }
+            g.addTransform (juce::AffineTransform::scale (scale));
+            r.view->paintEntireComponent (g, true);
+        };
+        const double first = milliseconds ([&] { draw (nullptr); });
+        double still = 0;
+        for (int i = 0; i < 20; ++i) still += milliseconds ([&] { draw (nullptr); }) / 20;
+
+        for (int s = 0; s < 9; ++s)
+        {
+            tkt::Stroke stroke;
+            stroke.string = static_cast<std::uint8_t> (s);
+            CHECK (r.p.playing().strike (stroke));
+        }
+        r.run (0.05);
+        double all = 0, most = 0;
+        constexpr int pictures = 60;
+        for (int i = 0; i < pictures; ++i)
+        {
+            juce::RectangleList<int> area;
+            r.stage().setCachedComponentImage (new Asked (area));
+            r.play();
+            r.view->advance (1.0 / 60.0);
+            r.stage().setCachedComponentImage (nullptr);
+            area.offsetAll (r.stage().getPosition());
+            CHECK (! area.isEmpty());
+            const double one = milliseconds ([&] { draw (&area); });
+            all += one / pictures;
+            most = juce::jmax (most, one);
+        }
+        for (int s = 0; s < 9; ++s) r.p.playing().letGo (s);
+        r.run (2.5);
+        std::cout << "    at " << scale << " times 1180 by 692: the whole view " << still << " ms, the first one after a change of size " << first
+                  << " ms; nine strings that swing " << all << " ms a picture, at most " << most << " ms\n";
+        CHECK (all < 16.0 * 4); // 60 a second with room to spare, also on a slow machine that does other things
+    }
+}
+
 TEST ("playview", "pictures of all six instruments, still and sounding")
 {
     if (folder() == juce::File()) return;
@@ -611,4 +1190,65 @@ TEST ("playview", "pictures of all six instruments, still and sounding")
         r.release();
         r.run (2.5);
     }
+
+    // What the palm mutes, a bend, the mouse over a fret, and the machine's knob turned by hand.
+    r.view->choice().choose (InstrumentKind::Heavy);
+    r.view->palmSwitch().setToggleState (true, juce::sendNotificationSync);
+    r.key (KeyPress::downKey);
+    r.run (0.03);
+    r.send (juce::MidiMessage::noteOn (1, 60, 1.0f));
+    r.run (0.03);
+    r.p.engine().bend (0, 60, 200);
+    r.run (0.15);
+    r.key (KeyPress::downKey);
+    r.run (0.03);
+    r.hand = r.stage().placeOf (5, 9);
+    r.stage().mouseMove (r.event (r.hand, {}));
+    picture (*r.view, "play-muted", 2);
+}
+
+TEST ("playview", "in the window, also at a size where nothing lies on whole pixels")
+{
+    Room r;
+    r.view.reset();
+    const std::unique_ptr<juce::AudioProcessorEditor> editor (r.p.createEditor());
+    auto& window = dynamic_cast<ui::Window&> (*editor);
+    CHECK (window.play() != nullptr);
+    window.show (ui::Window::View::Play);
+    for (const auto& size : { juce::Point<int> (1487, 937), juce::Point<int> (2100, 740), juce::Point<int> (900, 560) })
+    {
+        window.setSize (size.x, size.y);
+        r.p.playing().setRoot (30);
+        CHECK (r.p.playing().strum (false, 0.8f, 0.9f));
+        for (int i = 0; i < 6; ++i)
+        {
+            r.play();
+            window.play()->advance (0.01);
+        }
+        const auto image = window.createComponentSnapshot (window.getLocalBounds(), false, 1.0f, juce::SoftwareImageType());
+        CHECK (image.getWidth() == size.x && image.getHeight() == size.y);
+        picture (window, "window-" + std::to_string (size.x), 1);
+
+        // The strings are where the mouse finds them.
+        auto& stage = window.play()->stage();
+        int lit = 0;
+        for (int s = 0; s < 9; ++s)
+            if (stage.strings().isLit (s))
+            {
+                const auto place = window.getLocalPoint (&stage, stage.toScreen ({ stage.instrument().scale + 5.0f, stage.instrument().stringY (s, stage.instrument().scale + 5.0f) })).roundToInt();
+                int green = 0;
+                for (const int y : { -1, 0, 1 }) // a thin one may lie between two rows
+                {
+                    const auto colour = image.getPixelAt (place.x, place.y + y);
+                    green = juce::jmax (green, colour.getGreen() - colour.getRed());
+                }
+                CHECK (green > 60);
+                ++lit;
+            }
+        CHECK (lit == 3);
+        r.p.playing().endStrum();
+        r.p.playing().endStrum();
+        r.play();
+    }
+    window.setSize (ui::Window::width, ui::Window::height); // it is remembered, and other tests look at that
 }

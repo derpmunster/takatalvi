@@ -511,6 +511,96 @@ TEST ("plugin", "pressure, volume, picking place and the strum controller, and a
     CHECK_NEAR ("allocations", a.allocations + b.allocations, 0, 0);
 }
 
+TEST ("plugin", "the window's hand and what it sees: every string of the guitar and the bass, whoever plays it")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    Player a;
+    CHECK ((a.p.parts().play != nullptr) == isInstrument);
+    if (! isInstrument) return;
+    auto& play = a.p.playing();
+    using tkt::Part;
+    const auto now = [&] (Part part, int string) { return play.sounding (part, string); };
+    const auto rings = [&] (Part part) { std::string s; for (int i = 0; i < 9; ++i) if (now (part, i).rings) s += std::to_string (i) + ":" + std::to_string (now (part, i).fret) + " "; return s; };
+
+    // Nobody has called yet, or nobody calls any more: then a stroke is refused, and does not come later.
+    PluginProcessor asleep;
+    CHECK (! asleep.playing().strum (false, 1, 1) && ! asleep.playing().strike ({}));
+
+    a.run (10, { juce::MidiMessage::noteOn (1, 27, 0.9f) });
+    CHECK (rings (Part::GuitarLeft) == "0:2 " && rings (Part::Bass).empty());
+    CHECK (std::abs (now (Part::GuitarLeft, 0).velocity - 0.9f) < 0.1f && now (Part::GuitarLeft, 0).palm < 0.01f);
+    const auto strokes = now (Part::GuitarLeft, 0).strokes;
+    a.run (10, { juce::MidiMessage::noteOff (1, 27) });
+    CHECK (rings (Part::GuitarLeft).empty() && now (Part::GuitarLeft, 0).strokes == strokes);
+    a.run (10, { cc (1, 127), juce::MidiMessage::noteOn (1, 27, 0.9f) });
+    CHECK (now (Part::GuitarLeft, 0).strokes == strokes + 1 && now (Part::GuitarLeft, 0).palm > 0.99f);
+    a.p.engine().bend (0, 27, -150);
+    a.run (10);
+    CHECK (std::abs (now (Part::GuitarLeft, 0).bendCents + 150) < 0.3f);
+    a.run (10, { cc (1, 0), juce::MidiMessage::noteOff (1, 27) });
+    a.p.riffs().choose (0);
+    a.run (30, { juce::MidiMessage::noteOn (1, 12, 1.0f) });
+    CHECK (! rings (Part::GuitarLeft).empty() && ! rings (Part::Bass).empty());
+    a.run (30, { juce::MidiMessage::noteOff (1, 12) });
+    CHECK (rings (Part::GuitarLeft).empty() && rings (Part::Bass).empty());
+
+    // The pedal holds what the window has struck, on both, and lets it go.
+    tkt::Stroke one;
+    one.string = 2;
+    one.fret = 5;
+    for (const auto part : { Part::GuitarLeft, Part::Bass })
+    {
+        play.instrument().showBass (part == Part::Bass);
+        a.run (4, { cc (64, 127) });
+        CHECK (play.strike (one));
+        a.run (4);
+        play.letGo (2);
+        a.run (500);
+        CHECK (rings (part) == "2:5 ");
+        a.run (10, { cc (64, 0) });
+        CHECK (rings (part).empty());
+        CHECK (play.root() == (part == Part::Bass ? 25 : 27)); // the last key, until another is chosen
+        play.setRoot (25);
+        CHECK (play.strum (false, 0.9f, 1));
+        play.endStrum();
+        a.run (20);
+        CHECK (rings (part) == (part == Part::Bass ? "0:2 1:4 2:4 " : "0:0 1:2 2:2 ")); // C#5 on each
+        play.endStrum(); // once more is to damp
+        a.run (10);
+        CHECK (rings (part).empty());
+    }
+    play.instrument().showBass (false);
+
+    // A fret past the last one is what is fingered there, or the open string.
+    one.fret = 255;
+    a.run (10, { juce::MidiMessage::noteOn (1, 42, 1.0f) }); // F#2, the fourth string or its neighbour
+    const int held = now (Part::GuitarLeft, 3).rings ? 3 : 2;
+    const int fret = now (Part::GuitarLeft, held).fret;
+    CHECK (now (Part::GuitarLeft, held).rings && fret > 0);
+    for (const int s : { held, 6 })
+    {
+        one.string = static_cast<std::uint8_t> (s);
+        CHECK (play.strike (one));
+        a.run (10);
+        CHECK (now (Part::GuitarLeft, s).rings && now (Part::GuitarLeft, s).fret == (s == held ? fret : 0));
+        play.letGo (s);
+    }
+    a.run (500);
+    CHECK (now (Part::GuitarLeft, held).rings && ! now (Part::GuitarLeft, 6).rings); // the key still holds its own
+    a.run (10, { juce::MidiMessage::noteOff (1, 42) });
+    CHECK (rings (Part::GuitarLeft).empty());
+
+    // A chord that the strum controller left ringing is taken over by the window's strum, and ends with it.
+    a.run (10, { cc (16, 127) });
+    CHECK (! rings (Part::GuitarLeft).empty());
+    CHECK (play.strum (true, 0.9f, 1));
+    a.run (4);
+    play.endStrum();
+    a.run (500);
+    CHECK (rings (Part::GuitarLeft).empty());
+    CHECK_NEAR ("allocations", a.allocations, 0, 0);
+}
+
 TEST ("plugin", "a controller learns its parameter, moves it at once, and the project keeps the tie")
 {
     const juce::ScopedJuceInitialiser_GUI gui;
