@@ -45,8 +45,11 @@ inline void playRandomly (tkt::Engine& e, tkt::Rng& rng, int blockSize)
             }
             default:
             {
-                const auto& p = tkt::paramTable()[static_cast<std::size_t> (rng.uniform() * tkt::kNumParams)];
+                // Who plays the keys, the last in the table, goes with the note. An effect has no such parameter, and what
+                // a seed does to it does not depend on it.
+                const auto& p = tkt::paramTable()[static_cast<std::size_t> (rng.uniform() * (tkt::kNumParams - 1))];
                 e.setParam (p.param, p.min + (p.max - p.min) * rng.uniform());
+                if (note < 16) e.setParam (tkt::ParamId::KeysPlay, static_cast<float> (note % 2));
             }
         }
     }

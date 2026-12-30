@@ -4,6 +4,7 @@
 #include <Parts.h>
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <limits>
 
 /** The instrument between the window and the engine: what the window's hand does goes to the strings, and what sounds,
