@@ -106,6 +106,7 @@ jobs:
             pluginval="$RUNNER_TEMP/pluginval/pluginval.app/Contents/MacOS/pluginval"
           fi
           count=0
+          # JUCE makes an empty bundle for Debug too, for its icon. Only Release is built.
           while IFS= read -r plugin; do
             echo "::group::$plugin"
             case "$plugin" in
@@ -115,15 +116,15 @@ jobs:
             "$pluginval" --strictness-level 10 --verbose --sample-rates 44100,48000,96000,192000 --validate "$path" < /dev/null
             echo "::endgroup::"
             count=$((count + 1))
-          done < <(find build/plugins \( -name '*.vst3' -o -name '*.component' \) -type d)
+          done < <(find build/plugins -path '*/Release/*' \( -name '*.vst3' -o -name '*.component' \) -type d)
           # Finding nothing must not look like a pass.
           if [ "$RUNNER_OS" = Windows ]; then test "$count" = 2; else test "$count" = 4; fi
 
       - name: Collect the plugins
         run: |
           mkdir -p upload
-          find build/plugins \( -name '*.vst3' -o -name '*.component' -o -name '*.app' \) -type d -prune -exec cp -R {} upload/ \;
-          find build/plugins -path '*/Standalone/*.exe' -exec cp {} upload/ \;
+          find build/plugins -path '*/Release/*' \( -name '*.vst3' -o -name '*.component' -o -name '*.app' \) -type d -prune -exec cp -R {} upload/ \;
+          find build/plugins -path '*/Release/Standalone/*.exe' -exec cp {} upload/ \;
           # The native FL Studio versions, in the folders that they go to inside FL Studio.
           mkdir -p "upload/FL Studio/Generators" "upload/FL Studio/Effects"
           cp -R "build/plugins/fl/Release/Takatalvi" "upload/FL Studio/Generators/"
@@ -131,7 +132,7 @@ jobs:
           cp LICENSE.txt upload/
           cp ui/fonts/Inter-LICENSE.txt "upload/Inter font license.txt"
           if [ "$RUNNER_OS" = Windows ]; then cp installer/guide.html "upload/Takatalvi guide.html"; fi
-          find upload -type f \( -name '*.pdb' -o -name '*.lib' -o -name '*.exp' \) -delete
+          find upload -type f \( -name '*.pdb' -o -name '*.lib' -o -name '*.exp' -o -name desktop.ini -o -name Plugin.ico \) -delete # the last two only give the VST3's folder an icon
           # A plain upload loses the file permissions that Mac bundles need.
           if [ "$RUNNER_OS" = macOS ]; then
             ditto -c -k upload takatalvi-macos.zip
