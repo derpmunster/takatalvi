@@ -1228,6 +1228,7 @@ TEST ("playview", "what a picture costs, still and with nine strings that swing"
         double still = 0;
         for (int i = 0; i < 20; ++i) still += milliseconds ([&] { draw (nullptr); }) / 20;
 
+        r.play(); // the host has not stopped, however long all that took
         for (int s = 0; s < 9; ++s)
         {
             tkt::Stroke stroke;
