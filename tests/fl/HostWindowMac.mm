@@ -130,7 +130,11 @@ void mouse (void* child, Mouse kind, int x, int y)
         const CGEventType types[] = { kCGEventLeftMouseDown, kCGEventLeftMouseDragged, kCGEventLeftMouseUp, kCGEventRightMouseDown, kCGEventRightMouseUp };
         const NSPoint at = [v convertPoint: NSMakePoint (x, [v isFlipped] ? y : [v bounds].size.height - y) toView: nil];
         NSEvent* e = mouseEvent (types[static_cast<int> (kind)], right ? kCGMouseButtonRight : kCGMouseButtonLeft, at);
-        const NSInteger under = [NSWindow windowNumberAtPoint: [[v window] convertPointToScreen: at] belowWindowWithWindowNumber: 0];
+        // The computer's own pointer comes along. macOS tells a window that changes under it where the pointer is,
+        // and in the middle of a drag that place counts as the next step of the drag.
+        const NSPoint there = [[v window] convertPointToScreen: at];
+        CGWarpMouseCursorPosition (CGPointMake (there.x, NSMaxY ([[[NSScreen screens] objectAtIndex: 0] frame]) - there.y));
+        const NSInteger under = [NSWindow windowNumberAtPoint: there belowWindowWithWindowNumber: 0];
         if (kind != Mouse::Drag && under != [[v window] windowNumber])
             std::printf ("      the mouse at %d, %d: window %ld lies over FL's\n", x, y, static_cast<long> (under));
         if ([e buttonNumber] != (right ? 1 : 0) || std::abs ([e locationInWindow].x - at.x) > 0.5 || std::abs ([e locationInWindow].y - at.y) > 0.5)
