@@ -1,8 +1,8 @@
-"""The tone models in numbers. Run by tools/tone/run.sh proof [section ...]; sections: di attack bands even gap alias bass master rates blocks real"""
+"""The tone models in numbers. Run by tools/tone/run.sh proof [section ...]; sections: di attack bands kinds cabinets even gap alias bass master rates blocks real"""
 import subprocess, sys, os, glob
 import numpy as np
 from scipy.io import wavfile
-from scipy.signal import resample_poly, butter, sosfiltfilt
+from scipy.signal import resample_poly, butter, sosfiltfilt, lfilter
 
 bench, out, *want = sys.argv[1:]
 FS = 48000
@@ -48,6 +48,43 @@ if on('bands'):
     E = [15, 60, 100, 200, 300, 600, 1000, 2000, 4000, 6000, 10000, 23000]
     for n, x, c in (('guitar', g, GTR), ('guitar, amp only', g, 'gate,amp'), ('bass', b, BASS)):
         for m, z in (('in', x), ('out', run(c, x))): say(f'{n} {m}', *[band(z, p, q) for p, q in zip(E, E[1:])], 100 * 10 ** (band(z, 15, 100) / 10), 100 * 10 ** (band(z, 300, 600) / 10))
+OCTAVES = [30, 80, 160, 320, 640, 1250, 2500, 5000, 12000]
+def shares(x): return [band(x, lo, hi) for lo, hi in zip(OCTAVES, OCTAVES[1:])]
+def loudness(x, fs=FS):
+    """LUFS, ITU-R BS.1770, one channel."""
+    def second(b, a, x): return lfilter(np.array(b) / a[0], np.array(a) / a[0], x)
+    K = np.tan(np.pi * 1681.974450955533 / fs); q = .7071752369554196; vh = 10 ** (3.999843853973347 / 20); vb = vh ** .4996667741545416
+    y = second([vh + vb * K / q + K * K, 2 * (K * K - vh), vh - vb * K / q + K * K], [1 + K / q + K * K, 2 * (K * K - 1), 1 - K / q + K * K], x)
+    K = np.tan(np.pi * 38.13547087602444 / fs); q = .5003270373238773; a0 = 1 + K / q + K * K
+    y = lfilter([1, -2, 1], [1, 2 * (K * K - 1) / a0, (1 - K / q + K * K) / a0], y) ** 2
+    n = int(.4 * fs); c = np.concatenate([[0], np.cumsum(y)]); p = np.array([(c[i + n] - c[i]) / n for i in range(0, len(y) - n + 1, n // 4)]) + 1e-20
+    p = p[10 * np.log10(p) - .691 > -70]; p = p[10 * np.log10(p) > 10 * np.log10(p.mean()) - 10]; return float(-.691 + 10 * np.log10(p.mean()))
+AMPS = ('amp', 'clean', 'crunch', 'modern')
+if on('kinds'):
+    print('\nthe four amps through the closed cabinet: LUFS, peak, crest in 50 ms | share of each octave, dB   30     80    160    320    640   1250   2500   5000')
+    # What the tone study's chains measure, for the riff of the same kind. Its riffs, strings and cabinet are others.
+    TARGETS = {'guitar': [('industrial nine-string', [-12.4, -9.7, -8.8, -10.0, -9.2, -6.7, -6.2, -15.3])], 'eight': [('tight eight-string', [-35.2, -8.9, -5.5, -13.8, -10.1, -7.1, -6.1, -20.0])],
+               'classic': [('classic metal, mids forward', [-26.2, -10.3, -5.3, -9.9, -9.0, -7.6, -7.0, -21.0]), ('classic metal, scooped', [-24.1, -8.0, -3.4, -16.3, -19.8, -9.2, -6.7, -19.4])]}
+    def crest(x): q = x[:len(x) // 2400 * 2400].reshape(-1, 2400); r = np.sqrt((q ** 2).mean(1)); k = r > .3 * r.max(); return float(np.median(db(np.abs(q).max(1)[k] / r[k])))
+    for name in ('guitar', 'eight', 'classic', 'chords', 'picked', 'soft'):
+        x = riff(name)
+        for t, v in TARGETS.get(name, []): say(f'{name}, target: {t}', '', '', '', *map(float, v))
+        for a in AMPS: y = run(f'gate,{a},cab', x, *(['crunch.0=.7'] if a == 'crunch' and name == 'classic' else [])); say(f'{name}, {a}', loudness(y), db(np.abs(y).max()), crest(y), *shares(y))
+    for a in ('bass', 'cleanbass'): y = run(a, b); say(f'bass riff, {a}', loudness(y), db(np.abs(y).max()), crest(y), *shares(y))
+    print('loudness against the industrial amp over the drive knob, dB:          0     .3     .5     .6     .8      1')
+    ref = loudness(run(GTR, g))
+    for a in AMPS: say(a, *[loudness(run(f'gate,{a},cab', g, f'{a}.0={d}')) - ref for d in (0, .3, .5, .6, .8, 1)])
+if on('cabinets'):
+    HZ = (63, 125, 250, 500, 1000, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000)
+    print('\nthe cabinets, dB against 400 to 1250 Hz:       ', *[f'{h:8d}' for h in HZ])
+    tick = np.zeros(FS); tick[0] = .01
+    for name, m in (('closed four', 0), ('open two', .5), ('small and boxy', 1)):
+        P = np.abs(np.fft.rfft(run('cab', tick, f'cab.2={m}'))) ** 2; third = lambda lo, hi: 10 * np.log10(P[int(lo):int(hi) + 1].mean()); mid = third(400, 1250)
+        say(name, *[third(h / 2 ** (1 / 6), h * 2 ** (1 / 6)) - mid for h in HZ])
+    for a in AMPS:
+        L = [loudness(run(f'gate,{a},cab', g, f'cab.2={m}')) for m in (0, .5, 1)]; own = []
+        for m in (0, .5, 1): p = save(f'own{m}', run('cab', tick, f'cab.2={m}')[:9600]); own.append(loudness(run(f'gate,{a},{p}', g)) - L[0])
+        say(f'{a}: open and small over closed, dB', L[1] - L[0], L[2] - L[0]); say(f'{a}: the three recorded and loaded, over closed', *own)
 if on('even'):
     print('\nneighbouring strokes: the same mute, every second one 5 dB quieter')
     for n, x, c in (('guitar', g, GTR), ('bass', b, BASS)):
@@ -66,7 +103,8 @@ if on('alias'):
     N = 1 << 16
     for fs in (44100, 48000, 96000):
         k = int(5000 * N / fs) | 1; x = .25 * np.sin(2 * np.pi * k * np.arange(2 * N) / N)
-        for c, s in (('amp', ['amp.0=1', 'amp.3=1']), ('amp,cab', ['amp.0=1', 'amp.3=1']), ('bass', ['bass.0=1', 'bass.3=1'])):
+        for c, s in (('amp', ['amp.0=1', 'amp.3=1']), ('amp,cab', ['amp.0=1', 'amp.3=1']), ('bass', ['bass.0=1', 'bass.3=1']),
+                     *[(f'{a},cab', [f'{a}.0=1', f'{a}.3=1']) for a in AMPS[1:]], ('cleanbass', ['cleanbass.0=1', 'cleanbass.3=1'])):
             Y = np.abs(np.fft.rfft(run(c, x, *s, fs=fs, raw=True)[N:] * np.blackman(N))) ** 2; f = np.arange(len(Y)); lim = int(20000 * N / fs); keep = np.ones(len(Y), bool); keep[:200] = False
             for h in range(1, 6): keep[max(0, h * k - 5):h * k + 6] = False
             keep[lim:] = False; tone = Y[k - 5:k + 6].sum(); say(f'{c} at {fs}', 10 * np.log10(3 * Y[keep].max() / tone + 1e-30), 10 * np.log10(Y[keep].sum() / tone + 1e-30))
@@ -90,7 +128,7 @@ if on('rates'):
     C = [40 * 2 ** (i / 3) for i in range(25)]
     t3 = lambda y, fs: np.array([10 * np.log10(sum(P[(f >= c / 2 ** (1 / 6)) & (f < c * 2 ** (1 / 6))]) / fs * 1) for f, P in [spec(y, fs)] for c in C])
     def spec(y, fs): P = np.abs(np.fft.rfft(y[:int(len(g) / FS * fs)])) ** 2 / fs; return np.fft.rfftfreq(int(len(g) / FS * fs), 1 / fs), P
-    for n, x, c in (('guitar', g, GTR), ('bass', b, BASS), ('all through master', g, GTR + ',master')):
+    for n, x, c in (('guitar', g, GTR), ('bass', b, BASS), ('all through master', g, GTR + ',master'), *[(a, g, f'gate,{a},cab') for a in AMPS[1:]], ('clean bass', b, 'cleanbass')):
         ref = t3(run(c, x), FS); L = rms(run(c, x))
         for fs, up, dn in ((44100, 147, 160), (96000, 2, 1), (192000, 4, 1)):
             low = sosfiltfilt(butter(8, 18000, fs=FS, output='sos'), x); base = t3(run(c, low), FS); L = rms(run(c, low))
