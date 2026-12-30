@@ -20,9 +20,9 @@ jobs:
           for i in 1 2 3 4 5 6 7 8 9 10; do
             find build/plugins/fl -name '*_x64.dylib' | while read -r f; do
               case "$f" in *FX*) k=effect ;; *) k=generator ;; esac
-              ./build/tests/tkt_fl_host "$f" $k w window > out.txt 2>&1 < /dev/null; code=$?
+              ./build/tests/tkt_fl_host "$f" $k w window > out.txt 2>&1 < /dev/null && code=0 || code=$?
               echo "$i $k exit $code: $(grep -cE '^ *PASS' out.txt) passed, $(grep -cE '^ *FAIL' out.txt) failed; $(grep -E 'a drag in|dragged by|corner is free|lies over|became button' out.txt | tr '\n' ';')"
-              if [ $code != 0 ]; then echo "$i $k" >> bad.txt; grep FAIL out.txt; fi
+              if [ $code != 0 ]; then echo "$i $k" >> bad.txt; grep FAIL out.txt || true; fi
             done
           done
           test ! -e bad.txt
