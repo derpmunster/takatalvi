@@ -118,12 +118,18 @@ int handles()
     return static_cast<int> (GetGuiResources (GetCurrentProcess(), GR_GDIOBJECTS) + GetGuiResources (GetCurrentProcess(), GR_USEROBJECTS) + kernel);
 }
 
+// What is in use, block by block. The process's own total counts what the heap keeps for later too, and swings by
+// tens of megabytes while large buffers come and go.
 std::size_t memory()
 {
-    PROCESS_MEMORY_COUNTERS_EX m {};
-    m.cb = sizeof m;
-    GetProcessMemoryInfo (GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*> (&m), sizeof m);
-    return m.PrivateUsage;
+    std::size_t all = 0;
+    const HANDLE heap = GetProcessHeap();
+    if (! HeapLock (heap)) return 0;
+    PROCESS_HEAP_ENTRY e {};
+    while (HeapWalk (heap, &e))
+        if ((e.wFlags & PROCESS_HEAP_ENTRY_BUSY) != 0) all += e.cbData;
+    HeapUnlock (heap);
+    return all;
 }
 
 } // namespace window
