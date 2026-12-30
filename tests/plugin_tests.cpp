@@ -681,7 +681,23 @@ TEST ("plugin", "a controller learns its parameter, moves it at once, and the pr
         float last = 0;
     } host;
     a.p.addListener (&host);
-    const auto messages = [&] { juce::Thread::sleep (40); juce::Timer::callPendingTimersSynchronously(); };
+    // Until a timer that started now, slower than the plugin's 30 a second, has come twice. On a busy computer no fixed
+    // time is enough, because a thread of JUCE's counts it.
+    const auto messages = []
+    {
+        struct Witness final : juce::Timer
+        {
+            void timerCallback() override { ++times; }
+            int times = 0;
+        } witness;
+        witness.startTimer (40);
+        for (int i = 0; i < 1000 && witness.times < 2; ++i)
+        {
+            juce::Thread::sleep (5);
+            juce::Timer::callPendingTimersSynchronously();
+        }
+        CHECK (witness.times == 2);
+    };
 
     a.run (1, { cc (21, 64), cc (22, 5) });
     ties.learn ("amp_drive");
