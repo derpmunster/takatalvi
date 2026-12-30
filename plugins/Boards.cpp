@@ -5,7 +5,7 @@ using tkt::BoardKind;
 
 static std::size_t at (BoardKind k) noexcept { return static_cast<std::size_t> (k); }
 
-Boards::Boards (tkt::Engine& e, juce::AudioProcessor& p, juce::AudioProcessorValueTreeState& s, bool hasBass)
+Boards::Boards (EngineKeeper& e, juce::AudioProcessor& p, juce::AudioProcessorValueTreeState& s, bool hasBass)
     : engine_ (e), processor_ (p), parameters_ (s), hasBass_ (hasBass)
 {
 }
@@ -65,7 +65,7 @@ void Boards::play (const Orders& next)
         if (hasBoard (kind))
         {
             const auto& o = orders_[at (kind)];
-            engine_.setBoard (kind, o); // does nothing if it is the same
+            engine_.change ([&] (tkt::Engine& e) { e.setBoard (kind, o); }); // does nothing if it is the same
             for (int i = 0; i < o.count; ++i)
             {
                 const auto type = o.pedals[static_cast<std::size_t> (i)].type;
@@ -73,29 +73,12 @@ void Boards::play (const Orders& next)
             }
         }
     rings_ = rings;
-    visits_ = 0;
-    startTimer (500);
-}
-
-/** The engine cannot free the old order itself. Soon after a change it is done with it; if nothing plays, the
-    next change takes care of it. */
-void Boards::timerCallback()
-{
-    const std::scoped_lock l (lock_);
-    engine_.collect();
-    if (++visits_ == 3) stopTimer();
 }
 
 void Boards::tellEveryone()
 {
     sendChangeMessage();
-    processor_.updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
-}
-
-void Boards::prepare (double sampleRate, int maxBlock)
-{
-    const std::scoped_lock l (lock_);
-    engine_.prepare (sampleRate, maxBlock);
+    tellHost (processor_);
 }
 
 void Boards::save (juce::ValueTree& state) const
