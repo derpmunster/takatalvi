@@ -25,9 +25,8 @@ static Outline sameWay (Outline o)
     return o;
 }
 
-Outline cornered (std::initializer_list<Corner> corners)
+Outline cornered (const std::vector<Corner>& c)
 {
-    const std::vector<Corner> c (corners);
     Outline out;
     for (std::size_t i = 0; i < c.size(); ++i)
     {
@@ -150,6 +149,33 @@ juce::Path Instrument::silhouette() const
 }
 
 //============================================================================== the six
+/** The upper half, from the neck on, and the same below. */
+static Outline mirrored (std::vector<Corner> upper)
+{
+    for (std::size_t i = upper.size(); i-- > 0;)
+        if (const auto c = upper[i]; c.y != 0) upper.push_back ({ c.x, -c.y, c.r });
+    return cornered (upper);
+}
+
+/** A skull with the neck in its jaw: the strings run over its teeth, one for each, and end where its nose begins. */
+static void makeSkull (Instrument& i)
+{
+    i.body = mirrored ({ { 562, -50, 4 }, { 547, -86, 10 }, { 644, -118, 24 }, { 694, -100, 16 }, { 732, -146, 12 }, { 786, -142, 14 }, { 816, -126, 18 },
+                         { 870, -156, 44 }, { 930, -147, 60 }, { 972, -98, 60 }, { 986, -36, 80 } });
+    const std::vector<Corner> eye { { 768, -36, 12 }, { 822, -19, 10 }, { 856, -92, 12 }, { 812, -112, 24 }, { 764, -88, 24 } };
+    auto other = eye;
+    for (auto& c : other) c.y = -c.y;
+    i.holes = { cornered (eye), cornered (other), cornered ({ { 750, -4, 1 }, { 753, -18, 6 }, { 774, -13, 8 }, { 804, 0, 2 }, { 774, 13, 8 }, { 753, 18, 6 }, { 750, 4, 1 }, { 764, 0, 2 } }) };
+    i.mouth = mirrored ({ { 571, -58, 10 }, { 588, -71, 8 }, { 627, -73, 8 }, { 641, -60, 10 } });
+    for (int s = -1; s <= i.strings; ++s) // and one more at either end
+        for (const bool upper : { false, true })
+        {
+            const float at = upper ? 621.5f : 591.5f, y = i.stringY (s, at), w = i.spacing (at) * 0.45f, back = 0.0022f * y * y;
+            const float root = upper ? 638.0f - back : 574.5f + back, edge = upper ? 608.5f : 605.0f, r = upper ? 1.0f : -1.0f;
+            i.teeth.push_back (cornered ({ { root, y - w * 0.72f, 3.2f }, { edge + 5 * r, y - w, 5 }, { edge, y - w * 0.9f, 2.2f }, { edge, y + w * 0.9f, 2.2f }, { edge + 5 * r, y + w, 5 }, { root, y + w * 0.72f, 3.2f } }));
+        }
+}
+
 /** All tuners on one side. The string nearest to that side has the tuner nearest to the nut. */
 static std::vector<Instrument::Tuner> inLine (const Instrument& i, float first, float pitch, float lean)
 {
@@ -212,12 +238,11 @@ static Instrument make (InstrumentKind kind)
     {
         case K::Rhythm:
             i.name = "Rhythm guitar";
-            i.body = cornered ({ { 562, -50, 7 }, { 528, -112, 2.5f }, { 700, -152, 22 }, { 806, -132, 12 }, { 918, -36, 3 }, { 850, 52, 26 },
-                                 { 812, 150, 9 }, { 676, 122, 120 }, { 556, 156, 26 }, { 412, 122, 2.5f }, { 530, 56, 12 } });
+            makeSkull (i);
             i.head = cornered ({ { 2, -40, 0 }, { -60, -41, 40 }, { -214, -62, 2.5f }, { -226, -46, 3 }, { -190, -12, 20 }, { -42, 47, 8 }, { 2, 40, 0 } });
             i.tuners = inLine (i, 19, 22.4f, -0.03f);
             i.pickups = { { Pick::Bar, 664 } };
-            i.dials = { { { 786, 92 }, 10 } };
+            i.dials = { { { 744, 121 }, 9 } };
             break;
         case K::Heavy:
             i.name = "Heavy guitar";

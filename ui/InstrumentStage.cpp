@@ -47,8 +47,8 @@ void InstrumentStage::resized()
 {
     // The longest and the widest of them fit, so that all are drawn at one size.
     const auto w = static_cast<float> (getWidth()), h = static_cast<float> (getHeight());
-    k_ = juce::jmax (0.01f, juce::jmin ((w - 32.0f) / 1185.0f, (h - 24.0f) / 408.0f));
-    ox_ = (w - 1168.0f * k_) * 0.5f + 240.0f * k_;
+    k_ = juce::jmax (0.01f, juce::jmin ((w - 32.0f) / 1222.0f, (h - 24.0f) / 408.0f));
+    ox_ = (w - 1222.0f * k_) * 0.5f + 230.0f * k_;
     oy_ = h * 0.5f;
 }
 

@@ -13,7 +13,7 @@ using Outline = std::vector<juce::Point<float>>; ///< closed, and drawn the same
 
 /** Round corners from (x, y, radius). Radius 0 is a sharp corner. */
 struct Corner { float x, y, r; };
-Outline cornered (std::initializer_list<Corner>);
+Outline cornered (const std::vector<Corner>&);
 /** A closed curve through the points. */
 Outline curved (std::initializer_list<juce::Point<float>>);
 Outline boxed (float x0, float y0, float x1, float y1);
@@ -45,6 +45,8 @@ struct Instrument
     float lowGauge = 3.1f, highGauge = 1.0f;       ///< as they are drawn
     Outline body, head;
     std::vector<Outline> holes;                    ///< through the body
+    Outline mouth;                                 ///< of a body that is a skull; or empty
+    std::vector<Outline> teeth;
     Outline slot, panel, plate;                    ///< an opening in the head, one with the circuit under it, a steel plate; or empty
     std::vector<Tuner> tuners;
     std::vector<Pickup> pickups;

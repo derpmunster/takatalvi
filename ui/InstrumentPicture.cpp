@@ -520,6 +520,67 @@ void stone (Graver& g, const Shape& shape)
     g.fill (flat, InstrumentPicture::ink);
 }
 
+/** Bone: level lines round the skull and its hollows, as frost would settle on it, and teeth. */
+void bone (Graver& g, const Instrument& inst, Shape shape)
+{
+    shape.holes.push_back (inst.mouth);
+    const Depth depth (shape);
+    const auto lump = [] (float x, float y, float wide, float high) { return std::exp (-juce::square (x / wide) - juce::square (y / high)); };
+    const Light light { depth, 22, 19, true, [&] (float, P p)
+    {
+        const float y = std::abs (p.y), brow = 846.0f + 0.36f * (y - 20.0f);
+        return 22.0f * std::sqrt (juce::jmax (0.0f, 1.0f - juce::square ((p.x - 905.0f) / 130.0f) - juce::square (p.y / 190.0f))) // the crown
+             + 13.0f * std::exp (-juce::square ((p.x - brow) / 12.0f)) * smoothstep (4, 18, y) * smoothstep (128, 96, y)
+             + 15.0f * lump (p.x - 746.0f, y - 114.0f, 26, 24) - 20.0f * lump (p.x - 698.0f, y - 86.0f, 20, 18)     // cheekbone, and what is hollow under it
+             - 15.0f * lump (p.x - 846.0f, y - 126.0f, 18, 20) + 8.0f * lump (p.x - 606.0f, y - 92.0f, 40, 14);       // temple and jaw
+    }, 1.5f, false };
+    const auto tone = [&] (P p) // the crown lies farther from the lamp than an instrument usually goes, and is what one should see
+    {
+        const float crown = smoothstep (800, 900, p.x), strings = smoothstep (760, 740, p.x) * smoothstep (66, 54, std::abs (p.y));
+        return std::pow (light (p) * (1.0f + 0.55f * crown) + 0.06f * crown, 1.5f) * (1.0f - 0.5f * strings);
+    };
+    constexpr float gap = 2.8f;
+    g.outline (shape, 1.4f);
+    juce::Path lines;
+    Graver::hatch (lines, depth.levels (2.2f, 190.0f, gap), depth, 0, gap, tone, { 1.15f, -0.01f, 0.86f });
+    g.fill (lines, InstrumentPicture::ink);
+
+    // The sockets are deep: the light still catches the far wall, and the rest is night.
+    juce::Path walls;
+    for (const auto& hole : inst.holes)
+    {
+        const Depth in ({ { hole }, {} });
+        const Light far { in, 26, -30, true, {}, 1.5f, false };
+        Graver::hatch (walls, in.levels (3.2f, 17.0f, 2.8f), in, 0, 2.8f, [&] (P p) { return std::pow (far (p), 2.0f) * smoothstep (18, 3, in.at (p)); }, { 0.75f });
+    }
+    g.fill (walls, InstrumentPicture::ink);
+
+    for (const auto& t : inst.teeth)
+    {
+        const Depth tooth ({ { t }, {} });
+        const Light shine { tooth, 5, 6, true, {}, 0.7f, false };
+        juce::Path enamel;
+        Graver::hatch (enamel, straight (tooth.area, 0, 1.5f), tooth, 0.9f, 1.5f, [&] (P p) { return std::pow (shine (p), 1.3f); }, { 1.0f });
+        g.outline (pathOf (t), 0.8f);
+        g.fill (enamel, InstrumentPicture::ink);
+    }
+
+    juce::Random r (13);
+    juce::Path cracks;
+    for (const auto& [from, angle, pieces] : { std::tuple { P (990, -34), 4.95f, 17 }, { P (926, -46), 5.6f, 7 }, { P (948, -40), 4.2f, 6 } })
+    {
+        Line l { from };
+        for (int i = 0; i < pieces; ++i) l.push_back (l.back() + P().getPointOnCircumference (between (r, 4, 10), angle + bell (r, 0, 0.55f)));
+        for (const auto& part : Graver::cut (l, depth, 0, 2.0f))
+        {
+            std::vector<float> widths;
+            for (std::size_t i = 0; i < part.size(); ++i) widths.push_back (4.4f - 3.6f * static_cast<float> (i) / static_cast<float> (part.size() - 1));
+            Graver::swell (cracks, part, widths);
+        }
+    }
+    g.fill (cracks, InstrumentPicture::night);
+}
+
 /** Raw wood: the lines are the grain. They rise in one flame and break at the sawn end. */
 void timber (Graver& g, const Shape& shape, float gap, bool body)
 {
@@ -956,7 +1017,7 @@ InstrumentPicture::InstrumentPicture (const Instrument& inst)
     keys (g, inst);
     switch (inst.kind)
     {
-        case InstrumentKind::Rhythm:     stone (g, head); stone (g, body); break;
+        case InstrumentKind::Rhythm:     stone (g, head); bone (g, inst, body); break;
         case InstrumentKind::Heavy:      timber (g, head, 2.6f, false); timber (g, body, 3.0f, true); break;
         case InstrumentKind::Clean:      snow (g, head, 3.6f); snow (g, body, 4.0f); break;
         case InstrumentKind::Industrial:
