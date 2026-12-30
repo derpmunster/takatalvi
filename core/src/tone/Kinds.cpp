@@ -16,7 +16,4 @@ std::unique_ptr<Processor> makeGuitarAmp (AmpKind kind)
 }
 std::unique_ptr<Processor> makeBassRig (BassRigKind kind) { return kind == BassRigKind::Clean ? tone::makeCleanBassRig() : makeDrivenBassRig(); }
 
-// The user's own cabinet is the modelled one until its own model is here.
-std::unique_ptr<Processor> makeImpulseCabinet (const Impulse&) { return makeGuitarCabinet(); }
-
 } // namespace tkt
