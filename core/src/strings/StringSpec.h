@@ -13,6 +13,8 @@ struct StringSpec
     double trimDb;      ///< evens out the strings over the first half second of an open note
 };
 
+enum class Hand { Pick, Finger, Slap };
+
 /** Places are shares of the open string from the bridge. Fades are in dB a second. */
 struct InstrumentSpec
 {
@@ -34,8 +36,15 @@ struct InstrumentSpec
     double palmFlesh;                   ///< and what the flesh takes off the start
 
     double click, thud, slap, winding;  ///< contact sounds against the stroke
+
+    Hand hand = Hand::Pick;             ///< what is left out below is the pick's
+    double hold = 0, rise = 0;          ///< seconds: a finger rests longer on the string, and lets it go little by little
+    double hammer = 0;                  ///< a blow gives partial n more than a pluck does: sqrt (1 + hammer n^2)
+    double tap = 1;                     ///< pitch of the click, against a pick's
 };
 
-extern const InstrumentSpec kTightHumbucker, kPickBass;
+/** Every kind of one instrument has the same strings and is as loud as the first. */
+extern const InstrumentSpec kTightHumbucker, kThickHumbucker, kClearPickup;
+extern const InstrumentSpec kPickBass, kFingerBass, kSlapBass;
 
 } // namespace tkt

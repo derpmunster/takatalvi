@@ -23,4 +23,56 @@ const InstrumentSpec kPickBass {
     .palmPull = 42, .palmPitch = 0.8, .palmMost = 1000, .palmFlesh = 0.6,
     .click = 0.05, .thud = 0.18, .slap = 0.05, .winding = 0.02 };
 
+static InstrumentSpec with (InstrumentSpec s, double place, double coils, double coilHz, double coilQ, double cableHz)
+{
+    s.pickupPlace = place;
+    s.pickupCoils = coils;
+    s.coilHz = coilHz;
+    s.coilQ = coilQ;
+    s.cableHz = cableHz;
+    return s;
+}
+
+// Two fat coils a little further from the bridge, with more wire on them: lower, rounder, and heavier on the cable.
+const InstrumentSpec kThickHumbucker = with (kTightHumbucker, 0.074, 0.034, 1900, 1.15, 1450);
+// One narrow coil half way to the neck, with little wire: it rings high up and the cable takes little.
+const InstrumentSpec kClearPickup = with (kTightHumbucker, 0.135, 0.004, 4200, 1.6, 5000);
+
+// The same bass under another hand. Fingers: fitted to a recorded one, docs/LICENSES.md. Slap: no recording, only physics.
+static InstrumentSpec fingers()
+{
+    auto s = kPickBass;
+    s.hand = Hand::Finger;
+    s.pickNear = 0.12;
+    s.pickSpan = 0.22;
+    s.pickHz = 330;
+    s.pickSlope = 0.8;
+    s.click = 0.03;
+    s.thud = 0.14;
+    s.winding = 0;
+    s.hold = 0.004;
+    s.rise = 0.012;
+    s.tap = 0.35;
+    return s;
+}
+
+static InstrumentSpec thumb()
+{
+    auto s = kPickBass;
+    s.hand = Hand::Slap;
+    s.pickNear = 0.22; // over the last frets
+    s.pickSpan = 0.14;
+    s.pickHz = 700;
+    s.pickSlope = 0.75;
+    s.click = 0.04;
+    s.thud = 0.3;
+    s.slap = 0.5;
+    s.winding = 0;
+    s.hammer = 0.05;
+    s.tap = 0.7;
+    return s;
+}
+
+const InstrumentSpec kFingerBass = fingers(), kSlapBass = thumb();
+
 } // namespace tkt
