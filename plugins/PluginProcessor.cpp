@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "Window.h"
+#include <string_view>
 
 static juce::String text (std::string_view s) { return juce::String::fromUTF8 (s.data(), static_cast<int> (s.size())); }
 

@@ -1,7 +1,14 @@
 #include "ParameterOrder.h"
 #include "Voices.h"
 #include <tkt/BoardText.h>
+#include <array>
+#include <atomic>
 #include <cstring>
+#include <limits>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
 
 // The native FL Studio shell: the same PluginProcessor as the VST3, driven through Image-Line's SDK.
 // Parameters, saved state, window and sound are the processor's. This file only translates.

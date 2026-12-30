@@ -2,6 +2,7 @@
 #include <BassLineData.h>
 #include <RiffData.h>
 #include <algorithm>
+#include <utility>
 
 /** A file that was compiled in, by its name. The tests see to it that all of them can be read. */
 template <typename Get>

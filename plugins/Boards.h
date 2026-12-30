@@ -1,8 +1,10 @@
 #pragma once
 #include "EngineKeeper.h"
 #include <BoardModel.h>
+#include <array>
 #include <atomic>
 #include <mutex>
+#include <vector>
 
 /** The orders of both boards: what the window shows, what the project keeps, what the engine plays, and the
     way back. Undo steps are not saved, and opening a project forgets them.

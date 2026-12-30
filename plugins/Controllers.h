@@ -1,7 +1,10 @@
 #pragma once
 #include <ControllerModel.h>
+#include <array>
 #include <atomic>
 #include <mutex>
+#include <string>
+#include <vector>
 #include <tkt/Handover.h>
 
 /** Which controller moves which parameter: what the window shows, what the project keeps, and what the audio thread

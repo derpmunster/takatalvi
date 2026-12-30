@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <tkt/ControllerText.h>
+#include <vector>
 
 /** What the window knows of the controllers that move parameters. PluginProcessor implements it; a sketch or a test
     may too. Window thread only. Sends a change message whenever a tie comes or goes, whoever changed it, and when

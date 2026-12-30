@@ -1,5 +1,6 @@
 #include <tkt/Hand.h>
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 namespace tkt {

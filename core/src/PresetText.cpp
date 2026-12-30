@@ -1,8 +1,10 @@
 #include <tkt/BoardText.h>
 #include <tkt/PresetText.h>
 #include <tkt/TextUtil.h>
+#include <array>
 #include <cmath>
 #include <set>
+#include <utility>
 
 namespace tkt {
 

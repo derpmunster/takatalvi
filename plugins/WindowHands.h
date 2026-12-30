@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_core/juce_core.h>
 #include <tkt/Engine.h>
+#include <array>
 
 /** What a hand does in the window, on its way to the audio thread, which plays it with the next block. The first
     five are for the window thread, and false if the audio thread has not come for a while. */

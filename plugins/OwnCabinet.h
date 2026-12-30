@@ -1,5 +1,6 @@
 #pragma once
 #include "EngineKeeper.h"
+#include <memory>
 #include <mutex>
 
 /** The user's own recording of a cabinet, which `cab_model` has as its last choice. The project keeps the audio

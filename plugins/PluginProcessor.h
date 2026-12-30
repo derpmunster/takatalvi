@@ -6,6 +6,10 @@
 #include "WindowHands.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <tkt/Engine.h>
+#include <array>
+#include <atomic>
+#include <memory>
+#include <vector>
 
 /** The shell between a host and tkt::Engine. Both plugins are this class; TKT_ENGINE_MODE, set in
     CMake, says which one. It holds no sound code.
