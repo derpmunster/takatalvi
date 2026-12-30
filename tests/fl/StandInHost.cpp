@@ -676,7 +676,7 @@ struct Shown
 {
     Channel& channel;
     void* frame;
-    explicit Shown (Channel& c, int w = 480, int h = 240) : channel (c), frame (window::openFrame (w, h)) { open(); }
+    explicit Shown (Channel& c, int w = 1180, int h = 740) : channel (c), frame (window::openFrame (w, h)) { open(); }
     ~Shown() { close(); window::closeFrame (frame); }
     void open() const { channel.plugin->Dispatcher (FPD_ShowEditor, 0, reinterpret_cast<intptr_t> (frame)); }
     void close() const { channel.plugin->Dispatcher (FPD_ShowEditor, 0, 0); }
@@ -695,9 +695,9 @@ void testWindow()
         window::positionOf (w.child(), w.frame, x, y);
         const int colours = coloursIn (w.child());
         say ("the window: ", size.width, " x ", size.height, " at ", x, ", ", y, " in FL's, ", colours, " colours");
-        check (window::isInside (w.child(), w.frame) && window::childrenOf (w.frame) == 1 && size.width >= 480 && x == 0 && y == 0, "the window opens inside FL's own window, in its corner");
+        check (window::isInside (w.child(), w.frame) && window::childrenOf (w.frame) == 1 && size.width >= 1180 && x == 0 && y == 0, "the window opens inside FL's own window, in its corner");
         check (colours > 10, "and draws itself");
-        const double scale = size.width / 480.0;
+        const double scale = size.width / 1180.0; // the window is drawn 1180 wide, and larger with the screen's own scale
         const auto at = [&] (double v) { return static_cast<int> (std::lround (v * scale)); };
 
         step = "moving a slider in the window";
@@ -706,9 +706,9 @@ void testWindow()
         window::pump (0.1);
         host.changes = 0;
         window::giveKeys (w.frame);
-        window::mouse (w.child(), window::Mouse::Down, at (300), at (210));
-        window::mouse (w.child(), window::Mouse::Drag, at (200), at (210));
-        window::mouse (w.child(), window::Mouse::Up, at (200), at (210));
+        window::mouse (w.child(), window::Mouse::Down, at (1080), at (24));
+        window::mouse (w.child(), window::Mouse::Drag, at (1000), at (24));
+        window::mouse (w.child(), window::Mouse::Up, at (1000), at (24));
         window::pump (0.1);
         say ("a drag in the window: ", host.changes.load(), " changes, parameter ", host.lastChanged.load(), " at ", host.lastValue.load(), ", hint \"", host.hint, "\"");
         check (host.changes > 0 && host.lastChanged == 0 && host.lastValue == c.get (0) && c.get (0) < 40000, "a control moved in the window moves the parameter, and FL is told");
@@ -738,8 +738,10 @@ void testWindow()
 
         step = "asking for FL's menu";
         host.menus = 0;
-        window::mouse (w.child(), window::Mouse::RightDown, at (200), larger.height - at (30));
-        window::mouse (w.child(), window::Mouse::RightUp, at (200), larger.height - at (30));
+        const double zoom = std::min (larger.width / 1180.0, larger.height / 740.0);
+        const int outputX = larger.width - static_cast<int> (150 * zoom), outputY = static_cast<int> (24 * zoom); // the output level, at the right of the top bar
+        window::mouse (w.child(), window::Mouse::RightDown, outputX, outputY);
+        window::mouse (w.child(), window::Mouse::RightUp, outputX, outputY);
         window::pump (0.3);
         say ("FL was asked for ", host.menus.load(), " entries");
         check (host.menus > 3, "a right click on a control asks FL for its own menu");
@@ -789,7 +791,7 @@ void testWindow()
     {
         auto one = std::make_unique<Channel>();
         Channel two;
-        auto* first = window::openFrame (480, 240);
+        auto* first = window::openFrame (1180, 740);
         one->plugin->Dispatcher (FPD_ShowEditor, 0, reinterpret_cast<intptr_t> (first));
         const Shown second (two);
         window::pump (0.2);
@@ -857,7 +859,7 @@ void testThreads()
         return text;
     };
     int moved = 0;
-    void* frame = window::available() ? window::openFrame (480, 240) : nullptr;
+    void* frame = window::available() ? window::openFrame (1180, 740) : nullptr;
     for (int i = 0; i < 60; ++i)
     {
         if (frame != nullptr) c.plugin->Dispatcher (FPD_ShowEditor, 0, i % 2 == 0 ? reinterpret_cast<intptr_t> (frame) : 0);
