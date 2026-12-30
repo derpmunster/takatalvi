@@ -84,7 +84,6 @@ TEST ("allocation", "1000 changes of kinds, takes, lock, riffs and boards during
     if (! one || ! two || ! line) return;
 
     // The same notes twice, the second time with the changes.
-    std::array<std::size_t, 2> clicks {};
     for (const bool changing : { false, true })
     {
         const auto e = createEngine (Engine::Mode::Instrument);
@@ -104,7 +103,13 @@ TEST ("allocation", "1000 changes of kinds, takes, lock, riffs and boards during
                 const auto choose = [&] (ParamId p) { e->setParam (p, std::floor (rng.uniform() * static_cast<float> (paramInfo (p).steps))); };
                 switch (static_cast<int> (rng.uniform() * 12))
                 {
-                    case 0: e->setRiff (rng.uniform() < 0.1f ? nullptr : rng.uniform() < 0.5f ? &*one : &*two, rng.uniform() < 0.5f ? &*line : nullptr); break;
+                    case 0:
+                    {
+                        const auto* bass = rng.uniform() < 0.5f ? &*line : nullptr; // one after the other, or each compiler plays something else
+                        const auto* guitar = rng.uniform() < 0.1f ? nullptr : rng.uniform() < 0.5f ? &*one : &*two;
+                        e->setRiff (guitar, bass);
+                        break;
+                    }
                     case 1: e->setBoard (BoardKind::Guitar, randomBoard (rng, false)); break;
                     case 2: e->setBoard (BoardKind::Bass, randomBoard (rng, true)); break;
                     case 3:
@@ -142,16 +147,30 @@ TEST ("allocation", "1000 changes of kinds, takes, lock, riffs and boards during
             l.insert (l.end(), blockL.begin(), blockL.end());
             r.insert (r.end(), blockR.begin(), blockR.end());
         }
-        clicks[changing ? 1 : 0] = measure::clicks (l, 48000).size() + measure::clicks (r, 48000).size();
+        // The sound is so distorted that some of its own edges count as breaks: 7 to 115 in 40 such runs, 22 without any
+        // change. A click of ours comes at the same time after each change that makes it, and theirs come at any time.
+        constexpr int apart = 6 * 256;
+        std::array<int, 12> after {};
+        int breaks = 0;
+        for (const auto* side : { &l, &r })
+            for (const auto& c : measure::clicks (*side, 48000))
+            {
+                const int sample = static_cast<int> (std::lround (c.seconds * 48000));
+                ++after[static_cast<std::size_t> ((sample + 256) % apart * 12 / apart)];
+                ++breaks;
+            }
         CHECK_NEAR (changing ? "with 1000 changes: allocations" : "without changes: allocations", allocated, 0, 0);
         CHECK (bad == 0 && e->droppedEvents() == 0 && e->latencySamples() == latency && changes == (changing ? 1000 : 0));
-        std::cout << "    strokes " << strings.strokes << ", peak " << measure::samplePeakDb (l) << " dBFS, breaks in the wave " << clicks[changing ? 1 : 0] << "\n";
+        std::cout << "    strokes " << strings.strokes << ", peak " << measure::samplePeakDb (l) << " dBFS, breaks in the wave " << breaks << "\n";
+        if (changing)
+        {
+            const double each = breaks / 12.0;
+            CHECK_NEAR ("most breaks at one time after a change", *std::max_element (after.begin(), after.end()), 0, each + 4 * std::sqrt (each) + 3); // one break often counts left and right
+        }
 
         for (int key = 0; key < Engine::kRiffKeys; ++key) e->noteOff (0, key);
         for (int key = 40; key < 47; ++key) e->noteOff (0, key);
         for (int i = 0; i < 20; ++i) e->process (blockL.data(), blockR.data(), 256, {});
         CHECK_NEAR ("strings still held at the end", strings.count(), 0, 0);
     }
-    // The sharpest pick strokes of the riff are among them, so that there are some without any change.
-    CHECK (clicks[1] <= clicks[0]);
 }

@@ -152,7 +152,7 @@ void InstrumentStage::strum (bool up, float speed, float position)
 bool InstrumentStage::keyPressed (const juce::KeyPress& key)
 {
     using juce::KeyPress;
-    if (key.getModifiers().isCommandDown() || key.getModifiers().isAltDown())
+    if (key.getModifiers().isCommandDown() || key.getModifiers().isCtrlDown() || key.getModifiers().isAltDown()) // two keys on a Mac, one elsewhere
         return false;
     setShift (key.getModifiers().isShiftDown());
     const int k = key.getKeyCode();

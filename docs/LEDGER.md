@@ -125,3 +125,8 @@ What to listen for: Routa, sudden silence between chugs. Paine, full chugs with 
 - **Tests that failed by chance, not the plugin:** the board test on Windows looked whether all changes were over while the random playing had just begun one (3 to 4 in 100 block ends). It now lets the engine settle first. Two test programs at once could share a folder of presets; each has its own now.
 - With the presets in: strict plugin test passes on both VST3s, the Windows version passes all 87 checks of the stand-in FL Studio under Wine with 0 KB kept per window, and the address and undefined-behaviour checks find nothing in the preset, plugin, render and allocation tests.
 - **Two faults that only a Mac has**, in phase 3 since before the presets: a comparison of `size_t` with `uint64_t`, and our `ui/Strings.h`, which a Mac takes for the system's `strings.h`. `tools/mac_types.py` finds both kinds on Linux in a minute.
+- **Two more on the Mac:** Ctrl and an arrow strummed the guitar, though those keys are the system's there. Fixed. The test for clicks during 1000 changes compared two random performances, and another compiler draws them in another order. In 40 such runs the 1507 breaks that the detector finds come at any time after a change (chi-square 13.0, limit 19.7), so they are edges of the distorted sound and not ours. The test now asks whether breaks gather at one time after a change; it notices 10 clicks planted in 1000 changes.
+
+## Listening point 2: the look
+
+2026-12-30, the owner's words: "Frost engraving, but let's shape the guitar closer to the shape of a skull".

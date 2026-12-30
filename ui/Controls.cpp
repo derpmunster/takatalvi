@@ -382,7 +382,7 @@ bool Knob::keyPressed (const juce::KeyPress& key)
     using juce::KeyPress;
     if (showParameterMenu (*this, key, parameter_, [this] { reset(); }))
         return true;
-    if (key.getModifiers().isCommandDown() || key.getModifiers().isAltDown())
+    if (key.getModifiers().isCommandDown() || key.getModifiers().isCtrlDown() || key.getModifiers().isAltDown())
         return false;
     const double step = key.getModifiers().isShiftDown() ? 0.01 : 0.05;
     const int k = key.getKeyCode();
