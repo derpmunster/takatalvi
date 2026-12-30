@@ -291,6 +291,18 @@ LevelBar::LevelBar (juce::RangedAudioParameter& p) : Slider (LinearHorizontal, N
     attachment_ = std::make_unique<juce::SliderParameterAttachment> (p, *this);
 }
 
+juce::Rectangle<float> LevelBar::track() const
+{
+    const auto area = getLocalBounds().toFloat().withTrimmedLeft (52.0f).withTrimmedRight (62.0f).reduced (4.0f, 0.0f);
+    return area.withSizeKeepingCentre (area.getWidth(), 4.0f);
+}
+
+void LevelBar::resized()
+{
+    Slider::resized();
+    setMouseDragSensitivity (juce::jmax (1, juce::roundToInt (track().getWidth()))); // the handle stays under the finger
+}
+
 void LevelBar::mouseDown (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu()) showParameterMenu (*this, e, parameter_, [this] { setValue (parameter_.convertFrom0to1 (parameter_.getDefaultValue()), juce::sendNotificationSync); });
@@ -308,7 +320,7 @@ void LevelBar::paint (juce::Graphics& g)
     auto area = getLocalBounds().toFloat();
     write (g, parameter_.getName (64), area.removeFromLeft (52.0f), font (13.0f), colours::dim);
     write (g, shownValue (parameter_, getValue()), area.removeFromRight (62.0f), font (13.0f), colours::frost, juce::Justification::centredRight);
-    const auto bar = area.reduced (4.0f, 0.0f).withSizeKeepingCentre (area.getWidth() - 8.0f, 4.0f);
+    const auto bar = track();
     g.setColour (colours::line);
     g.fillRoundedRectangle (bar, 2.0f);
     const float x = bar.getX() + bar.getWidth() * static_cast<float> (valueToProportionOfLength (getValue()));

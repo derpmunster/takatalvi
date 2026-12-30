@@ -102,8 +102,11 @@ class LevelBar final : public juce::Slider
 public:
     explicit LevelBar (juce::RangedAudioParameter&);
     void paint (juce::Graphics&) override;
+    void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
+
+    juce::Rectangle<float> track() const; ///< between the name and the number
 
 private:
     juce::RangedAudioParameter& parameter_;

@@ -383,6 +383,17 @@ TEST ("ui", "a knob: drag, fine drag, wheel, keys and double click")
     knob.keyPressed (KeyPress (KeyPress::endKey));
     CHECK (ui::shownValue (p, 1.0) == "10" && ui::shownValue (p, 0.55) == "5.5" && ui::shownValue (p, 0.0) == "0.0" && knob.getTextFromValue (knob.getValue()) == "10");
 
+    ui::LevelBar bar (p);
+    d.view.addAndMakeVisible (bar);
+    bar.setBounds (400, 200, 260, 28);
+    p.setValueNotifyingHost (0.5f);
+    const auto middle = bar.getPosition() + bar.track().getCentre().roundToInt();
+    d.grab (middle);
+    CHECK (d.held == &bar);
+    d.drag (middle.translated (-36, 0));
+    d.let();
+    CHECK_NEAR ("the handle of a level bar stays under the finger", (0.5 - p.getValue()) * bar.track().getWidth(), 36.0, 0.6);
+
     auto* mode = d.model.parameters().getParameter ("ped_pakkanen_1_mode");
     tile.modeSwitch()->clicked();
     CHECK (mode->getValue() > 0.5f && tile.modeSwitch()->mode() == 1 && tile.modeSwitch()->getTitle() == "Pakkanen mode: Bite");
