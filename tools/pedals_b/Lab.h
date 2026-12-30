@@ -345,4 +345,67 @@ inline double foreign (const Buffer& x, const Buffer& y)
     return 10 * std::log10 (std::max (1e-12, (all - own) / all));
 }
 
+//==============================================================================
+/** What a room makes of one click: only its answer, on one side. */
+inline Buffer answer (Processor& room, int rate, double seconds)
+{
+    auto s = silence (seconds, rate);
+    s.l[0] = s.r[0] = s.clean[0] = 1.0f;
+    return through (room, s).l;
+}
+/** Seconds that a sound takes to fall by 60 dB, from its fall between -5 and -35 dB, in one band. */
+inline double fallTime (const Buffer& x, int rate, double low, double high)
+{
+    const auto size = measure::nextPowerOfTwo (2 * x.size());
+    std::vector<std::complex<double>> f (size);
+    for (std::size_t i = 0; i < x.size(); ++i) f[i] = x[i];
+    measure::fft (f);
+    for (std::size_t k = 0; k < size; ++k)
+    {
+        const double hz = static_cast<double> (std::min (k, size - k)) * rate / static_cast<double> (size);
+        if (hz < low || hz > high) f[k] = 0;
+    }
+    measure::fft (f, true);
+    std::vector<double> left (x.size() + 1, 0.0); // the energy still to come
+    for (std::size_t i = x.size(); i-- > 0;) left[i] = left[i + 1] + std::norm (f[i]);
+    std::size_t a = 0, b = 0;
+    while (a < x.size() && left[a] > left[0] * std::pow (10, -0.5)) ++a;
+    while (b < x.size() && left[b] > left[0] * std::pow (10, -3.5)) ++b;
+    return 2.0 * static_cast<double> (b - a) / rate;
+}
+/** Seconds until the answer is as dense as noise: the first time that the share of samples that stand out of a
+    20 ms window is nine tenths of what it is in noise. */
+inline double denseAfter (const Buffer& x, int rate)
+{
+    const auto n = at (0.020, rate);
+    for (std::size_t a = 0; a + n < x.size(); a += n / 10)
+    {
+        double power = 0;
+        for (std::size_t i = a; i < a + n; ++i) power += static_cast<double> (x[i]) * x[i] / static_cast<double> (n);
+        if (power < 1e-16) continue;
+        std::size_t out = 0;
+        for (std::size_t i = a; i < a + n; ++i) out += static_cast<double> (x[i]) * x[i] > power;
+        if (static_cast<double> (out) / static_cast<double> (n) > 0.9 * 0.3173) return (static_cast<double> (a) + static_cast<double> (n) / 2) / rate;
+    }
+    return 1e9;
+}
+/** How far the strongest tone of a stretch stands over the tones around it, dB, 200 Hz to 4 kHz. Noise that dies at
+    the same pace gives 9 to 12. */
+inline double ringing (const Buffer& x, int rate, double from, double seconds)
+{
+    const auto start = at (from, rate), n = at (seconds, rate);
+    std::vector<std::complex<double>> f (2 * measure::nextPowerOfTwo (n));
+    for (std::size_t i = 0; i < n && start + i < x.size(); ++i) f[i] = x[start + i] * (0.5 - 0.5 * std::cos (2 * std::numbers::pi * static_cast<double> (i) / static_cast<double> (n)));
+    measure::fft (f);
+    const double bin = rate / static_cast<double> (f.size());
+    std::vector<double> sum (f.size() / 2 + 1, 0.0);
+    for (std::size_t k = 0; k < f.size() / 2; ++k) sum[k + 1] = sum[k] + std::norm (f[k]);
+    const auto reach = static_cast<std::size_t> (100 / bin);
+    double most = 0;
+    for (auto k = static_cast<std::size_t> (200 / bin); k < static_cast<std::size_t> (4000 / bin); ++k)
+        if (const double around = (sum[k + reach + 1] - sum[k - reach]) / static_cast<double> (2 * reach + 1); around > 1e-9 * sum.back() / static_cast<double> (sum.size())) // the rest has died away
+            most = std::max (most, std::norm (f[k]) / around);
+    return 10 * std::log10 (most);
+}
+
 } // namespace tkt::lab

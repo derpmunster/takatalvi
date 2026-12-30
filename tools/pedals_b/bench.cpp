@@ -4,6 +4,7 @@
 //   rates [pedal]      whether they sound the same at every rate
 //   wav <folder>       the riff through every pedal and mode at its defaults, after the amp
 //   kide               how much of the pitch the crusher leaves
+//   usva               decay, density and ringing of the room over its range
 //   set <pedal> <mode> [knob=value ...]   the same figures for one setting
 #include "Lab.h"
 #include "measure/Wav.h"
@@ -133,6 +134,30 @@ static void kide()
         }
 }
 
+static void usva()
+{
+    std::printf ("size decay | wanted s | falls in s at 250-500, 500-1k, 1-2k, 2-4k, 4-8k | dense after ms | ringing dB at 0.3 and 0.8 of the fall | noise the same | riff: wet level re dry before, after the amp\n");
+    for (const double size : { 0.0, 0.45, 1.0 })
+        for (const double decay : { 0.0, 0.4, 0.7, 1.0 })
+        {
+            const double wanted = 0.2 * std::exp2 (6.6 * decay), length = std::min (12.0, 1.3 * wanted + 0.3);
+            const std::vector<Knob> knobs { { 0, size }, { 1, decay }, { 3, 0 }, { 4, 1 } };
+            const auto x = answer (*pedal (PedalType::Usva, 48000, knobs), 48000, length);
+            auto n = noise (0.1, length, 48000).l;
+            for (std::size_t i = 0; i < n.size(); ++i) n[i] *= static_cast<float> (std::pow (10, -3.0 * static_cast<double> (i) / 48000 / wanted));
+            std::printf ("%4.2f %4.1f | %5.2f |", size, decay, wanted);
+            for (const double hz : { 250., 500., 1000., 2000., 4000. }) std::printf (" %5.2f", fallTime (x, 48000, hz, 2 * hz));
+            const double window = std::min (1.0, 0.4 * wanted), late = std::min (0.8 * wanted, length - window);
+            std::printf (" | %4.0f | %4.1f %4.1f | %4.1f %4.1f |", 1000 * denseAfter (x, 48000), ringing (x, 48000, 0.3 * wanted, window), ringing (x, 48000, late, window), ringing (n, 48000, 0.3 * wanted, window), ringing (n, 48000, late, window));
+            for (const bool after : { false, true })
+            {
+                const auto& in = after ? places (riff, 48000).after : places (riff, 48000).before;
+                std::printf (" %+5.1f", levelChange (in, through (*pedal (PedalType::Usva, 48000, knobs), in)));
+            }
+            std::printf ("\n");
+        }
+}
+
 int main (int argc, char** argv)
 {
     riff = argc > 1 ? argv[1] : "";
@@ -140,6 +165,7 @@ int main (int argc, char** argv)
     if (what == "survey") survey();
     else if (what == "rates") rates (argc > 3 ? argv[3] : "");
     else if (what == "kide") kide();
+    else if (what == "usva") usva();
     else if (what == "cpu") cpu (argc > 3 ? std::atoi (argv[3]) : 48000);
     else if (what == "wav" && argc > 3)
     {

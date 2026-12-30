@@ -14,7 +14,7 @@ const std::string riffFile = std::string (TKT_TEST_DATA) + "/../../content/riffs
 const Places& riff (int rate = 48000) { return places (riffFile, rate, 2, 0.5); }
 
 struct Voice { PedalType type; int mode; };
-constexpr std::array mine { PedalType::Kide, PedalType::Avanto, PedalType::Tuisku, PedalType::Revontuli, PedalType::Napa, PedalType::Kaiku };
+constexpr std::array mine { PedalType::Kide, PedalType::Avanto, PedalType::Tuisku, PedalType::Revontuli, PedalType::Napa, PedalType::Kaiku, PedalType::Usva };
 /** All of them, or the one named in TKT_PEDAL while working on it. */
 std::vector<PedalType> chosen()
 {
@@ -642,5 +642,67 @@ TEST ("pedals_b", "Kaiku: echoes on the beat, darker each time, and behind the p
         CHECK (level (out, 8, 10) < 3);
         CHECK (level (out, 19, 20) < level (out, 11, 12));
         CHECK (level (out, 19, 20) > -40);
+    }
+}
+
+TEST ("pedals_b", "Usva: a dense dark room without a ring, and a sound that stands still")
+{
+    enum { Size, Decay, Tone, Delay, Blend };
+    // One click in a room that is heard alone: how long, how dense, and whether one tone outlives the others
+    struct Room { double size, decay, dense; };
+    for (const auto& room : { Room { 0, 0, 0.03 }, { 0.45, 0.4, 0.05 }, { 1, 0.4, 0.2 }, { 1, 0.7, 0.15 } })
+    {
+        const double wanted = 0.2 * std::exp2 (6.6 * room.decay), length = 1.4 * wanted + 0.3;
+        const std::string name = "size " + std::to_string (room.size).substr (0, 4) + ", decay " + std::to_string (room.decay).substr (0, 4) + ": ";
+        std::vector<double> falls;
+        for (const int rate : { 48000, 44100, 192000 })
+        {
+            if (rate != 48000 && room.decay != 0.4) continue;
+            const auto x = answer (*pedal (PedalType::Usva, rate, { { Size, room.size }, { Decay, room.decay }, { Delay, 0 }, { Blend, 1 } }), rate, length);
+            falls.push_back (fallTime (x, rate, 1000, 2000));
+            if (rate != 48000) continue;
+            auto hiss = noise (0.1, length, rate).l;
+            for (std::size_t i = 0; i < hiss.size(); ++i) hiss[i] *= static_cast<float> (std::pow (10, -3.0 * static_cast<double> (i) / rate / wanted));
+            const double window = std::min (1.0, 0.4 * wanted), ring = ringing (x, rate, 0.6 * wanted, window), plain = ringing (hiss, rate, 0.6 * wanted, window);
+            if (room.decay > 0) CHECK_NEAR (name + "seconds to fall by 60 dB at 500 Hz to 1 kHz, against " + std::to_string (wanted), fallTime (x, rate, 500, 1000) / wanted, 1, 0.12);
+            if (room.decay > 0) CHECK_NEAR (name + "and at 2 to 4 kHz, share of that", fallTime (x, rate, 2000, 4000) / wanted, 0.55, 0.15);
+            CHECK_NEAR (name + "ms until it is as dense as noise", 1000 * denseAfter (x, rate), 0, 1000 * room.dense);
+            std::cout << "    " << name << "strongest tone " << ring << " dB over its neighbours, in noise " << plain << "\n";
+            CHECK (ring < plain + 4);
+        }
+        for (const double x : falls) CHECK_NEAR (name + "the same fall at every rate, share", x / falls[0], 1, 0.1);
+    }
+
+    // The untouched sound is untouched: to the bit until the first reflection, and then the room only adds to it.
+    const auto& in = riff().after;
+    const auto normal = through (*pedal (PedalType::Usva, 48000), in), wet = through (*pedal (PedalType::Usva, 48000, { { Blend, 1 } }), in);
+    CHECK (std::equal (in.l.begin(), in.l.begin() + 300, normal.l.begin()));
+    double error = 0;
+    for (std::size_t i = 0; i < in.size(); ++i) error = std::max<double> (error, std::abs (normal.l[i] - in.l[i] - std::pow (0.5, 1.5) * wet.l[i]));
+    CHECK_NEAR ("the default is the untouched sound plus the room, largest error", error, 0, 1e-5);
+    CHECK_NEAR ("the room under the riff at the default, dB", level (wet) + db (std::pow (0.5, 1.5)) - level (in), -10, 3);
+    CHECK (band (wet, 25, 70) - band (in, 25, 70) < -8);
+    CHECK_NEAR ("likeness of the sides of the room alone", likeness (wet, 300, 6000), 0, 0.25);
+
+    // Frozen while it plays on: what rang at that moment stays as it is, and nothing is added. Then it is let go.
+    {
+        auto longer = in;
+        for (auto* x : { &longer.l, &longer.r, &longer.clean }) x->resize (48000 * 34, 0.0f);
+        Run run;
+        run.turns = { { 96000, 5, 1.0f }, { 48000 * 30, 5, 0.0f } };
+        const auto out = through (*pedal (PedalType::Usva, 48000, { { Blend, 1 } }), longer, run);
+        const double first = level (out, 5, 7);
+        std::cout << "    frozen: " << first - level (in) << " dB re the riff\n";
+        for (const double t : { 7., 12., 20., 28. }) CHECK_NEAR ("frozen for " + std::to_string (static_cast<int> (t) - 2) + " s, change in dB", level (out, t, t + 2) - first, 0, 1);
+        CHECK_NEAR ("let go, a second later, dB", level (out, 31, 31.5) - first, -45, 15);
+
+        // Switched on in silence it catches the first thing that is played, and then no more.
+        const auto caught = through (*pedal (PedalType::Usva, 48000, { { Blend, 1 } }, 1), longer);
+        CHECK_NEAR ("caught at the start: 20 s later, change in dB", level (caught, 27, 29) - level (caught, 5, 7), 0, 1);
+        CHECK (level (caught, 5, 7) > level (in) - 12);
+        auto again = longer;
+        for (auto i = at (10, 48000); i < at (14, 48000); ++i) again.l[i] = again.r[i] = again.clean[i] = in.l[i - at (10, 48000)];
+        const auto held = through (*pedal (PedalType::Usva, 48000, { { Blend, 1 } }, 1), again);
+        CHECK_NEAR ("and what is played later does not get in, dB", level (held, 20, 22) - level (caught, 20, 22), 0, 0.01);
     }
 }
