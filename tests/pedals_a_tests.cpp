@@ -14,7 +14,7 @@ using namespace tkt::bench;
 
 namespace {
 
-constexpr std::array kMine { PedalType::Routa, PedalType::Paine, PedalType::Isku, PedalType::Pakkanen };
+constexpr std::array kMine { PedalType::Routa, PedalType::Paine, PedalType::Isku, PedalType::Pakkanen, PedalType::Ahjo };
 
 struct Case { PedalType type; int mode; };
 std::vector<Case> cases()
@@ -371,4 +371,31 @@ TEST ("pedals_a", "Pakkanen takes the mud out of the amp behind it")
         std::cout << "    second harmonic, " << (mode ? "Bite" : "Tight") << ": " << second << " dB\n";
         CHECK (mode ? second > -30 : second < -80);
     }
+}
+
+TEST ("pedals_a", "Ahjo works without an amp, and the saw's equaliser stands behind the clipping")
+{
+    const auto share = [] (const Buffer& x, double from, double to) { return 10 * std::log10 (std::pow (10, measure::levelBelow (x, 48000, to) / 10) - std::pow (10, measure::levelBelow (x, 48000, from) / 10)) - rms (x); };
+    const auto play = [] (int mode, Knobs more) { return pedal (PedalType::Ahjo, with ({ PedalType::Ahjo, mode }, more), { guitar(), guitar() }, guitar(), 48000).l; };
+    // Straight from the strings: a bottom, a middle and a top, as behind an amp and a cabinet.
+    const auto forge = play (0, {});
+    const auto& amped = behindTheAmp().l;
+    for (const auto& [from, to] : { std::pair { 80.0, 320.0 }, { 320.0, 1250.0 }, { 1250.0, 5000.0 }, { 5000.0, 12000.0 } })
+        CHECK_NEAR ("Forge, share of " + std::to_string (static_cast<int> (from)) + " to " + std::to_string (static_cast<int> (to)) + " Hz against amp and cabinet, dB", share (forge, from, to) - share (amped, from, to), 0, 5);
+    // The gain holds a note up: 0.3 s after a stroke the string has lost more than the pedal.
+    std::vector<Note> notes;
+    for (int i = 0; i < 6; ++i) notes.push_back ({ 0.5 * i, 0, 0, 0.7f, 0.9f });
+    const auto x = strings (notes, 3, 48000);
+    const auto tail = [] (const Buffer& b) { double sum = 0; for (int i = 2; i < 6; ++i) sum += (rms (b, 0.5 * i + 0.285, 0.5 * i + 0.315) - rms (b, 0.5 * i, 0.5 * i + 0.05)) / 4; return sum; };
+    for (const int mode : { 0, 1 })
+    {
+        const double in = tail (x), out = tail (pedal (PedalType::Ahjo, with ({ PedalType::Ahjo, mode }), { x, x }, x, 48000).l);
+        std::cout << "    " << (mode ? "Saw" : "Forge") << ", 0.3 s after a stroke: in " << in << ", out " << out << " dB\n";
+        CHECK (out > in + 1.5);
+    }
+    // Ahead of the clipping, 14 dB of equaliser would be squashed to a few.
+    const int mid = knobOf (PedalType::Ahjo, "mid");
+    const double range = share (play (1, { { mid, 1.0f } }), 900, 1400) - share (play (1, { { mid, 0.0f } }), 900, 1400);
+    std::cout << "    Saw, 900 to 1400 Hz from one end of Mid to the other: " << range << " dB of the whole\n";
+    CHECK (range > 11);
 }
