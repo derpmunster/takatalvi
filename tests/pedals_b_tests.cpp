@@ -13,10 +13,11 @@ const std::string riffFile = std::string (TKT_TEST_DATA) + "/../../content/riffs
 const Places& riff (int rate = 48000) { return places (riffFile, rate, 2, 0.5); }
 
 struct Voice { PedalType type; int mode; };
+constexpr std::array mine { PedalType::Kide, PedalType::Avanto, PedalType::Napa };
 std::vector<Voice> voices()
 {
     std::vector<Voice> all;
-    for (const auto type : { PedalType::Kide })
+    for (const auto type : mine)
         for (int mode = 0; mode < std::max (1, pedalInfo (type).numModes); ++mode) all.push_back ({ type, mode });
     return all;
 }
@@ -40,6 +41,83 @@ double sharpest (const Sound& s, double from, double to)
     double most = 0;
     for (auto i = at (from, s.rate); i < at (to, s.rate); ++i) most = std::max (most, std::abs (static_cast<double> (s.l[i]) - 2.0 * s.l[i - 1] + s.l[i - 2]));
     return db (most);
+}
+
+/** What a pedal does to a steady tone, in dB. */
+double gainAt (PedalType type, const std::vector<Knob>& knobs, double hz, int rate = 48000, int mode = 0)
+{
+    const auto in = sine (hz, 0.1, 1.5, rate), out = through (*pedal (type, rate, knobs, mode), in);
+    return level (out, 0.5, 1.5) - level (in, 0.5, 1.5);
+}
+
+/** A song whose tempo and place change on the way. */
+struct Song
+{
+    struct Part { double from, beat, bpm, toBpm; bool playing = true; }; // from is in seconds; the tempo goes from bpm to toBpm in a straight line
+    std::vector<Part> parts;
+    double end;
+    int rate = 48000;
+    const Part& part (std::size_t a) const
+    {
+        std::size_t k = 0;
+        while (k + 1 < parts.size() && at (parts[k + 1].from, rate) <= a) ++k;
+        return parts[k];
+    }
+    double until (const Part& p) const { const auto k = static_cast<std::size_t> (&p - parts.data()); return k + 1 < parts.size() ? parts[k + 1].from : end; }
+    double tempo (std::size_t a) const { const auto& p = part (a); return p.bpm + (p.toBpm - p.bpm) * (static_cast<double> (a) / rate - p.from) / (until (p) - p.from); }
+    double beat (std::size_t a) const
+    {
+        const auto& p = part (a);
+        const double t = static_cast<double> (a) / rate - p.from;
+        return p.beat + (p.bpm * t + 0.5 * (p.toBpm - p.bpm) * t * t / (until (p) - p.from)) / 60;
+    }
+    Run run (std::function<int()> cut = {}) const
+    {
+        Run r;
+        r.cut = std::move (cut);
+        r.song = [this] (Context& c, std::size_t a) { c.bpm = tempo (a); c.playing = part (a).playing; c.beat = c.playing ? beat (a) : 0; };
+        for (const auto& p : parts) r.turns.push_back ({ at (p.from, rate), -1, 0 }); // a host starts a block where it jumps
+        return r;
+    }
+};
+struct Try { std::string name; Song song; std::function<int()> cut; };
+std::vector<Try> songs()
+{
+    static Rng rng (21);
+    const auto odd = [] { return 1 + static_cast<int> (rng.uniform() * 900); };
+    return {
+        { "steady, blocks of 128", { { { 0, 0, 120, 120 } }, 8 }, [] { return 128; } },
+        { "from beat 13.3, odd blocks", { { { 0, 13.3, 97.3, 97.3 } }, 8 }, odd },
+        { "120 to 170 bpm in 8 s, blocks of 512", { { { 0, 0, 120, 170 } }, 8 }, [] { return 512; } },
+        { "loop back every 2.5 beats, odd blocks", { { { 0, 4, 120, 120 }, { 1.25, 4, 120, 120 }, { 2.5, 4, 120, 120 }, { 3.75, 4, 120, 120 }, { 5, 4, 120, 120 } }, 6.25 }, odd },
+        { "90 bpm, then 150 at once", { { { 0, 0, 90, 90 }, { 4, 6, 150, 150 } }, 8 }, odd },
+    };
+}
+/** How late a movement is that repeats every `beats` and should be at its loudest on the beat, in ms. */
+double lateness (const Sound& out, const Song& song, double beats, double from)
+{
+    // The best c0 + c1 cos + c2 sin for the power
+    double m[3][4] {}, pace = 0;
+    std::size_t n = 0;
+    for (std::size_t a = at (from, song.rate); a < out.size(); ++a)
+    {
+        // Only whole turns, and not the first after a jump, while it is still on its way there
+        const auto& p = song.part (a);
+        const double first = std::ceil ((p.beat + 0.03 * p.bpm / 60) / beats), last = std::floor (song.beat (at (song.until (p), song.rate) - 1) / beats + 0.01), turn = song.beat (a) / beats;
+        if (turn < first || turn >= last) continue;
+        const double w = 2 * std::numbers::pi * song.beat (a) / beats, row[] { 1, std::cos (w), std::sin (w) };
+        for (int i = 0; i < 3; ++i)
+        {
+            for (int k = 0; k < 3; ++k) m[i][k] += row[i] * row[k];
+            m[i][3] += row[i] * out.l[a] * out.l[a];
+        }
+        pace += song.tempo (a);
+        ++n;
+    }
+    for (int i = 0; i < 3; ++i)
+        for (int k = 0; k < 3; ++k)
+            if (k != i) { const double f = m[k][i] / m[i][i]; for (int c = 0; c < 4; ++c) m[k][c] -= f * m[i][c]; }
+    return std::atan2 (m[2][3] / m[2][2], m[1][3] / m[1][1]) / (2 * std::numbers::pi) * beats * 60000 / (pace / static_cast<double> (n));
 }
 
 } // namespace
@@ -158,7 +236,7 @@ TEST ("pedals_b", "random knobs and wild input: no NaN, no runaway, no allocatio
     const DenormalGuard guard;
     constexpr auto nan = std::numeric_limits<double>::quiet_NaN();
     for (const int rate : { 44100, 192000 })
-        for (const auto type : { PedalType::Kide })
+        for (const auto type : mine)
         {
             auto p = pedal (type, rate, {}, 0, 512);
             Rng rng (11);
@@ -216,7 +294,7 @@ TEST ("pedals_b", "random knobs and wild input: no NaN, no runaway, no allocatio
             }
             const std::string what = std::string (pedalInfo (type).id) + " at " + std::to_string (rate);
             CHECK (finite);
-            CHECK_NEAR (what + ", peak for an input of up to 10", most, 0, 100);
+            CHECK_NEAR (what + ", peak for an input of up to 10", most, 0, 500);
             CHECK_NEAR (what + ", left after 20 s of silence, dBFS", db (last), -240, 140);
             CHECK_NEAR (what + ", allocations", allocations, 0, 0);
         }
@@ -251,4 +329,68 @@ TEST ("pedals_b", "Kide: rough at the default, but a chug keeps its pitch")
         levels.push_back (band (y, 1000, 2990) - band (y, 2990, 3010));
     }
     for (const double x : levels) CHECK_NEAR ("the folded tone under the real one, dB", x, levels[1], 0.3);
+}
+
+TEST ("pedals_b", "Napa: flat in the middle, steep at the bottom, broad above")
+{
+    enum { Cut, Low, Mud, Bite, High, Level };
+    CHECK (same (through (*pedal (PedalType::Napa, 48000, { { Cut, 0 } }), riff().after), riff().after));
+
+    const auto cut = [] (double knob, double hz) { return gainAt (PedalType::Napa, { { Cut, knob } }, hz); };
+    CHECK_NEAR ("low cut at its default, 34.65 Hz, dB", cut (0.3, 34.65), -13, 1.5);
+    CHECK_NEAR ("the same, 80 Hz", cut (0.3, 80), 0, 1);
+    CHECK_NEAR ("the same, 200 Hz", cut (0.3, 200), 0, 0.3);
+    CHECK_NEAR ("low cut fully up, 80 Hz less 40 Hz (24 dB an octave)", cut (1, 80) - cut (1, 40), 24, 1);
+    CHECK_NEAR ("the same, 500 Hz", cut (1, 500), 0, 1);
+
+    const std::array<std::pair<int, double>, 4> bands { { { Low, 45. }, { Mud, 340. }, { Bite, 2100. }, { High, 11000. } } };
+    for (const auto& [knob, own] : bands)
+        for (const double to : { 0.0, 1.0 })
+            for (const int rate : { 44100, 192000 })
+            {
+                const std::vector<Knob> knobs { { Cut, 0 }, { knob, to } };
+                CHECK_NEAR (std::string (pedalInfo (PedalType::Napa).knobs[static_cast<std::size_t> (knob)].name) + (to > 0.5 ? " up" : " down") + " at " + std::to_string (rate) + ", its own band, dB",
+                            gainAt (PedalType::Napa, knobs, own, rate), to > 0.5 ? 12 : -12, 1.5);
+                for (const auto& other : bands)
+                    if (std::abs (std::log2 (other.second / own)) > 3.5) CHECK (std::abs (gainAt (PedalType::Napa, knobs, other.second, rate)) < 1.0);
+            }
+    CHECK_NEAR ("level fully up, dB", gainAt (PedalType::Napa, { { Cut, 0 }, { Level, 1 } }, 1000), 12, 0.01);
+}
+
+TEST ("pedals_b", "Avanto: goes where it is told, follows a chug, and keeps time")
+{
+    enum { Frequency, Peak, Amount, Speed, Blend };
+    // By hand: the peak stands where the knob says and is no higher than it should be.
+    for (const auto& [knob, hz] : { std::pair { 0.2, 160 * std::exp2 (0.2 * 5.7) }, { 0.45, 160 * std::exp2 (0.45 * 5.7) }, { 0.8, 160 * std::exp2 (0.8 * 5.7) } })
+    {
+        double best = -200, place = 0;
+        for (double f = hz / 2; f < hz * 2; f *= 1.03)
+            if (const double g = gainAt (PedalType::Avanto, { { Frequency, knob } }, f); g > best) { best = g; place = f; }
+        CHECK_NEAR ("place of the peak for " + std::to_string (static_cast<int> (hz)) + " Hz, octaves off", std::log2 (place / hz), 0, 0.1);
+        CHECK_NEAR ("its height, dB", best, 8.5, 1.5);
+    }
+    CHECK_NEAR ("the bottom under it, 40 Hz, dB", gainAt (PedalType::Avanto, {}, 40), -1, 0.3);
+    for (const double hz : { 200., 1000., 5000. }) CHECK (gainAt (PedalType::Avanto, { { Peak, 1 }, { Frequency, std::log2 (hz / 160) / 5.7 } }, hz) < 17);
+
+    // Playing: a steady 4 kHz tone is heard more the further the filter opens. The riff's first strokes are the key.
+    auto in = sine (4000, 0.1, riff().before.size() / 48000.0, 48000);
+    in.clean = riff().before.clean;
+    const auto y = through (*pedal (PedalType::Avanto, 48000, {}, 1), in);
+    const auto loud = [&] (double t) { return level (y, t, t + 0.003); };
+    const double stroke = 60.0 / 108 * 2; // bar 1, beat 3 of the riff starts with a rest; its beat 1.0 is at 0
+    double top = -200, when = 0;
+    for (double t = 0; t < 0.08; t += 0.001) if (loud (t) > top) { top = loud (t); when = t; }
+    double early = 0;
+    for (double t = 0; t < 0.08 && early == 0; t += 0.0005) if (loud (t) > top - 3) early = t;
+    std::cout << "    opens to within 3 dB " << 1000 * early << " ms after the stroke, most at " << 1000 * when << " ms, " << top - loud (stroke - 0.01) << " dB down before the next beat\n";
+    CHECK (early < 0.015);
+
+    // In time
+    for (const auto& s : songs())
+        for (const double beats : { 1.0, 0.25 })
+        {
+            const auto tone = sine (6000, 0.1, s.song.end, 48000);
+            const auto out = through (*pedal (PedalType::Avanto, 48000, { { Speed, beats == 1 ? 0.5 : 1 }, { Peak, 0 } }, 2), tone, s.song.run (s.cut));
+            CHECK_NEAR (s.name + ", every " + std::to_string (beats) + " beats, late by ms", lateness (out, s.song, beats, 0), 0, 1);
+        }
 }

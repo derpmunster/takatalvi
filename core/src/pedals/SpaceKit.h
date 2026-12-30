@@ -8,6 +8,28 @@
 namespace tkt::space {
 using namespace tone;
 
+/** A knob on its way to where it was turned, over about 20 ms and without a corner at either end: the corner
+    of a simple slide can be heard as a tick when a knob jumps and a filter follows. */
+class Glide
+{
+public:
+    void prepare (double rate) noexcept { k_ = perSample (0.005, rate); }
+    void aim (double x) noexcept { target_ = x; }
+    void snap() noexcept { now_ = first_ = target_; }
+    double next() noexcept
+    {
+        if (now_ == target_) return now_;
+        first_ += (target_ - first_) * k_;
+        now_ += (first_ - now_) * k_;
+        if (std::abs (target_ - now_) < 1.0e-5 && std::abs (target_ - first_) < 1.0e-5) snap();
+        return now_;
+    }
+    double now() const noexcept { return now_; }
+
+private:
+    double now_ = 0, first_ = 0, target_ = 0, k_ = 1;
+};
+
 /** One pedal's knobs and its switch. They start at the defaults in the pedal table. */
 class Knobs
 {
@@ -39,7 +61,7 @@ public:
 private:
     int count_, modes_, mode_ = 0;
     std::array<double, kMaxKnobs> target_ {};
-    std::array<Slide, kMaxKnobs> slide_;
+    std::array<Glide, kMaxKnobs> slide_;
 };
 
 /** The song's position at every sample. It follows the host while that plays and runs on by itself at the
