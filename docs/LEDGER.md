@@ -205,3 +205,5 @@ What was changed, measured. Nobody has heard it yet. Attack is the first 30 ms o
 | One take against two | 0.6 LU louder |
 | Default render of Murtuma with its bass | the same samples as before |
 | Six-string chords through the machine layer | 0.89 % of a core alone, 1.75 % with every other test running beside it, over the limit of 1.5. The test passes when the machine is not crowded |
+
+The check that a window opens and closes 100 times without a leak failed once on the Mac, with 28 KB kept each time against a limit of 20: the memory went from 29.7 to 34.2 MB in the first fifty windows and stayed there for the last fifty, and Apple's `leaks` found none. It had failed so on an earlier run too, with 48. The limit is the same; when it is passed, a second hundred is measured, where a real leak goes on.

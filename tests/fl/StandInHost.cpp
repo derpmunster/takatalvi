@@ -1055,7 +1055,10 @@ void testWindow()
         };
         for (int i = 0; i < 10; ++i) cycle(); // what the system keeps for later is there after these
         const int handles = window::handles();
-        const double kept = keptEachTime (10, 10, cycle);
+        double kept = keptEachTime (10, 10, cycle);
+        // macOS takes the pictures behind a window 2 MB at a time, and later than the first ten windows. That looks like
+        // a leak once and then stops; a leak goes on, so it shows in the next hundred too.
+        if (kept >= 20) kept = std::min (kept, keptEachTime (10, 10, cycle));
         const int more = window::handles() - handles, children = window::childrenOf (w.frame), colours = coloursIn (w.child());
         say ("100 times open and closed: ", more, " handles (of ", handles, ") more, ", kept, " KB kept each time, ", missing, " times no window, ", children, " window in FL's, ", colours, " colours");
         if (kept > 10) window::explainMemory();
