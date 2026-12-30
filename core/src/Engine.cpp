@@ -315,6 +315,7 @@ void Engine::reset (std::uint64_t seed) noexcept
     if (master_ != nullptr) master_->reset();
     inputGain_.snap();
     outputGain_.snap();
+    if (observer_ != nullptr) observer_->silenced();
 }
 
 /** Nothing rings. What waits to be played stays. */
@@ -603,6 +604,7 @@ void Engine::renderStrings (std::size_t index, int offset, int n) noexcept
             {
                 p.bent[e.bend.string] = e.bend.cents;
                 bendString (p, e.bend.string);
+                if (observer_ != nullptr) observer_->bent (static_cast<Part> (index), now, e.bend);
             }
             else
             {

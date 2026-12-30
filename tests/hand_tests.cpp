@@ -245,6 +245,33 @@ TEST ("hand", "with nothing held a strum plays a power chord on the last root, a
     }
 }
 
+TEST ("hand", "the root of that power chord can be chosen, until a key comes down")
+{
+    Hand h; Recorder r;
+    h.prepare (48000);
+    CHECK (h.root() == 25);
+    const auto strummed = [&] { r.strokes.clear(); h.strum (0, false, 1.0f, 1.0f, 0.2f, r); h.endStrum (0, r); return notes (r); };
+    h.setRoot (28);
+    CHECK (h.root() == 28 && (strummed() == std::vector<int> { 28, 35, 40 }));
+    for (const int none : { -1, 24, 89, 1000 }) // the instrument has not got it
+    {
+        h.setRoot (none);
+        CHECK (h.root() == 25 && (strummed() == std::vector<int> { 25, 32, 37 }));
+    }
+    h.setRoot (28);
+    h.noteOn (0, 31, 1.0f, r);
+    h.noteOff (0, 31, r);
+    CHECK (h.root() == 31 && (strummed() == std::vector<int> { 31, 38, 43 }));
+
+    // To choose one lets nothing go, and strikes nothing.
+    h.strum (0, false, 1.0f, 1.0f, 0.2f, r);
+    r.strokes.clear();
+    h.setRoot (26);
+    CHECK (r.sounding() == 3 && r.strokes.empty());
+    h.endStrum (0, r);
+    CHECK (r.sounding() == 0);
+}
+
 TEST ("hand", "in strum mode keys only finger, with their own touch, and a strum strikes what is held in its direction")
 {
     Hand h; Recorder r;

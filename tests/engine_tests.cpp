@@ -633,6 +633,39 @@ TEST ("engine", "the machine layer hears its take's strokes, releases and bends,
     CHECK (b.machine[0]->releases == 1 && b.machine[2]->ran == 0);
 }
 
+TEST ("engine", "who watches the strings hears their bends, each take when it gets them, and that a reset silences all")
+{
+    struct Watch final : PerformanceObserver
+    {
+        void played (Part p, std::int64_t t, const Stroke& s) noexcept override { struck[at (p)] = t; string = s.string; }
+        void released (Part, std::int64_t, const Release&) noexcept override { ++releases; }
+        void bent (Part p, std::int64_t t, const Bend& b) noexcept override { ++bends[at (p)]; cents[at (p)] = b.cents; time[at (p)] = t; string = b.string; }
+        void silenced() noexcept override { ++silences; }
+        std::array<int, kNumParts> bends {};
+        std::array<float, kNumParts> cents {};
+        std::array<std::int64_t, kNumParts> time {}, struck {};
+        int releases = 0, silences = 0, string = -1;
+    } watch;
+    Band b;
+    auto& e = *b.engine;
+    e.setObserver (&watch);
+    e.noteOn (0, 32, 1.0f);
+    b.run (4800);
+    CHECK (watch.string >= 0 && watch.bends[0] == 0);
+    e.bend (100, 32, 150);
+    b.run (4800);
+    CHECK (watch.bends[at (Part::GuitarLeft)] == 1 && watch.bends[at (Part::GuitarRight)] == 1 && watch.bends[at (Part::Bass)] == 0);
+    for (const auto p : { Part::GuitarLeft, Part::GuitarRight })
+    {
+        const auto late = watch.time[at (p)] - 4900; // as late as the stroke it belongs to, or on the next step of the strings
+        CHECK (watch.cents[at (p)] == 150.0f && late >= 0 && late <= 48 * 13 && std::abs (late - watch.struck[at (p)]) < 40);
+    }
+    e.reset (1);
+    CHECK (watch.silences == 1 && watch.releases == 0);
+    b.run (4800);
+    CHECK (watch.silences == 1);
+}
+
 TEST ("engine", "pressure is a vibrato of up to 50 cents on what rings, and nothing when the hand rests")
 {
     Band b;

@@ -233,7 +233,7 @@ void Hand::allNotesOff (int offset, PerformanceSink& sink) noexcept
     all three fit, and there as low on the neck as they go. */
 void Hand::fingerPowerChord() noexcept
 {
-    const int root = root_ >= 0 && chooseString (root_, true) >= 0 ? root_ : tuning_.midi[0];
+    const int root = this->root();
     std::array<int, kMaxStrings> best {};
     int most = 0, bestReach = 0, bestLow = 0;
     for (int from = 0; from < tuning_.strings; ++from)

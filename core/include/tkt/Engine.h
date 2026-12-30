@@ -24,7 +24,7 @@ namespace tkt {
 enum class Part { GuitarLeft, GuitarRight, Bass, GuitarInnerLeft, GuitarInnerRight };
 inline constexpr int kNumParts = 5;
 
-/** Hears every stroke and release at the moment the strings get it. Called on the audio thread. */
+/** Hears every stroke, release and bend at the moment the strings get it. Called on the audio thread. */
 class PerformanceObserver
 {
 public:
@@ -32,6 +32,10 @@ public:
     /** `time` is in samples since the last reset. */
     virtual void played (Part, std::int64_t time, const Stroke&) noexcept = 0;
     virtual void released (Part, std::int64_t time, const Release&) noexcept = 0;
+    /** A ringing string moves to `cents` from its fret. The vibrato of pressure() is not told. */
+    virtual void bent (Part, std::int64_t, const Bend&) noexcept {}
+    /** Everything is silent at once, without releases: a reset. On the thread that asked for it. */
+    virtual void silenced() noexcept {}
 };
 
 class Board;

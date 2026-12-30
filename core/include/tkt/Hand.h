@@ -33,6 +33,10 @@ public:
     float pickPosition() const noexcept { return position_; }
     /** On: held keys only finger the chord, and strum() strikes it. A note's touch is kept for the strike. */
     void setStrumMode (bool on) noexcept { strumMode_ = on; }
+    /** The lowest note of the power chord that strum() plays while nothing is held, until a key comes down. One that
+        the instrument has not got stands for the lowest string. What rings is left alone. */
+    void setRoot (int note) noexcept { root_ = note; }
+    int root() const noexcept { return root_ >= 0 && chooseString (root_, true) >= 0 ? root_ : tuning_.midi[0]; }
 
     void noteOn (int offset, int note, float velocity, PerformanceSink&, const NoteTouch& = {}) noexcept;
     /** `id` is the MIDI key, or the id that noteOn was given. */
