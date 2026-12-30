@@ -735,6 +735,25 @@ TEST ("plugin", "the riffs that come along, chosen, played by a key below the gu
     for (int i = 0; i < 100; ++i) { riffs.choose (i % 4 - 1); a.run (3); }
     a.run (1, { juce::MidiMessage::noteOff (1, 5) });
     CHECK (level (a.run (300), 60000) < -80);
+
+    // The window's button. The key is let go also when the audio thread has stood still and there was no room for it.
+    riffs.choose (1);
+    riffs.hold (true);
+    a.run (20);
+    CHECK (riffs.position() >= 0);
+    int taken = 0;
+    while (taken < 1000 && a.p.hands().endStrum()) ++taken;
+    riffs.hold (false);
+    CHECK (taken > 0 && taken < 1000);
+    a.run (4);
+    CHECK (riffs.position() >= 0); // still down: it did not hear of it
+    for (int i = 0; i < 100 && riffs.position() >= 0; ++i) // JUCE's own clock may lie behind while no messages are read
+    {
+        juce::Thread::sleep (20);
+        juce::Timer::callPendingTimersSynchronously();
+        a.run (1);
+    }
+    CHECK (riffs.position() < 0 && level (a.run (300), 60000) < -80);
     CHECK_NEAR ("allocations", a.allocations + b.allocations, 0, 0);
 }
 

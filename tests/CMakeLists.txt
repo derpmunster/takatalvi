@@ -10,6 +10,7 @@ add_executable(tkt_tests
     pedals_a_tests.cpp
     pedals_b_tests.cpp
     render_tests.cpp
+    riffmidi_tests.cpp
     riffplayer_tests.cpp
     strings_tests.cpp
     text_tests.cpp
@@ -18,7 +19,7 @@ target_link_libraries(tkt_tests PRIVATE tkt_tools tkt_flags)
 target_include_directories(tkt_tests PRIVATE "${PROJECT_SOURCE_DIR}/core/src")
 target_compile_definitions(tkt_tests PRIVATE TKT_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 
-foreach(group allocation board repeatability engine hand text measure render strings tone rates pedals_a pedals_b machine riffplayer)
+foreach(group allocation board repeatability engine hand text measure render strings tone rates pedals_a pedals_b machine riffmidi riffplayer)
     add_test(NAME ${group} COMMAND tkt_tests ${group})
 endforeach()
 
@@ -39,11 +40,12 @@ if(TKT_BUILD_PLUGINS)
         target_compile_definitions(${plugin}Tests PRIVATE $<TARGET_PROPERTY:${plugin},COMPILE_DEFINITIONS>)
         add_test(NAME plugin_${plugin} COMMAND ${plugin}Tests plugin)
 
-        add_executable(${plugin}UiTests main.cpp ui_tests.cpp)
+        add_executable(${plugin}UiTests main.cpp riffs_view_tests.cpp ui_tests.cpp)
         target_link_libraries(${plugin}UiTests PRIVATE ${plugin} tkt_flags)
         target_include_directories(${plugin}UiTests PRIVATE $<TARGET_PROPERTY:${plugin},INCLUDE_DIRECTORIES>)
         target_compile_definitions(${plugin}UiTests PRIVATE $<TARGET_PROPERTY:${plugin},COMPILE_DEFINITIONS>)
         add_test(NAME ui_${plugin} COMMAND ${plugin}UiTests ui)
+        add_test(NAME views_${plugin} COMMAND ${plugin}UiTests views)
     endforeach()
     target_sources(TakatalviUiTests PRIVATE play_view_tests.cpp) # the effect has nothing to play
     add_test(NAME playview COMMAND TakatalviUiTests playview)
