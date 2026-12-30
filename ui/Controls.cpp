@@ -1,26 +1,231 @@
 #include "Controls.h"
+#include <algorithm>
+#include <cmath>
+#include <numeric>
+#include <optional>
 
 namespace ui {
 
 using juce::MathConstants;
 
-void showParameterMenu (juce::Component& control, const juce::MouseEvent& e, juce::RangedAudioParameter& parameter, std::function<void()> reset)
+juce::RangedAudioParameter* findParameter (const juce::AudioProcessor& p, juce::StringRef id)
 {
-    if (auto* editor = control.findParentComponentOfClass<juce::AudioProcessorEditor>())
-        if (auto* host = editor->getHostContext())
-            if (const auto menu = host->getContextMenuForParameter (&parameter))
-            {
-                menu->showNativeMenu (e.getEventRelativeTo (editor).getPosition());
-                return;
-            }
+    for (auto* each : p.getParameters())
+        if (auto* own = dynamic_cast<juce::RangedAudioParameter*> (each); own != nullptr && own->paramID == id) return own;
+    return nullptr;
+}
 
+//============================================================================== learning a controller
+namespace {
+
+const juce::Identifier controllersProperty { "controllers" };
+
+/** Lies on the control that waits for its controller, and says so. Gone when the waiting is over. */
+class WaitingMark final : public juce::Component
+{
+public:
+    explicit WaitingMark (std::function<void()> giveUp) : giveUp_ (std::move (giveUp))
+    {
+        setInterceptsMouseClicks (false, false);
+        setWantsKeyboardFocus (true);
+        setTitle ("Waits for a controller");
+        setDescription ("Move a controller, or press Escape");
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto area = getLocalBounds().toFloat().reduced (1.0f);
+        const float corner = juce::jmin (6.0f, area.getHeight() * 0.25f);
+        g.setColour (colours::night.withAlpha (0.88f));
+        g.fillRoundedRectangle (area, corner);
+        g.setColour (colours::accent);
+        g.drawRoundedRectangle (area, corner, 1.6f);
+        const bool small = getWidth() < 60;
+        g.setColour (colours::frost);
+        g.setFont (font (small ? 11.0f : 12.0f, true));
+        g.drawFittedText (small ? "CC" : "Move a controller", getLocalBounds().reduced (3, 1), juce::Justification::centred, getHeight() > 40 ? 2 : 1, 0.8f);
+    }
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        if (key != juce::KeyPress (juce::KeyPress::escapeKey)) return false;
+        end();
+        return true;
+    }
+    void parentHierarchyChanged() override { if (getParentComponent() == nullptr) end(); } // its control has gone
+    void parentSizeChanged() override { setBounds (getParentComponent()->getLocalBounds()); }
+
+private:
+    void end() { const auto f = giveUp_; f(); } // which deletes this
+
+    const std::function<void()> giveUp_;
+};
+
+/** What a parent holds for the controls in it: the controllers, and which control waits for one. */
+class Learning final : public juce::ReferenceCountedObject,
+                       private juce::ChangeListener,
+                       private juce::KeyListener
+{
+public:
+    Learning (juce::Component& parent, ControllerModel& m) : model (m), parent_ (&parent)
+    {
+        model.addChangeListener (this);
+        parent.addKeyListener (this); // for Escape, wherever the keys go by then
+    }
+    ~Learning() override
+    {
+        model.removeChangeListener (this);
+        if (parent_ != nullptr) parent_->removeKeyListener (this);
+        stop();
+    }
+
+    void wait (juce::Component& control, const juce::RangedAudioParameter& parameter)
+    {
+        drop();
+        parameter_ = parameter.paramID;
+        model.learn (parameter_);
+        mark_ = std::make_unique<WaitingMark> ([this] { stop(); });
+        control.addAndMakeVisible (*mark_);
+        mark_->setBounds (control.getLocalBounds());
+        if (mark_->isShowing()) mark_->grabKeyboardFocus();
+        juce::AccessibilityHandler::postAnnouncement (parameter.getName (64) + " waits for a controller. Move one, or press Escape", juce::AccessibilityHandler::AnnouncementPriority::high);
+    }
+    void stop()
+    {
+        if (mark_ != nullptr && model.learning() == parameter_) model.stopLearning();
+        drop();
+    }
+    juce::Component* control() const { return mark_ != nullptr ? mark_->getParentComponent() : nullptr; }
+
+    ControllerModel& model;
+
+private:
+    void changeListenerCallback (juce::ChangeBroadcaster*) override
+    {
+        if (mark_ != nullptr && model.learning() != parameter_) drop();
+    }
+    bool keyPressed (const juce::KeyPress& key, juce::Component*) override { return mark_ != nullptr && mark_->keyPressed (key); }
+
+    void drop()
+    {
+        const auto gone = std::move (mark_); // it tells of its own end
+        if (gone == nullptr) return;
+        auto* was = gone->getParentComponent();
+        const bool hadKeys = gone->hasKeyboardFocus (false);
+        if (was != nullptr) was->removeChildComponent (gone.get());
+        if (hadKeys && was != nullptr && was->getWantsKeyboardFocus()) was->grabKeyboardFocus();
+    }
+
+    juce::Component::SafePointer<juce::Component> parent_;
+    juce::String parameter_;
+    std::unique_ptr<WaitingMark> mark_;
+};
+
+juce::ReferenceCountedObjectPtr<Learning> learningFor (const juce::Component& c)
+{
+    for (const auto* p = &c; p != nullptr; p = p->getParentComponent())
+        if (auto* found = dynamic_cast<Learning*> (p->getProperties()[controllersProperty].getObject()))
+            return found;
+    return {};
+}
+
+void addControllers (juce::PopupMenu& menu, juce::Component& control, juce::RangedAudioParameter& parameter)
+{
+    const auto learning = learningFor (control);
+    if (learning == nullptr || ! learning->model.available())
+        return;
+    auto& model = learning->model;
+    menu.addSeparator();
+    const auto ties = model.ties();
+    const auto tie = std::find_if (ties.begin(), ties.end(), [&] (const auto& t) { return parameter.paramID == juce::String (t.parameter); });
+    if (tie != ties.end())
+        menu.addItem (tieText (*tie, parameter), false, true, [] {});
+    // A menu may stay open longer than the window.
+    const auto later = [safe = juce::Component::SafePointer<juce::Component> (&control)] (auto what)
+    {
+        return [safe, what] { if (safe != nullptr) if (const auto l = learningFor (*safe)) what (*l, *safe); };
+    };
+    if (model.learning() == parameter.paramID)
+        menu.addItem ("Stop waiting for a controller", later ([] (Learning& l, juce::Component&) { l.stop(); }));
+    else
+        menu.addItem ("Learn controller", later ([&parameter] (Learning& l, juce::Component& c) { l.wait (c, parameter); }));
+    if (tie != ties.end())
+        menu.addItem ("Forget controller", later ([&parameter] (Learning& l, juce::Component&) { l.model.untie (parameter.paramID); }));
+}
+
+/** At the mouse, or at the control if the keyboard asked for it. */
+void showMenu (juce::Component& control, std::optional<juce::Point<int>> mouse, juce::RangedAudioParameter& parameter, std::function<void()> reset)
+{
+    std::unique_ptr<juce::HostProvidedContextMenu> hosts;
+    auto* editor = control.findParentComponentOfClass<juce::AudioProcessorEditor>();
+    if (editor != nullptr)
+        if (auto* host = editor->getHostContext())
+            hosts = host->getContextMenuForParameter (&parameter);
+
+    juce::PopupMenu menu;
+    if (hosts != nullptr)
+    {
+        const auto learning = learningFor (control);
+        if (learning == nullptr || ! learning->model.available())
+        {
+            hosts->showNativeMenu (editor->getLocalPoint (&control, mouse.value_or (control.getLocalBounds().getCentre())));
+            return;
+        }
+        menu = hosts->getEquivalentPopupMenu();
+        addControllers (menu, control, parameter);
+    }
+    else
+        menu = parameterMenu (control, parameter, std::move (reset));
+
+    menu.setLookAndFeel (&control.getLookAndFeel());
+    const auto options = juce::PopupMenu::Options().withDeletionCheck (control);
+    menu.showMenuAsync (mouse ? options.withMousePosition() : options.withTargetComponent (control));
+}
+
+} // namespace
+
+void offerControllers (juce::Component& parent, ControllerModel& model)
+{
+    const auto* now = dynamic_cast<Learning*> (parent.getProperties()[controllersProperty].getObject());
+    if (model.available() && (now == nullptr || &now->model != &model))
+        parent.getProperties().set (controllersProperty, new Learning (parent, model));
+}
+
+juce::Component* learningControl (const juce::Component& anywhere)
+{
+    const auto learning = learningFor (anywhere);
+    return learning != nullptr ? learning->control() : nullptr;
+}
+
+juce::String tieText (const tkt::ControllerTie& tie, const juce::RangedAudioParameter& p)
+{
+    const auto whole = tkt::tieFor (tie.controller, tie.parameter);
+    const auto name = "CC " + juce::String (tie.controller);
+    return tie == whole ? name : name + ", " + shownValue (p, tie.from) + " to " + shownValue (p, tie.to);
+}
+
+juce::PopupMenu parameterMenu (juce::Component& control, juce::RangedAudioParameter& parameter, std::function<void()> reset)
+{
     juce::PopupMenu menu;
     menu.addSectionHeader (parameter.getName (64));
     menu.addItem ("Reset to " + shownValue (parameter, parameter.convertFrom0to1 (parameter.getDefaultValue())), std::move (reset));
-    menu.setLookAndFeel (&control.getLookAndFeel());
-    menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (control).withMousePosition());
+    addControllers (menu, control, parameter);
+    return menu;
 }
 
+void showParameterMenu (juce::Component& control, const juce::MouseEvent& e, juce::RangedAudioParameter& parameter, std::function<void()> reset)
+{
+    showMenu (control, e.getEventRelativeTo (&control).getPosition(), parameter, std::move (reset));
+}
+
+bool showParameterMenu (juce::Component& control, const juce::KeyPress& key, juce::RangedAudioParameter& parameter, std::function<void()> reset)
+{
+    if (key != juce::KeyPress (juce::KeyPress::F10Key, juce::ModifierKeys::shiftModifier, 0))
+        return false;
+    showMenu (control, {}, parameter, std::move (reset));
+    return true;
+}
+
+//==============================================================================
 juce::String shownValue (const juce::RangedAudioParameter& p, double value)
 {
     const auto& range = p.getNormalisableRange();
@@ -40,6 +245,8 @@ Knob::Knob (juce::RangedAudioParameter& p, const juce::String& name, const juce:
     attachment_ = std::make_unique<juce::SliderParameterAttachment> (p, *this);
     textFromValueFunction = [&p] (double v) { return shownValue (p, v); };
 }
+
+int Knob::idealWidth() const { return juce::GlyphArrangement::getStringWidthInt (font (nameHeight_), name_) + 8; }
 
 juce::Rectangle<float> Knob::ring() const
 {
@@ -141,6 +348,8 @@ void Knob::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDeta
 bool Knob::keyPressed (const juce::KeyPress& key)
 {
     using juce::KeyPress;
+    if (showParameterMenu (*this, key, parameter_, [this] { reset(); }))
+        return true;
     if (key.getModifiers().isCommandDown() || key.getModifiers().isAltDown())
         return false;
     const double step = key.getModifiers().isShiftDown() ? 0.01 : 0.05;
@@ -188,10 +397,13 @@ void Lamp::paintButton (juce::Graphics& g, bool over, bool)
 void Lamp::mouseDown (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu())
-        showParameterMenu (*this, e, parameter_, [this] { setToggleState (parameter_.getDefaultValue() > 0.5f, juce::sendNotificationSync); });
+        showParameterMenu (*this, e, parameter_, [this] { reset(); });
     else
         Button::mouseDown (e);
 }
+
+void Lamp::reset() { setToggleState (parameter_.getDefaultValue() > 0.5f, juce::sendNotificationSync); }
+bool Lamp::keyPressed (const juce::KeyPress& key) { return showParameterMenu (*this, key, parameter_, [this] { reset(); }) || Button::keyPressed (key); }
 
 void Lamp::mouseUp (const juce::MouseEvent& e)
 {
@@ -239,14 +451,126 @@ void ModeSwitch::paintButton (juce::Graphics& g, bool over, bool down)
 void ModeSwitch::mouseDown (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu())
-        showParameterMenu (*this, e, parameter_, [this] { attachment_.setValueAsCompleteGesture (parameter_.convertFrom0to1 (parameter_.getDefaultValue())); });
+        showParameterMenu (*this, e, parameter_, [this] { reset(); });
     else
         Button::mouseDown (e);
 }
 
+void ModeSwitch::reset() { attachment_.setValueAsCompleteGesture (parameter_.convertFrom0to1 (parameter_.getDefaultValue())); }
+bool ModeSwitch::keyPressed (const juce::KeyPress& key) { return showParameterMenu (*this, key, parameter_, [this] { reset(); }) || Button::keyPressed (key); }
+
 void ModeSwitch::mouseUp (const juce::MouseEvent& e)
 {
     if (! e.mods.isPopupMenu()) Button::mouseUp (e);
+}
+
+//==============================================================================
+/** What a screen reader hears of a choice: the name that is lit, and the way to the others. */
+class ChoiceValue final : public juce::AccessibilityValueInterface
+{
+public:
+    explicit ChoiceValue (Choice& c) : choice_ (c) {}
+    bool isReadOnly() const override { return false; }
+    double getCurrentValue() const override { return choice_.chosen(); }
+    juce::String getCurrentValueAsString() const override { return choice_.names()[choice_.chosen()]; }
+    void setValue (double v) override { choice_.set (juce::roundToInt (v)); }
+    void setValueAsString (const juce::String& s) override { if (const int i = choice_.names().indexOf (s, true); i >= 0) choice_.set (i); }
+    AccessibleValueRange getRange() const override { return { { 0.0, static_cast<double> (choice_.names().size() - 1) }, 1.0 }; }
+
+private:
+    Choice& choice_;
+};
+
+Choice::Choice (juce::RangedAudioParameter& p, const juce::String& caption, const juce::String& spokenName)
+    : parameter_ (p), name_ (caption), names_ (p.getAllValueStrings()),
+      attachment_ (p, [this] (float v)
+      {
+          chosen_ = juce::jlimit (0, names_.size() - 1, juce::roundToInt (parameter_.convertTo0to1 (v) * static_cast<float> (names_.size() - 1)));
+          if (auto* handler = getAccessibilityHandler()) handler->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
+          repaint();
+      })
+{
+    jassert (names_.size() >= 2);
+    for (const auto& n : names_) widths_.push_back (juce::GlyphArrangement::getStringWidthInt (font (13.0f, true), n) + 18);
+    caption_ = captionWidth();
+    setTitle (spokenName);
+    setWantsKeyboardFocus (true);
+    setMouseClickGrabsKeyboardFocus (false);
+    attachment_.sendInitialUpdate();
+}
+
+Choice::~Choice() = default;
+
+std::unique_ptr<juce::AccessibilityHandler> Choice::createAccessibilityHandler()
+{
+    return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::slider, juce::AccessibilityActions(),
+                                                         juce::AccessibilityHandler::Interfaces { std::make_unique<ChoiceValue> (*this) });
+}
+
+int Choice::captionWidth() const { return name_.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidthInt (font (13.0f), name_) + 10; }
+int Choice::idealWidth (int caption) const { return std::accumulate (widths_.begin(), widths_.end(), caption); }
+
+juce::Rectangle<int> Choice::place (int i) const
+{
+    int x = caption_;
+    for (int k = 0; k < i; ++k) x += widths_[static_cast<std::size_t> (k)];
+    return { x, 0, widths_[static_cast<std::size_t> (i)], getHeight() };
+}
+
+int Choice::at (juce::Point<int> p) const
+{
+    for (int i = 0; i < names_.size(); ++i)
+        if (place (i).contains (p)) return i;
+    return -1;
+}
+
+void Choice::hover (int i) { if (std::exchange (over_, i) != i) repaint(); }
+void Choice::set (int i) { attachment_.setValueAsCompleteGesture (parameter_.convertFrom0to1 (static_cast<float> (juce::jlimit (0, names_.size() - 1, i)) / static_cast<float> (names_.size() - 1))); }
+void Choice::reset() { attachment_.setValueAsCompleteGesture (parameter_.convertFrom0to1 (parameter_.getDefaultValue())); }
+
+void Choice::paint (juce::Graphics& g)
+{
+    write (g, name_, getLocalBounds().toFloat().withWidth (static_cast<float> (caption_)), font (13.0f), dim_ ? colours::faint : colours::dim);
+    const auto row = place (0).getUnion (place (names_.size() - 1)).toFloat().reduced (0.5f);
+    g.setColour (juce::Colour (0xff0b111f));
+    g.fillRoundedRectangle (row, 6.0f);
+    const auto lit = place (chosen_).toFloat().reduced (0.5f);
+    g.setColour (colours::line);
+    g.fillRoundedRectangle (lit, 6.0f);
+    g.setColour (colours::edge.withAlpha (0.8f));
+    g.drawRoundedRectangle (row, 6.0f, 1.0f);
+    g.setColour (dim_ ? colours::faint : colours::soft);
+    g.drawRoundedRectangle (lit, 6.0f, 1.2f);
+    for (int i = 0; i < names_.size(); ++i)
+    {
+        const bool on = i == chosen_, over = i == over_;
+        write (g, names_[i], place (i).toFloat(), font (13.0f, true), over ? colours::frost : dim_ ? on ? colours::dim : colours::faint : on ? colours::frost : colours::dim, juce::Justification::centred);
+    }
+    if (hasKeyboardFocus (false))
+        drawFocusRing (g, row, 6.0f);
+}
+
+void Choice::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu()) showParameterMenu (*this, e, parameter_, [this] { reset(); });
+    else if (const int i = at (e.getPosition()); i >= 0) set (i);
+}
+
+bool Choice::keyPressed (const juce::KeyPress& key)
+{
+    using juce::KeyPress;
+    if (showParameterMenu (*this, key, parameter_, [this] { reset(); }))
+        return true;
+    if (key.getModifiers().isAnyModifierKeyDown())
+        return false;
+    const int k = key.getKeyCode();
+    if (k == KeyPress::rightKey || k == KeyPress::upKey) set (chosen_ + 1);
+    else if (k == KeyPress::leftKey || k == KeyPress::downKey) set (chosen_ - 1);
+    else if (k == KeyPress::homeKey) set (0);
+    else if (k == KeyPress::endKey) set (names_.size() - 1);
+    else if (k == KeyPress::deleteKey || k == KeyPress::backspaceKey) reset();
+    else return false;
+    return true;
 }
 
 //==============================================================================
@@ -305,11 +629,13 @@ void LevelBar::resized()
 
 void LevelBar::mouseDown (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu()) showParameterMenu (*this, e, parameter_, [this] { setValue (parameter_.convertFrom0to1 (parameter_.getDefaultValue()), juce::sendNotificationSync); });
+    if (e.mods.isPopupMenu()) showParameterMenu (*this, e, parameter_, [this] { reset(); });
     else Slider::mouseDown (e);
 }
 
-void LevelBar::mouseDoubleClick (const juce::MouseEvent&)
+bool LevelBar::keyPressed (const juce::KeyPress& key) { return showParameterMenu (*this, key, parameter_, [this] { reset(); }) || Slider::keyPressed (key); }
+
+void LevelBar::reset()
 {
     const ScopedDragNotification gesture (*this);
     setValue (parameter_.convertFrom0to1 (parameter_.getDefaultValue()), juce::sendNotificationSync);
