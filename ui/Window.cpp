@@ -4,6 +4,7 @@ namespace ui {
 
 /** What a person set up stays while the host runs, also when it closes the window and opens it again. */
 static juce::Point<int>& lastSize() { static juce::Point<int> size { Window::width, Window::height }; return size; }
+static Window::View& lastView() { static auto view = Window::View::Play; return view; }
 
 Window::Window (juce::AudioProcessor& p, BoardModel& boards, const Parts& parts)
     : AudioProcessorEditor (p), mix_ (p, parts)
@@ -37,7 +38,8 @@ Window::Window (juce::AudioProcessor& p, BoardModel& boards, const Parts& parts)
             bar_.addAndMakeVisible (*output_);
         }
 
-    show (View::Pedals);
+    if (parts.controllers != nullptr) offerControllers (*this, *parts.controllers);
+    show (play_ == nullptr && lastView() == View::Play ? View::Pedals : lastView());
     const auto size = lastSize(); // before the limits below set their own
     setResizable (true, true);
     setResizeLimits (900, 560, width * 5 / 2, height * 5 / 2);
@@ -48,7 +50,7 @@ Window::~Window() { setLookAndFeel (nullptr); }
 
 void Window::show (View v)
 {
-    view_ = v;
+    lastView() = view_ = v;
     for (auto& [each, tab] : tabs_) tab->setToggleState (each == v, juce::dontSendNotification);
     everyView ([v] (View each, juce::Component& c) { c.setVisible (each == v); });
 }

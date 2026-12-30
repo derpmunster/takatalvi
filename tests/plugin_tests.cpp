@@ -506,7 +506,7 @@ TEST ("plugin", "pressure, volume, picking place and the strum controller, and a
     a.run (60);
     CHECK (level (a.run (100), 12800) < -80);
     int taken = 0;
-    while (taken < 1000 && a.p.hands().endStrum()) ++taken; // nobody plays: the queue says so
+    while (taken < 1000 && a.p.hands().endStrum (0.1f)) ++taken; // of the kind that may take the last place // nobody plays: the queue says so
     CHECK (taken > 50 && taken < 1000);
     CHECK_NEAR ("allocations", a.allocations + b.allocations, 0, 0);
 }
@@ -742,7 +742,7 @@ TEST ("plugin", "the riffs that come along, chosen, played by a key below the gu
     a.run (20);
     CHECK (riffs.position() >= 0);
     int taken = 0;
-    while (taken < 1000 && a.p.hands().endStrum()) ++taken;
+    while (taken < 1000 && a.p.hands().endStrum (0.1f)) ++taken; // of the kind that may take the last place
     riffs.hold (false);
     CHECK (taken > 0 && taken < 1000);
     a.run (4);

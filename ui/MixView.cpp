@@ -123,12 +123,6 @@ MixView::~MixView()
     if (controllers_ != nullptr) controllers_->removeChangeListener (this);
 }
 
-void MixView::parentHierarchyChanged()
-{
-    if (auto* window = findParentComponentOfClass<juce::AudioProcessorEditor>(); window != nullptr && controllers_ != nullptr)
-        offerControllers (*window, *controllers_);
-}
-
 void MixView::add (int row, const juce::String& name, std::initializer_list<const char*> ids, FileBox* box)
 {
     Group group;

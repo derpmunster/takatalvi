@@ -20,7 +20,6 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
-    void parentHierarchyChanged() override; ///< gives the controllers to the whole window
 
     // A recording of a cabinet may be dropped anywhere on the view.
     bool isInterestedInFileDrag (const juce::StringArray& files) override { return cabinetBox_ != nullptr && ! files.isEmpty(); }
