@@ -28,6 +28,9 @@ public:
     virtual void reset (std::uint64_t seed) noexcept = 0;
     /** Takes effect from the next stroke. */
     virtual void setTuning (const Tuning&) noexcept = 0;
+    /** Another pickup (PickupKind) or another hand (BassHand), from the next stroke of each string. What rings is
+        not cut off and does not jump. An unknown number changes nothing. */
+    virtual void setKind (int kind) noexcept { (void) kind; }
 
     virtual void stroke (const Stroke&) noexcept = 0;
     virtual void release (const Release&) noexcept = 0;

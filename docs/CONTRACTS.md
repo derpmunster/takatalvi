@@ -76,3 +76,38 @@ Header `format`, `name`, `type: drums`, `meter`, `bars`; then `bar.beat.tick kic
 - Behind the amp, `Context::clean` is about 116 samples ahead of the sound at 48 kHz, because of the amp's latency.
 - The guitar and bass level controls come after the pedals behind the amp.
 - In preset text a pedal's mode counts from 0, and `_on` is 0 or 1.
+
+## Phase 3: the full instrument
+
+Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-render` on Murtuma with its bass gives the same samples as before.
+
+**Kinds.** `StringInstrument::setKind` changes the pickup or the bass hand from the next stroke. `makeGuitarAmp`, `makeBassRig` and the cabinet's model parameter are in `Models.h`. All amps are equally late, and so are both bass rigs. The Engine owns one of each kind per take and fades between two of them in 20 ms; the one that is not heard does not run.
+
+**Machine layer** (`MachineLayer`). One per guitar take, with that take's strokes, releases, bends and tuning. Its output is added to the take's strings before the gate. `Context::clean` stays the strings alone.
+
+**Riff player** (`RiffPlayer.h`). Its strokes go through `Hand::perform`, like a riff in the renderer.
+
+**New parameters.** IDs are permanent from the first public release. Choices count from 0. FL numbers are appended to `ParameterOrder.h`.
+
+| ID | Values | Default |
+| --- | --- | --- |
+| `guitar_pickup` | tight, thick, clear | 0 |
+| `guitar_takes` | two, four | 0 |
+| `amp_model` | clean, crunch, modern, industrial | 3 |
+| `cab_model` | closed four, open two, small and boxy, own | 0 |
+| `strum_mode` | off, on | 0 |
+| `bass_hand` | pick, finger, slap | 0 |
+| `bass_amp` | clean, driven | 1 |
+| `bass_lock` | off, on | 0 |
+| `machine_level`, `_sine`, `_saw`, `_noise`, `_octave`, `_decay`, `_tone` | 0 to 1; `_octave` down, as played, up | 0, 0.5, 0.5, 0.2, 0, 0.5, 0.5 |
+
+`amp_model` and `cab_model` are in the effect too. `ParamInfo` gets `steps` (0 for a knob) and the names of the choices.
+
+**Four takes.** Two more performances of the same strokes with their own seeds, panned inside the first two. As loud as two.
+
+**Lock to guitar** (`bass_lock`). The bass plays what the guitars play, with its own timing and picking: of notes struck together the lowest, on the bass string and fret that sound it in unison with the ninth string; one octave up where the bass has no such note. A riff's own bass line wins over the lock.
+
+**Playing by hand.**
+- Wheel and pedal as now. Channel pressure: vibrato on what is held, up to 50 cents. CC 2 or 74: pick position. CC 11: volume of the performance, before the amp.
+- `strum_mode`: keys finger the chord; the strum keys, CC 16 (down and up as it moves) and the window strike it. If nothing is held, the strike plays a power chord on the last root, at first the tuning's lowest string.
+- Any controller can be tied to any parameter: "learn" in the window, then the next controller that moves. Ties are saved with the project and as a small text file for each controller.
