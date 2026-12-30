@@ -10,7 +10,8 @@
     but it is no parameter: a riff is a piece of text, and to change it is work for a thread that may wait.
 
     Not for the audio thread, except place(). Sends a change message when another riff is chosen. */
-class Riffs final : public ui::RiffModel
+class Riffs final : public ui::RiffModel,
+                    private juce::Timer
 {
 public:
     struct Entry
@@ -23,6 +24,7 @@ public:
     static const std::vector<Entry>& all();
 
     Riffs (EngineKeeper& e, juce::AudioProcessor& p, WindowHands& h, bool available) : engine_ (e), processor_ (p), hands_ (h), available_ (available) {}
+    ~Riffs() override { stopTimer(); }
 
     /** False in the effect. */
     bool available() const noexcept { return available_; }
@@ -32,7 +34,9 @@ public:
     int count() const override { return available_ ? static_cast<int> (all().size()) : 0; }
     const tkt::Riff& guitar (int i) const override { return all()[static_cast<std::size_t> (i)].guitar; }
     const tkt::Riff* bass (int i) const override { const auto& b = all()[static_cast<std::size_t> (i)].bass; return b ? &*b : nullptr; }
-    void hold (bool down) override { if (available_) hands_.holdRiff (down); }
+    /** If the audio thread has not come for so long that there is no room for the key, it is pressed or let go as soon as
+        there is. So nothing can hang. */
+    void hold (bool down) override;
 
     /** How far the riff is that a key holds, in beats of its metre, or negative. Any thread. */
     double position() const noexcept override { return position_; }
@@ -45,11 +49,14 @@ public:
 
 private:
     void play (int);
+    void tellHands();
+    void timerCallback() override { tellHands(); }
 
     EngineKeeper& engine_;
     juce::AudioProcessor& processor_;
     WindowHands& hands_;
     const bool available_;
+    bool wanted_ = false, told_ = false; ///< the key in the window, and what the hands know of it
     std::atomic<int> chosen_ { -1 };
     std::atomic<double> position_ { -1.0 };
 

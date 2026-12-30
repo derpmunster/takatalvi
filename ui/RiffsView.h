@@ -26,7 +26,7 @@ public:
     void focusOfChildComponentChanged (FocusChangeType) override { repaint(); }
 
     /** Holds the riff, or lets it go. It is let go too when the view is hidden or deleted, and when somebody else has
-        stopped the sound. */
+        stopped the sound, or nobody plays it. */
     void play (bool);
     bool isPlaying() const noexcept { return holding_; }
     /** The guitar's part, or the bass's if the riff has one. */

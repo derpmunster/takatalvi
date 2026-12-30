@@ -147,8 +147,13 @@ void RiffsView::advance (double seconds)
     const double place = model_.position();
     if (holding_)
     {
+        // Somebody else let it go: all notes off, or a host that began anew. Or nobody plays at all.
         if (place >= 0) { heard_ = true; silence_ = 0; }
-        else if (heard_ && (silence_ += seconds) > 0.3) play (false); // all notes off, or a host that began anew
+        else if ((silence_ += seconds) > (heard_ ? 0.3 : 2.0))
+        {
+            if (! heard_) say ("The host plays nothing now");
+            play (false);
+        }
     }
     staff_.setPlace (place);
 

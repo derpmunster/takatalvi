@@ -63,6 +63,21 @@ void Riffs::play (int index)
     });
 }
 
+void Riffs::hold (bool down)
+{
+    if (! available_)
+        return;
+    wanted_ = down;
+    tellHands();
+}
+
+void Riffs::tellHands()
+{
+    if (wanted_ != told_ && hands_.holdRiff (wanted_)) told_ = wanted_;
+    if (wanted_ == told_) stopTimer();
+    else if (! isTimerRunning()) startTimer (30);
+}
+
 void Riffs::save (juce::ValueTree& state) const
 {
     const int index = chosen_;
