@@ -125,7 +125,7 @@ TEST ("text", "every choice has as many names as steps, and its default is one o
         CHECK (p.steps <= kMaxChoices && p.min == 0.0f && p.max == static_cast<float> (p.steps - 1) && p.def <= p.max);
         for (int i = 0; i < kMaxChoices; ++i) CHECK (p.choices[static_cast<std::size_t> (i)].empty() == (i >= p.steps));
     }
-    CHECK_NEAR ("choices", choices, 9, 0);
+    CHECK_NEAR ("choices", choices, 10, 0);
 }
 
 TEST ("text", "what a controller does is a small text that reads back the same")
@@ -170,5 +170,6 @@ TEST ("text", "parameter IDs are unique and still the published ones")
                   "gate_threshold gate_release amp_low amp_mid amp_high amp_tight amp_level cab_position cab_distance "
                   "guitar_level guitar_width bass_level bass_drive bass_low bass_high bass_tone master_amount "
                   "guitar_pickup guitar_takes amp_model cab_model strum_mode bass_hand bass_amp bass_lock "
-                  "machine_level machine_sine machine_saw machine_noise machine_octave machine_decay machine_tone "); // add at the end, never change
+                  "machine_level machine_sine machine_saw machine_noise machine_octave machine_decay machine_tone "
+                  "keys_play "); // add at the end, never change
 }

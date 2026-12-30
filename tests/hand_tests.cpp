@@ -245,6 +245,64 @@ TEST ("hand", "with nothing held a strum plays a power chord on the last root, a
     }
 }
 
+TEST ("hand", "on a bass that power chord is root and fifth, wherever the root lies")
+{
+    const auto t = Tuning::bassStandard();
+    Hand h;
+    h.prepare (48000);
+    h.setTuning (t);
+    int two = 0;
+    for (int root = t.midi[0]; root <= t.midi[4] + kMaxFret; ++root)
+    {
+        Recorder r;
+        h.setRoot (root);
+        h.strum (0, false, 1.0f, 1.0f, 0.2f, r);
+        const auto played = notes (r, t);
+        CHECK (! played.empty() && played.size() <= 2 && played[0] == root && (played.size() == 1 || played[1] == root + 7));
+        if (played.size() == 2) CHECK (r.strokes[1].string == r.strokes[0].string + 1 && r.strokes[1].fret == r.strokes[0].fret + 2);
+        two += played.size() == 2;
+        h.endStrum (0, r);
+        CHECK (r.sounding() == 0);
+    }
+    CHECK_NEAR ("lowest roots that have their fifth", two, t.midi[4] + kMaxFret - 7 - t.midi[0] + 1, 0);
+}
+
+TEST ("hand", "another instrument's hand goes on with the same wheels, pedal, pick, strum mode and root, and holds nothing yet")
+{
+    Hand guitar, bass; Recorder r, b;
+    for (auto* h : { &guitar, &bass }) h->prepare (48000);
+    bass.setTuning (Tuning::bassStandard());
+    guitar.setBend (-120);
+    guitar.setPalmWheel (0.5f);
+    guitar.setPickPosition (0.7f);
+    guitar.setPalmDepth (0.0f);
+    guitar.sustain (0, true, r);
+    guitar.noteOn (0, 76, 1.0f, r); // higher than the bass goes
+    guitar.noteOn (0, 72, 1.0f, r);
+    guitar.noteOff (0, 72, r);
+    guitar.perform (Stroke {}, r); // the lowest string, open
+    CHECK (r.sounding() == 3);
+    bass.takeOver (guitar);
+    CHECK (bass.root() == 60 && b.sounding() == 0);
+    guitar.leave (0, r); // the key and the pedal's string, not the one that was struck by itself
+    CHECK (r.sounding() == 1 && r.fret[0] == 0);
+    guitar.allNotesOff (0, r);
+    CHECK (r.sounding() == 0);
+
+    bass.noteOn (0, 28, 0.3f, b);
+    CHECK (b.strokes.size() == 1 && b.strokes[0].string == 1 && b.strokes[0].fret == 0);
+    CHECK (b.strokes[0].bendCents == -120.0f && std::abs (b.strokes[0].palm - 0.5f) < 1e-6f && std::abs (b.strokes[0].position - 0.7f) < 1e-6f);
+    bass.noteOff (0, 28, b);
+    CHECK (b.sounding() == 1); // the pedal is down
+    bass.sustain (0, false, b);
+    CHECK (b.sounding() == 0);
+    guitar.setStrumMode (true);
+    bass.takeOver (guitar);
+    b.strokes.clear();
+    bass.noteOn (0, 30, 1.0f, b);
+    CHECK (b.strokes.empty());
+}
+
 TEST ("hand", "the root of that power chord can be chosen, until a key comes down")
 {
     Hand h; Recorder r;

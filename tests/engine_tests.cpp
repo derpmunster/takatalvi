@@ -1,3 +1,4 @@
+#include "AllocationCounter.h"
 #include "Play.h"
 #include "Test.h"
 #include "measure/Measure.h"
@@ -859,6 +860,365 @@ TEST ("engine", "a riff key plays what the riff player says, each take in its ow
     CHECK (heard.count (Part::GuitarLeft) == 1 && heard.notes.front().stroke.fret == 0);
 }
 
+//============================================================================== who plays the keys
+namespace {
+/** What a hand does, without an engine. */
+struct Wanted : PerformanceSink
+{
+    void stroke (const Stroke& s) noexcept override { strokes.push_back (s); fret[s.string] = s.fret; }
+    void release (const Release& r) noexcept override { fret[r.string] = -1; }
+    std::vector<Stroke> strokes;
+    std::array<int, kMaxStrings> fret { -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+};
+
+/** Something that a player does, to an engine or to a hand of its own. */
+struct Deed
+{
+    enum What { On, Off, Bend, Pedal, Wheel, Palm, Pick, Strum, EndStrum, Mode, Pressure, Expression, StrumWheel, kinds } what = On;
+    int key = 0;
+    float amount = 0;
+    bool on = false;
+    void to (Engine& e) const
+    {
+        switch (what)
+        {
+            case On:         e.noteOn (0, key, amount, { -1, on ? amount - 0.5f : 0, on ? 0.5f - amount : 0, 0 }); break;
+            case Off:        e.noteOff (0, key); break;
+            case Bend:       e.bend (0, key, 200 * amount); break;
+            case Pedal:      e.sustain (0, on); break;
+            case Wheel:      e.pitchWheel (200 * amount); break;
+            case Palm:       e.modWheel (amount); break;
+            case Pick:       e.pickPosition (0, amount); break;
+            case Strum:      e.strum (0, on, amount, 1.0f); break;
+            case EndStrum:   e.endStrum (0); break;
+            case Mode:       e.setParam (ParamId::StrumMode, on ? 1.0f : 0.0f); break;
+            case Pressure:   e.pressure (0, amount); break;
+            case Expression: e.expression (0, 0.5f + 0.5f * amount); break;
+            case StrumWheel: e.strumWheel (0, amount); break;
+            case kinds:      break;
+        }
+    }
+    void to (Hand& h, PerformanceSink& sink) const
+    {
+        switch (what)
+        {
+            case On:       h.noteOn (0, key, amount, sink, { -1, on ? amount - 0.5f : 0, on ? 0.5f - amount : 0, 0 }); break;
+            case Off:      h.noteOff (0, key, sink); break;
+            case Bend:     h.bend (0, key, 200 * amount, sink); break;
+            case Pedal:    h.sustain (0, on, sink); break;
+            case Wheel:    h.setBend (200 * amount); break;
+            case Palm:     h.setPalmWheel (amount); break;
+            case Pick:     h.setPickPosition (amount); break;
+            case Strum:    h.strum (0, on, amount, 1.0f, h.pickPosition(), sink); break;
+            case EndStrum: h.endStrum (0, sink); break;
+            case Mode:     h.setStrumMode (on); break;
+            default:       break;
+        }
+    }
+};
+Deed anyDeed (Rng& dice, int kinds)
+{
+    Deed d;
+    d.what = static_cast<Deed::What> (static_cast<int> (dice.uniform() * static_cast<float> (kinds)));
+    if (dice.uniform() < 0.5f) d.what = dice.uniform() < 0.6f ? Deed::On : Deed::Off;
+    d.key = dice.uniform() < 0.05f ? 96 + static_cast<int> (dice.uniform() * 12) : 23 + static_cast<int> (dice.uniform() * 50);
+    d.amount = dice.uniform();
+    d.on = dice.uniform() < 0.5f;
+    return d;
+}
+}
+
+TEST ("engine", "the keys, the wheels, the pedal and the strums play the bass as a bass's own hand would, and no guitar")
+{
+    Heard heard;
+    Band b;
+    auto& e = *b.engine;
+    e.setObserver (&heard);
+    CHECK (! e.playsBass());
+    e.setParam (ParamId::KeysPlay, 1);
+    e.setParam (ParamId::BassLock, 1); // idle
+    CHECK (e.playsBass());
+    const auto t = Tuning::bassStandard();
+    Hand own;
+    own.prepare (48000);
+    own.setTuning (t);
+    own.setPickPosition (0.2f);
+    own.setPalmDepth (1);
+    Wanted wanted;
+    Rng dice (5);
+    int strokes = 0, others = 0, outOfReach = 0;
+    for (int i = 0; i < 1500; ++i)
+    {
+        wanted.strokes.clear();
+        heard.notes.clear();
+        const auto deed = anyDeed (dice, Deed::Expression);
+        deed.to (e);
+        deed.to (own, wanted);
+        b.l.clear(); b.r.clear();
+        b.run (5760); // the slowest strum is through
+        own.advance (5760);
+        // Each string in turn: neighbours in a quick strum may change places, as in any take.
+        const auto byString = [] (const Stroke& x, const Stroke& y) { return x.string < y.string; };
+        std::vector<Stroke> got;
+        for (const auto& n : heard.notes)
+        {
+            if (n.part != Part::Bass) ++others;
+            else got.push_back (n.stroke);
+        }
+        std::stable_sort (got.begin(), got.end(), byString);
+        std::stable_sort (wanted.strokes.begin(), wanted.strokes.end(), byString);
+        CHECK (got.size() == wanted.strokes.size());
+        for (std::size_t k = 0; k < std::min (got.size(), wanted.strokes.size()); ++k)
+        {
+            const auto &x = got[k], &y = wanted.strokes[k];
+            CHECK (x.string == y.string && x.fret == y.fret && x.up == y.up && x.art == y.art && x.palm == y.palm && x.bendCents == y.bendCents && std::abs (x.position - y.position) < 0.1f);
+        }
+        strokes += static_cast<int> (got.size());
+        int low = 99, high = 0;
+        for (int s = 0; s < kMaxStrings; ++s)
+        {
+            CHECK (heard.ringing[at (Part::Bass)][static_cast<std::size_t> (s)] == (wanted.fret[static_cast<std::size_t> (s)] >= 0));
+            if (const int fret = own.fretOn (s); fret > 0) { low = std::min (low, fret); high = std::max (high, fret); }
+            outOfReach += s >= t.strings && own.fretOn (s) >= 0;
+        }
+        outOfReach += high - low > kMaxStretch;
+        for (const auto& x : got) outOfReach += x.string >= t.strings || x.fret > kMaxFret;
+    }
+    std::cout << "    strokes of the bass: " << strokes << "\n";
+    CHECK (strokes > 400 && e.droppedEvents() == 0);
+    CHECK_NEAR ("strokes of guitars, or of a bass that follows them", others, 0, 0);
+    CHECK_NEAR ("strokes and chords out of a hand's reach", outOfReach, 0, 0);
+}
+
+TEST ("engine", "to give the player the other instrument lets go of all that is held, and the wheels and the pedal stay where they are")
+{
+    Heard heard;
+    Band b;
+    auto& e = *b.engine;
+    e.setObserver (&heard);
+    const auto bassAt = [&] { return b.part[at (Part::Bass)]; };
+    const auto guitarAt = [&] { return b.part[at (Part::GuitarLeft)]; };
+    e.setParam (ParamId::PalmDepth, 0);
+    e.pitchWheel (-70);
+    e.modWheel (0.25f);
+    e.pickPosition (0, 0.8f);
+    e.sustain (0, true);
+    for (const int note : { 28, 35, 40 }) e.noteOn (0, note, 1.0f);
+    e.noteOff (0, 35);
+    b.run (4800);
+    CHECK (heard.rings() == 6);
+
+    e.setParam (ParamId::KeysPlay, 1);
+    b.run (4800);
+    CHECK (heard.rings() == 0);
+    e.noteOff (0, 28); // too late, and nobody's
+    e.noteOn (0, 30, 1.0f);
+    b.run (4800);
+    CHECK (heard.rings() == 1 && bassAt()->strokes == 1 && bassAt()->last.fret == 2 && bassAt()->last.bendCents == -70.0f);
+    CHECK (std::abs (bassAt()->last.palm - 0.25f) < 1e-6f && std::abs (bassAt()->last.position - 0.8f) < 0.1f);
+    e.noteOff (0, 30);
+    b.run (4800);
+    CHECK (heard.rings() == 1); // the pedal is still down
+
+    // The vibrato is for the one that plays, and the volume for all.
+    const int guitars = guitarAt()->bends, bass = bassAt()->bends;
+    e.pressure (0, 1);
+    b.run (9600);
+    CHECK (guitarAt()->bends == guitars && bassAt()->bends > bass + 20);
+    e.setParam (ParamId::KeysPlay, 0);
+    b.run (4800);
+    CHECK (heard.rings() == 0);
+    const int bent = guitarAt()->bends;
+    e.noteOn (0, 25, 1.0f);
+    b.run (9600);
+    CHECK (heard.rings() == 2 && guitarAt()->bends > bent + 20);
+    e.pressure (0, 0);
+    e.noteOff (0, 25);
+    e.sustain (0, false);
+    b.run (9600);
+    CHECK (heard.rings() == 0);
+
+    // A chord that nobody holds, in the middle of its strum; and one that a pad leaves behind.
+    for (const int plays : { 1, 0, 1, 0 })
+    {
+        e.strum (0, false, 0, 1);
+        b.run (960);
+        e.setParam (ParamId::KeysPlay, static_cast<float> (plays));
+        b.run (9600);
+        CHECK (heard.rings() == 0);
+        heard.notes.clear();
+        e.strumWheel (0, plays == 1 ? 1.0f : 0.0f);
+        b.run (9600);
+        CHECK (heard.count (Part::Bass) == (plays == 1 ? 2 : 0) && heard.count (Part::GuitarLeft) == (plays == 1 ? 0 : 3));
+    }
+    e.endStrum (0);
+    b.run (4800);
+    CHECK (heard.rings() == 0);
+}
+
+TEST ("engine", "a riff goes on as it was, whoever plays the keys, and the lowest string of the bass is no riff key")
+{
+    std::vector<TextError> errors;
+    const auto riff = parseRiff (riffHead + "1.1.0 9 0 d 0 2 0.7\n1.1.0 8 2 d 0 2 0.7\n1.3.0 7 5 d 0 1 0.7\n1.4.0 9 3 d 0.3 1 0.7\n", errors);
+    const auto line = parseRiff (bassHead + "1.1.0 5 7 d 0 2 0.7\n1.3.0 4 8 d 0 2 0.7\n", errors);
+    CHECK (riff.has_value() && line.has_value());
+    if (! riff || ! line) return;
+    const auto play = [&] (bool changes, const Riff* ofBass)
+    {
+        Heard heard;
+        Band b;
+        auto& e = *b.engine;
+        e.setObserver (&heard);
+        e.setParam (ParamId::BassLock, 1);
+        e.setRiff (&*riff, ofBass);
+        e.noteOn (0, Engine::kRiffHome, 1.0f);
+        std::string all;
+        int cut = 0, followed = 0;
+        for (int i = 0; i < 60; ++i)
+        {
+            const auto before = heard.ringing;
+            const auto count = heard.notes.size();
+            if (changes) e.setParam (ParamId::KeysPlay, static_cast<float> (i % 2));
+            b.run (1200); // 25 ms
+            const auto part = [&] (Part p) { return heard.ringing[at (p)]; };
+            for (std::size_t s = 0; s < 9; ++s) cut += changes && count == heard.notes.size() && i % 20 < 8 && before[at (Part::GuitarLeft)][s] && ! part (Part::GuitarLeft)[s];
+            b.run (1200);
+        }
+        for (const auto& n : heard.notes)
+        {
+            if (n.part == Part::Bass && ofBass == nullptr) { ++followed; continue; }
+            if (n.part == Part::GuitarLeft || n.part == Part::Bass) all += std::to_string (at (n.part)) + "/" + std::to_string (n.stroke.string) + ":" + std::to_string (n.stroke.fret) + "@" + std::to_string (n.time) + " ";
+        }
+        CHECK (cut == 0 && ((followed > 0) == (ofBass == nullptr)));
+        e.noteOff (0, Engine::kRiffHome);
+        b.run (9600);
+        CHECK (heard.rings() == 0);
+        return all;
+    };
+    for (const auto* ofBass : { static_cast<const Riff*> (nullptr), &*line })
+    {
+        const auto plain = play (false, ofBass);
+        CHECK (plain.size() > 60 && plain == play (true, ofBass));
+    }
+
+    // While the bass is played nobody follows the guitars, and its lowest string is B0, where the guitars have a riff key.
+    Heard heard;
+    Band b;
+    auto& e = *b.engine;
+    e.setObserver (&heard);
+    e.setParam (ParamId::BassLock, 1);
+    e.setParam (ParamId::KeysPlay, 1);
+    e.setRiff (&*riff);
+    e.noteOn (0, Engine::kRiffHome, 1.0f);
+    b.run (24000);
+    CHECK (heard.count (Part::GuitarLeft) >= 2 && heard.count (Part::Bass) == 0);
+    e.noteOff (0, Engine::kRiffHome);
+    b.run (4800);
+    heard.notes.clear();
+    e.noteOn (0, 23, 1.0f);
+    b.run (4800);
+    CHECK (heard.count (Part::Bass) == 1 && heard.count (Part::GuitarLeft) == 0 && heard.rings() == 1);
+    e.noteOff (0, 23);
+    e.setParam (ParamId::KeysPlay, 0);
+    b.run (4800);
+    heard.notes.clear();
+    e.noteOn (0, 23, 1.0f);
+    b.run (24000);
+    CHECK (heard.count (Part::GuitarLeft) >= 2);
+    e.noteOff (0, 23);
+    b.run (4800);
+    CHECK (heard.rings() == 0);
+}
+
+TEST ("engine", "keys, riffs and changes of the player's instrument in any order leave nothing ringing")
+{
+    std::vector<TextError> errors;
+    const auto riff = parseRiff (riffHead + "1.1.0 9 0 d 0.9 0.5 0.6\n1.1.480 9 0 u 0.9 0.5 0.5\n1.2.0 9 5 d 0 1 0.7\n1.2.0 8 5 d 0 1 0.7\n1.3.0 9 1 d 0.3 2 0.7\n", errors);
+    const auto line = parseRiff (bassHead + "1.1.0 5 7 d 0 2 0.7\n1.3.0 4 8 d 0 2 0.7\n", errors);
+    int hung = 0, wrong = 0, onBass = 0, onGuitar = 0;
+    for (std::uint64_t seed = 1; seed <= 8; ++seed)
+    {
+        Heard heard;
+        Band b;
+        auto& e = *b.engine;
+        e.setObserver (&heard);
+        Rng dice (seed);
+        if (seed % 2 == 0) e.setParam (ParamId::BassLock, 1);
+        for (int i = 0; i < 2000; ++i)
+        {
+            const float what = dice.uniform();
+            if (what < 0.05f)      e.setParam (ParamId::KeysPlay, e.playsBass() ? 0.0f : 1.0f);
+            else if (what < 0.08f) e.noteOn (0, 8 + static_cast<int> (dice.uniform() * 8), 1.0f);
+            else if (what < 0.12f) for (int k = 0; k < 23; ++k) e.noteOff (0, k);
+            else if (what < 0.13f) e.setRiff (dice.uniform() < 0.2f ? nullptr : &*riff, dice.uniform() < 0.5f ? &*line : nullptr);
+            else                   anyDeed (dice, Deed::kinds).to (e);
+            const auto count = heard.notes.size();
+            b.run (120 + static_cast<int> (dice.uniform() * 700));
+            for (auto k = count; k < heard.notes.size(); ++k)
+            {
+                const auto& n = heard.notes[k];
+                (n.part == Part::Bass ? onBass : onGuitar) += 1;
+                wrong += n.part == Part::Bass && (n.stroke.string >= 5 || n.stroke.fret > kMaxFret);
+            }
+            b.l.clear(); b.r.clear();
+        }
+        // Everybody lets go of what they hold: the keys, the pedal, the pad.
+        for (int k = 0; k < 128; ++k) e.noteOff (0, k);
+        e.sustain (0, false);
+        e.endStrum (0);
+        b.run (14400);
+        hung += heard.rings();
+        CHECK (e.droppedEvents() == 0);
+    }
+    std::cout << "    strokes of the bass " << onBass << ", of the guitars " << onGuitar << "\n";
+    CHECK (onBass > 1000 && onGuitar > 1000);
+    CHECK_NEAR ("strings that hang after 16,000 events", hung, 0, 0);
+    CHECK_NEAR ("notes that a bass has not got", wrong, 0, 0);
+}
+
+TEST ("engine", "600 changes of who plays the keys, with chords, slides and a riff under them: nothing allocated, clicked or lost")
+{
+    std::vector<TextError> errors;
+    const auto riff = parseRiff (riffHead + "1.1.0 9 0 d 0 1 0.7\n1.3.0 9 5 d 0 1 0.7\n", errors);
+    const auto e = createEngine (Engine::Mode::Instrument);
+    e->prepare (48000, 256);
+    e->setRiff (&*riff);
+    Rng dice (8);
+    std::vector<float> l, r, blockL (256), blockR (256);
+    std::vector<double> changes;
+    l.reserve (256 * 6000);
+    r.reserve (256 * 6000);
+    int allocated = 0;
+    for (int block = 0; block < 6000; ++block) // 32 s
+    {
+        const bool change = block % 10 == 9;
+        if (change) changes.push_back ((block * 256.0 + e->latencySamples()) / 48000);
+        {
+            const AllocationCounter counter;
+            if (change) e->setParam (ParamId::KeysPlay, e->playsBass() ? 0.0f : 1.0f);
+            if (block % 3 == 0) anyDeed (dice, Deed::Mode).to (*e);
+            if (block % 1500 == 700) e->noteOn (0, Engine::kRiffHome, 1.0f);
+            if (block % 1500 == 1200) e->noteOff (0, Engine::kRiffHome);
+            e->process (blockL.data(), blockR.data(), 256, {});
+            allocated += counter.count();
+        }
+        l.insert (l.end(), blockL.begin(), blockL.end());
+        r.insert (r.end(), blockR.begin(), blockR.end());
+    }
+    CHECK_NEAR ("allocations", allocated, 0, 0);
+    CHECK (e->droppedEvents() == 0 && measure::rmsDb (l) > -40);
+    // A sharp wave looks like a break here and there. After a change that may not be more often than elsewhere.
+    int after = 0, elsewhere = 0;
+    for (const auto* side : { &l, &r })
+        for (const auto& c : measure::clicks (*side, 48000))
+        {
+            const auto next = std::upper_bound (changes.begin(), changes.end(), c.seconds + 0.001);
+            (next != changes.begin() && c.seconds - *(next - 1) < 0.015 ? after : elsewhere) += 1; // 15 of 53 ms
+        }
+    std::cout << "    breaks in the wave: " << after << " in the 15 ms after a change, " << elsewhere << " in the 38 ms before the next\n";
+    CHECK (after <= 2 + elsewhere * 15 / 38 * 2);
+}
+
 TEST ("engine", "a board that empties under four takes gives the same bytes at every block size")
 {
     const auto play = [] (int blockSize)
@@ -927,6 +1287,7 @@ TEST ("engine", "the whole instrument gives the same bytes at every block size")
                 case 5: choice (ParamId::BassAmp); choice (ParamId::BassHand); break;
                 case 6: choice (ParamId::StrumMode); break;
                 case 7: e->setParam (ParamId::MachineLevel, one()); break;
+                case 9: choice (ParamId::KeysPlay); break;
                 case 8:
                 {
                     static constexpr std::array boards { "paine.1 | usva.1 kaiku.1", "| isku.1", "routa.1 |", "" };
@@ -951,6 +1312,9 @@ TEST ("engine", "the whole instrument gives the same bytes at every block size")
             if (step % 11 == 0) add ([&, amount] (int o) { e->strum (o, amount < 0.5f, amount, 1.0f); });
             if (step % 17 == 0) add ([&, amount] (int o) { e->pickPosition (o, amount); });
             if (step % 23 == 0) add ([&] (int o) { e->allNotesOff (o); });
+            if (step % 19 == 0) add ([&, step] (int o) { e->sustain (o, step % 2 == 0); });
+            if (step % 8 == 0) add ([&, note, amount] (int o) { e->bend (o, note, 200 * amount); });
+            if (step % 21 == 0) add ([&, amount] (int o) { e->pitchWheel (100 * amount, o); e->modWheel (amount, o); });
             std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.time < b.time; });
             std::size_t next = 0;
             for (int done = 0; done < kEvery;)
