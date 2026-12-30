@@ -44,9 +44,14 @@ enum class RiffCarrier
 
     Notes cannot say:
       - the string, where a pitch lies on several: Hand takes the cheapest;
+      - so a slide, hammer or pull keeps its string only where there is no other: elsewhere it is picked;
+      - and a harmonic touched on another string would sound another note: it goes out as an open note of its pitch;
       - strokes up or down: Hand alternates fast notes and strikes slow ones down;
       - a palm together with a technique, other than a plain mute;
-      - a bend wider than the wheel's two semitones, or two notes of one pitch at a time.
+      - a bend wider than the wheel's two semitones: it starts closer to where it ends;
+      - two techniques, bends or places of the mod wheel at the same moment. Mixed ones are plain and not bent, but end
+        on their pitch;
+      - two notes of one pitch at a time.
 
     A bass line becomes plain notes for any bass, because notes that are played into this instrument reach only its
     guitars. */

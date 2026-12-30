@@ -1,10 +1,10 @@
 #include <tkt/Hand.h>
 #include <tkt/RiffMidi.h>
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numeric>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -17,58 +17,151 @@ namespace {
     some count only 96 ticks to a quarter note: this is two of theirs. */
 constexpr int kLead = 20;
 constexpr int kRest = 8192;
+constexpr float kWheelCents = 200;
 
-/** What Hand reads from a key's velocity while the palm knob is at its default. */
+/** What Hand reads from a key's velocity while the palm knob is at its default, and the way back. */
 float palmOf (float velocity) noexcept { return std::clamp ((0.85f - velocity) / 0.45f, 0.0f, 1.0f); }
+int velocityFor (float palm) noexcept { return static_cast<int> (std::ceil (127 * (0.85f - 0.45f * palm) - 0.001f)); }
 int inSteps (float amount) noexcept { return std::clamp (static_cast<int> (std::lround (amount * 127)), 0, 127); }
 
-struct Note { const RiffEvent* event; int start, end, key; };
+struct Note
+{
+    int string, start, end, key, velocity;
+    Articulation art;
+    float palm, bend;
+};
+bool isPlain (const Note& n) noexcept { return n.art == Articulation::Open; }
 
-/** On their strings no two notes overlap, and here no two of the same key may either. */
-std::vector<Note> notesOf (const Riff& riff)
+bool legato (Articulation a) noexcept { return a == Articulation::HammerOn || a == Articulation::PullOff || a == Articulation::Slide; }
+int places (const Tuning& t, int key) noexcept
+{
+    return static_cast<int> (std::count_if (t.midi.begin(), t.midi.begin() + t.strings, [key] (int open) { return key >= open && key <= open + kMaxFret; }));
+}
+
+/** How much higher than the open string it sounds when a finger touches it at a fret, in semitones: the nearest of the
+    first eight partials, the stronger one if two are alike. */
+int harmonicAt (int fret)
+{
+    int partial = 2;
+    double best = 1000;
+    for (int n = 2; n <= 8 && fret > 0; ++n)
+        for (int m = 1; m < n; ++m)
+            if (const double away = std::abs (fret + 12 * std::log2 (1 - static_cast<double> (m) / n)) + 0.08 * n; std::gcd (m, n) == 1 && away < best)
+            {
+                best = away;
+                partial = n;
+            }
+    return static_cast<int> (std::lround (12 * std::log2 (static_cast<double> (partial))));
+}
+
+/** A note as it goes out by itself. */
+Note noteOf (const Riff& riff, const RiffEvent& e)
 {
     const double ticks = kMidiTicks * 4.0 / riff.beatUnit;
-    std::vector<Note> notes;
-    for (const auto& e : riff.events)
-        notes.push_back ({ &e, static_cast<int> (std::lround (e.start * ticks)), static_cast<int> (std::lround ((e.start + e.length) * ticks)),
-                           riff.tuning.midi[static_cast<std::size_t> (e.string)] + e.fret });
-    std::vector<Note> out;
-    for (std::size_t i = 0; i < notes.size(); ++i)
+    const int open = riff.tuning.midi[static_cast<std::size_t> (e.string)];
+    Note n { e.string, static_cast<int> (std::lround (e.start * ticks)), static_cast<int> (std::lround ((e.start + e.length) * ticks)), open + e.fret,
+             std::clamp (inSteps (e.accent), 1, 127), e.art, std::clamp (e.palm, 0.0f, 1.0f), e.bendCents };
+    if (n.art == Articulation::PalmMute) n.art = Articulation::Open; // the palm says it
+    if (n.art == Articulation::NaturalHarmonic && places (riff.tuning, n.key) > 1)
     {
-        auto n = notes[i];
-        bool doubled = false;
-        for (std::size_t k = 0; k < i; ++k) doubled = doubled || (notes[k].start == n.start && notes[k].key == n.key);
-        for (std::size_t k = i + 1; k < notes.size(); ++k)
-            if (notes[k].start > n.start && (notes[k].event->string == n.event->string || notes[k].key == n.key)) n.end = std::min (n.end, notes[k].start);
-        if (! doubled && n.end > n.start) out.push_back (n);
+        n.art = Articulation::Open;
+        n.palm = 0;
+        n.key = open + harmonicAt (e.fret);
+        while (places (riff.tuning, n.key) == 0) n.key -= 12;
+    }
+    return n;
+}
+
+/** Bends by whole semitones beyond what the wheel is to say: it starts higher then, and ends where it should. */
+void bendBy (const Riff& riff, Note& n, float wheel)
+{
+    const int key = n.key + static_cast<int> (std::lround ((n.bend - wheel) / 100));
+    if (places (riff.tuning, key) > 0) n.key = key;
+    n.bend = wheel;
+}
+
+/** The next note after `n` begins of which this is true. */
+template <typename Is>
+auto after (const std::vector<Note>& notes, std::vector<Note>::const_iterator n, Is is)
+{
+    return std::find_if (n, notes.end(), [&] (const Note& o) { return o.start > n->start && is (o); });
+}
+
+/** The riff's notes as keys. On their strings no two overlap, and here no two of the same key may either. */
+std::vector<Note> notesOf (const Riff& riff)
+{
+    std::vector<Note> notes;
+    for (const auto& e : riff.events) notes.push_back (noteOf (riff, e));
+
+    // There is one pitch wheel and one articulation key for all that is struck at once, and for a bass there is neither.
+    const float reach = riff.type == "bass" ? 0 : kWheelCents;
+    for (auto from = notes.begin(); from != notes.end();)
+    {
+        const auto to = std::find_if (from, notes.end(), [&] (const Note& o) { return o.start != from->start; });
+        const bool together = std::all_of (from, to, [&] (const Note& o) { return ! (o.bend < from->bend || o.bend > from->bend); });
+        const bool alike = std::all_of (from, to, [&] (const Note& o) { return o.art == from->art; });
+        const float wheel = together ? std::clamp (from->bend, -reach, reach) : 0;
+        for (; from != to; ++from)
+        {
+            bendBy (riff, *from, wheel);
+            if (! alike) from->art = Articulation::Open;
+        }
+    }
+
+    std::vector<Note> out;
+    for (auto n = notes.cbegin(); n != notes.cend(); ++n)
+    {
+        if (std::any_of (notes.cbegin(), n, [&] (const Note& o) { return o.start == n->start && o.key == n->key; })) continue;
+        auto made = *n;
+        if (const auto next = after (notes, n, [&] (const Note& o) { return o.string == n->string; }); next != notes.end() && next->start <= n->end)
+        {
+            // A string is slid or hammered on only while it rings, so its key has to be down still. But Hand takes any
+            // other string rather than one that is held, so that is of use only if there is no other.
+            const bool rings = legato (next->art) && places (riff.tuning, next->key) == 1;
+            made.end = next->start + (rings ? kLead : 0);
+        }
+        if (const auto again = after (notes, n, [&] (const Note& o) { return o.key == n->key; }); again != notes.end())
+            made.end = std::min (made.end, again->start);
+        if (made.end > made.start) out.push_back (made);
     }
     return out;
 }
 
-/** Collects what is played, and puts it in order. */
-class Player
-{
-public:
-    void letGo (int tick, int key) { add (tick, 0, { MidiEvent::What::NoteOff, tick, key, 0 }); }
-    void now (int tick, MidiEvent::What what, int key, int value, float palm = 0)
-    {
-        last_ = std::max (last_, tick);
-        add (last_, 1, { what, last_, key, value, palm });
-    }
-    std::vector<MidiEvent> inOrder()
-    {
-        std::stable_sort (all_.begin(), all_.end(), [] (const Item& a, const Item& b) { return a.tick != b.tick ? a.tick < b.tick : a.order < b.order; });
-        std::vector<MidiEvent> events;
-        for (const auto& i : all_) events.push_back (i.event);
-        return events;
-    }
+/** What a File needs beyond the notes that are struck at once: how far the mod wheel is up, and if the key for open
+    notes is held. It may raise their velocities.
 
-private:
-    struct Item { int tick, order; MidiEvent event; }; // at the same time releases come first
-    void add (int tick, int order, const MidiEvent& e) { all_.push_back ({ tick, order, e }); }
-    std::vector<Item> all_;
-    int last_ = 0;
-};
+    The palm is never looser than the wheel, nor than the velocity says. So the wheel goes no further up than the loosest
+    of them allows, and a note that is struck too softly for its palm is struck as hard as it takes. */
+struct Press { int wheel = 0; bool open = false; };
+Press pressFor (std::vector<Note>::iterator from, std::vector<Note>::iterator to)
+{
+    float loosest = 1, press = 0;
+    for (auto n = from; n != to; ++n) loosest = std::min (loosest, n->palm);
+    if (std::all_of (from, to, [] (const Note& n) { return n.palm <= 0; }))
+        return { 0, std::any_of (from, to, [] (const Note& n) { return palmOf (static_cast<float> (n.velocity) / 127) > 0; }) };
+    for (auto n = from; n != to; ++n)
+    {
+        n->velocity = std::max (n->velocity, velocityFor (n->palm));
+        const float base = palmOf (static_cast<float> (n->velocity) / 127);
+        if (base < 1) press = std::max (press, (n->palm - base) / (1 - base));
+    }
+    const int wheel = inSteps (std::min (press, loosest));
+    const float share = static_cast<float> (wheel) / 127;
+    for (auto n = from; n != to && share < 1; ++n)
+    {
+        const float wanted = std::clamp ((n->palm - share) / (1 - share), 0.0f, 1.0f);
+        if (palmOf (static_cast<float> (n->velocity) / 127) > wanted + 0.01f) // more than one step of a velocity
+            n->velocity = std::max (n->velocity, static_cast<int> (std::lround (127 * (0.85f - 0.45f * wanted))));
+    }
+    return { wheel, false };
+}
+
+/** NoteTouch::palm for a palm on a key that is struck with this velocity. */
+float touchFor (const Note& n) noexcept
+{
+    const float base = palmOf (static_cast<float> (n.velocity) / 127);
+    return n.palm < base ? n.palm / base - 1 : base < 1 ? (n.palm - base) / (1 - base) : 0;
+}
 
 } // namespace
 
@@ -82,74 +175,49 @@ RiffMidi riffToMidi (const Riff& riff, RiffCarrier carrier)
     midi.beatUnit = riff.beatUnit;
     midi.length = riff.bars * riff.beatsPerBar * kMidiTicks * 4 / riff.beatUnit;
 
-    const auto notes = notesOf (riff);
-    Player player;
+    auto notes = notesOf (riff);
+    auto& events = midi.events;
     if (riff.type == "bass")
-    {
         for (const auto& n : notes)
-        {
-            player.now (n.start, What::NoteOn, n.key, std::clamp (64 + static_cast<int> (std::lround (63 * n.event->accent)), 1, 127));
-            player.letGo (n.end, n.key);
-        }
-        midi.events = player.inOrder();
-        return midi;
-    }
+            events.push_back ({ What::NoteOn, n.start, n.key, 64 + n.velocity / 2 });
 
-    const bool bends = std::any_of (notes.begin(), notes.end(), [] (const Note& n) { return n.event->bendCents != 0; });
+    const bool guitar = riff.type != "bass", bends = guitar && std::any_of (notes.begin(), notes.end(), [] (const Note& n) { return n.bend < 0 || n.bend > 0; });
     int palmWheel = -1, pitchWheel = -1, held = -1; // nobody knows where a host's wheels stand at the start
-    const auto release = [&] (int tick)
+    int before = -1;
+    for (auto from = notes.begin(); guitar && from != notes.end();)
     {
-        if (held >= 0) player.now (tick, What::NoteOff, held, 0);
-        held = -1;
-    };
-    for (std::size_t i = 0; i < notes.size(); ++i)
-    {
-        const auto& n = notes[i];
-        const auto& e = *n.event;
-        const bool plain = e.art == Articulation::Open || e.art == Articulation::PalmMute;
+        const int start = from->start, early = std::max (before + 1, start - kLead);
+        const auto to = std::find_if (from, notes.end(), [&] (const Note& o) { return o.start != start; });
+        const bool plain = isPlain (*from);
+        const auto press = plain && carrier == RiffCarrier::File ? pressFor (from, to) : Press();
+        const int key = ! plain ? Hand::kFirstSwitch + static_cast<int> (from->art) : press.open ? Hand::kFirstSwitch : -1;
 
-        int velocity = std::clamp (inSteps (e.accent), 1, 127);
-        int key = plain ? -1 : Hand::kFirstSwitch + static_cast<int> (e.art); // the articulation key that it needs
-        float touch = 0, press = 0;
-        if (plain)
-        {
-            const float palm = std::clamp (e.palm, 0.0f, 1.0f);
-            if (carrier == RiffCarrier::File && palm > 0) // no softer than it takes for a palm that lies so lightly
-                velocity = std::max (velocity, static_cast<int> (std::ceil (127 * (0.85f - 0.45f * palm) - 0.001f)));
-            const float base = palmOf (static_cast<float> (velocity) / 127), more = base < 1 ? std::clamp ((palm - base) / (1 - base), 0.0f, 1.0f) : 0.0f;
-            if (carrier == RiffCarrier::Touch) touch = palm >= base ? more : palm / base - 1;
-            else if (palm <= 0 && base > 0) key = Hand::kFirstSwitch; // held for an open note
-            else press = more;
-        }
-
-        const int early = std::max (0, n.start - kLead);
-        if (const int w = inSteps (press); w != palmWheel)
-        {
-            player.now (early, What::ModWheel, 0, w);
-            palmWheel = w;
-        }
-        if (const int w = std::clamp (static_cast<int> (std::lround (kRest + kRest * e.bendCents / 200)), 0, 2 * kRest - 1); bends && w != pitchWheel)
-        {
-            player.now (early, What::PitchWheel, 0, w);
-            pitchWheel = w;
-        }
+        if (press.wheel != palmWheel) events.push_back ({ What::ModWheel, early, 0, palmWheel = press.wheel });
+        if (const int w = std::clamp (static_cast<int> (std::lround (kRest + kRest * from->bend / kWheelCents)), 0, 2 * kRest - 1); bends && w != pitchWheel)
+            events.push_back ({ What::PitchWheel, early, 0, pitchWheel = w });
         if (key != held)
         {
-            release (early);
-            if (key >= 0) player.now (early, What::NoteOn, key, 100);
+            if (held >= 0) events.push_back ({ What::NoteOff, early, held });
+            if (key >= 0) events.push_back ({ What::NoteOn, early, key, 100 });
             held = key;
         }
-        player.now (n.start, What::NoteOn, n.key, velocity, touch);
-        player.letGo (n.end, n.key);
-        const bool last = i + 1 == notes.size();
-        if (last || notes[i + 1].start > n.start) release (last ? n.start + kLead : std::min (n.start + kLead, notes[i + 1].start));
+        for (; from != to; ++from)
+            events.push_back ({ What::NoteOn, start, from->key, from->velocity, plain && carrier == RiffCarrier::Touch ? touchFor (*from) : 0 });
+        before = start;
     }
 
-    // The wheels go back to rest, for whoever plays next.
-    const int after = notes.empty() ? 0 : std::min (notes.back().start + kLead, std::max (notes.back().start, midi.length - 1));
-    if (palmWheel > 0) player.now (after, What::ModWheel, 0, 0);
-    if (bends && pitchWheel != kRest) player.now (after, What::PitchWheel, 0, kRest);
-    midi.events = player.inOrder();
+    // Everything back to rest, for whoever plays next.
+    const int last = before + kLead < midi.length ? before + kLead : midi.length;
+    if (held >= 0) events.push_back ({ What::NoteOff, last, held });
+    if (palmWheel > 0) events.push_back ({ What::ModWheel, last, 0, 0 });
+    if (bends && pitchWheel != kRest) events.push_back ({ What::PitchWheel, last, 0, kRest });
+
+    // At the same time releases come first.
+    for (const auto& n : notes) events.push_back ({ What::NoteOff, n.end, n.key });
+    std::stable_sort (events.begin(), events.end(), [] (const MidiEvent& a, const MidiEvent& b)
+    {
+        return a.tick != b.tick ? a.tick < b.tick : a.what == What::NoteOff && b.what != What::NoteOff;
+    });
     return midi;
 }
 
