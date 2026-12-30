@@ -22,6 +22,13 @@ void start()
     [NSApp finishLaunching];
 }
 
+/** What macOS tells of the computer's own pointer. The test's mouse is another one: its events go straight to the view. */
+static bool ofThePointer (NSEvent* e)
+{
+    constexpr NSEventMask pointer = NSEventMaskMouseMoved | NSEventMaskMouseEntered | NSEventMaskMouseExited | NSEventMaskCursorUpdate | NSEventMaskLeftMouseDragged | NSEventMaskRightMouseDragged;
+    return (pointer & NSEventMaskFromType ([e type])) != 0;
+}
+
 void pump (double seconds)
 {
     @autoreleasepool
@@ -30,7 +37,7 @@ void pump (double seconds)
         for (;;)
         {
             NSEvent* e = [NSApp nextEventMatchingMask: NSEventMaskAny untilDate: end inMode: NSDefaultRunLoopMode dequeue: YES];
-            if (e != nil) [NSApp sendEvent: e];
+            if (e != nil && ! ofThePointer (e)) [NSApp sendEvent: e];
             if ([end timeIntervalSinceNow] <= 0) break;
         }
     }
@@ -112,6 +119,21 @@ static void bringOnScreen (NSWindow* w, NSPoint at)
     [w setFrameOrigin: NSMakePoint (std::round (origin.x + NSMidX (inside) - p.x), std::round (origin.y + NSMidY (inside) - p.y))];
 }
 
+/** Leaves the computer's own pointer in a corner of the screen that the window does not reach, not even when it is
+    dragged larger. macOS tells a window that changes under the pointer where that is, and in the middle of a drag
+    JUCE takes the place for the next step of the drag. */
+static void parkPointer (NSWindow* w)
+{
+    const NSRect screen = [[[NSScreen screens] objectAtIndex: 0] frame], taken = NSInsetRect ([w frame], -160, -120);
+    for (const NSPoint p : { NSMakePoint (NSMaxX (screen) - 3, 3), NSMakePoint (NSMaxX (screen) - 3, NSMaxY (screen) - 3), NSMakePoint (3, 3), NSMakePoint (3, NSMaxY (screen) - 3) })
+        if (! NSPointInRect (p, taken))
+        {
+            CGWarpMouseCursorPosition (CGPointMake (p.x, NSMaxY (screen) - p.y));
+            return;
+        }
+    std::printf ("      no corner is free for the pointer\n");
+}
+
 void mouse (void* child, Mouse kind, int x, int y)
 {
     if (kind == Mouse::Down || kind == Mouse::RightDown)
@@ -120,8 +142,9 @@ void mouse (void* child, Mouse kind, int x, int y)
         {
             NSView* v = view (child);
             bringOnScreen ([v window], [v convertPoint: NSMakePoint (x, [v isFlipped] ? y : [v bounds].size.height - y) toView: nil]);
+            parkPointer ([v window]);
         }
-        pump (0.05);
+        pump (0.1);
     }
     @autoreleasepool
     {
@@ -130,11 +153,7 @@ void mouse (void* child, Mouse kind, int x, int y)
         const CGEventType types[] = { kCGEventLeftMouseDown, kCGEventLeftMouseDragged, kCGEventLeftMouseUp, kCGEventRightMouseDown, kCGEventRightMouseUp };
         const NSPoint at = [v convertPoint: NSMakePoint (x, [v isFlipped] ? y : [v bounds].size.height - y) toView: nil];
         NSEvent* e = mouseEvent (types[static_cast<int> (kind)], right ? kCGMouseButtonRight : kCGMouseButtonLeft, at);
-        // The computer's own pointer comes along. macOS tells a window that changes under it where the pointer is,
-        // and in the middle of a drag that place counts as the next step of the drag.
-        const NSPoint there = [[v window] convertPointToScreen: at];
-        CGWarpMouseCursorPosition (CGPointMake (there.x, NSMaxY ([[[NSScreen screens] objectAtIndex: 0] frame]) - there.y));
-        const NSInteger under = [NSWindow windowNumberAtPoint: there belowWindowWithWindowNumber: 0];
+        const NSInteger under = [NSWindow windowNumberAtPoint: [[v window] convertPointToScreen: at] belowWindowWithWindowNumber: 0];
         if (kind != Mouse::Drag && under != [[v window] windowNumber])
             std::printf ("      the mouse at %d, %d: window %ld lies over FL's\n", x, y, static_cast<long> (under));
         if ([e buttonNumber] != (right ? 1 : 0) || std::abs ([e locationInWindow].x - at.x) > 0.5 || std::abs ([e locationInWindow].y - at.y) > 0.5)
