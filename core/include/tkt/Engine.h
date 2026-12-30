@@ -151,7 +151,9 @@ public:
     /** `index` is the place in pedalParams(), and `value` in that parameter's own unit. */
     void setPedalParam (int index, float value) noexcept;
 
-    // What the player does. All of it goes to the guitars, except performBass. With `bass_lock` the bass follows.
+    // What the player does. `keys_play` says whether the guitars or the bass get it, except perform(), which is for the
+    // guitars, and performBass(). Riff keys and expression() are for all. With `bass_lock` the bass follows the guitars,
+    // unless it is played itself.
     void noteOn (int offset, int note, float velocity, const NoteTouch& = {}) noexcept;
     /** `id` is the MIDI key, or the id that noteOn was given. */
     void noteOff (int offset, int id) noexcept;
@@ -178,7 +180,9 @@ public:
     void perform (const Release&) noexcept;
     void performBass (const Stroke&) noexcept;
     void performBass (const Release&) noexcept;
-    Hand& hand() noexcept { return hand_; }
+    /** The one that the player plays with: the guitars', or the bass's while playsBass(). */
+    Hand& hand() noexcept { return playsBass_ ? bassHand_ : hand_; }
+    bool playsBass() const noexcept { return playsBass_; }
 
     /** Any n. Longer blocks than maxBlock are cut up. */
     void process (float* l, float* r, int n, const Transport&) noexcept;
@@ -341,6 +345,8 @@ private:
     // EnginePlaying.cpp: what the player does.
     void does (Action, int offset) noexcept;
     void act (const Action&) noexcept;
+    void takeUp (bool bass) noexcept;
+    Fan& played() noexcept { return playsBass_ ? bass_ : guitars_; }
     int lowestNote() const noexcept;
     int noteOf (const Stroke& s) const noexcept { return tuning_.midi[s.string] + s.fret; }
     void riffKeyDown (int key, int id, float velocity, std::int64_t time) noexcept;
@@ -355,7 +361,8 @@ private:
     void follow (const Stroke&) noexcept;
     void letBassGo (int offset) noexcept;
     void nextChange() noexcept;
-    bool followsGuitar() const noexcept { return mode_ == Mode::Instrument && choice (ParamId::BassLock) == 1 && ! (riffRuns_ && riffNow_ != nullptr && riffNow_->hasBass); }
+    bool isLocked() const noexcept { return mode_ == Mode::Instrument && choice (ParamId::BassLock) == 1 && ! playsBass_; }
+    bool followsGuitar() const noexcept { return isLocked() && ! (riffRuns_ && riffNow_ != nullptr && riffNow_->hasBass); }
 
     void setTakes (bool four) noexcept;
     void join (std::int64_t time) noexcept;
@@ -380,6 +387,7 @@ private:
     std::vector<PartState> parts_;             // by Part, or none in an effect
     Chain effect_;
     Hand hand_, bassHand_;
+    bool playsBass_ = false;                   // the player has the bass in their hands
     Fan guitars_ { *this, false }, bass_ { *this, true };
     std::vector<float> clean_;                 // the input of an effect, or all strings together
     std::vector<float> rigL_, rigR_, rigClean_; // all takes of the guitar, or the bass

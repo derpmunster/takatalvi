@@ -82,10 +82,8 @@ constexpr int noRoot = 0xff;
 
 Playing::Playing (juce::AudioProcessor& p, WindowHands& h) : processor_ (p), hands_ (h), instrument_ (p)
 {
-    instrument_.onOtherSide = [this] { tellHost (processor_); };
     wantedRoot_ = seenRoot_ = noRoot;
-    root_ = guitar_.midi[0];
-    bassHand_.setTuning (bass_);
+    root_ = guitarTuning_.midi[0];
 }
 
 //============================================================================== the window
@@ -110,7 +108,7 @@ int Playing::root() const
     const int wanted = wantedRoot_;
     if (seenRoot_.load (std::memory_order_acquire) == wanted)
         return root_;
-    return (wanted & 0xff) == noRoot ? guitar_.midi[0] : wanted & 0xff;
+    return (wanted & 0xff) == noRoot ? tuning (partOf (instrument_.showsBass())).midi[0] : wanted & 0xff;
 }
 
 bool Playing::strum (bool up, float speed, float velocity, float position, float palm)
@@ -166,20 +164,17 @@ ui::PlayModel::Sounding Playing::sounding (Part p, int string) const
     return s;
 }
 
-tkt::Tuning Playing::tuning (Part p) const { return p == Part::Bass ? bass_ : guitar_; }
+tkt::Tuning Playing::tuning (Part p) const { return p == Part::Bass ? bassTuning_ : guitarTuning_; }
 
 //============================================================================== the project
 void Playing::save (juce::ValueTree& state) const
 {
-    if (instrument_.showsBass()) state.setProperty ("instrument", "bass", nullptr);
-    else                         state.removeProperty ("instrument", nullptr);
     if (const int note = wantedRoot_ & 0xff; note != noRoot) state.setProperty ("strum_root", note, nullptr);
     else                                                     state.removeProperty ("strum_root", nullptr);
 }
 
 void Playing::load (const juce::ValueTree& state)
 {
-    instrument_.showBass (state.getProperty ("instrument").toString() == "bass");
     const int note = state.getProperty ("strum_root", noRoot);
     wantedRoot_ = ((wantedRoot_ >> 8) + 1) % (1 << 20) * 256 + (note >= 0 && note < 128 ? note : noRoot);
     ++projects_;
@@ -189,7 +184,6 @@ void Playing::load (const juce::ValueTree& state)
 void Playing::prepare (double sampleRate) noexcept
 {
     sampleRate_ = sampleRate;
-    bassHand_.prepare (sampleRate);
     hands_.forget();
     lastBlock_ = juce::Time::getMillisecondCounter(); // it will come soon
     running_ = true;
@@ -198,6 +192,7 @@ void Playing::prepare (double sampleRate) noexcept
 void Playing::startOver (tkt::Engine& engine) noexcept
 {
     nothingSounds();
+    bass_ = engine.playsBass();
     projectSeen_ = projects_.load();
     seenRoot_ = -1;
     takeRoot (engine);
@@ -208,8 +203,7 @@ void Playing::nothingSounds() noexcept
     for (auto& part : shown_)
         for (auto& string : part)
             string.fetch_and (~std::uint64_t { 1 }, std::memory_order_relaxed);
-    sides_ = {};
-    bassHand_.reset();
+    strings_ = {};
     pedal_ = false;
 }
 
@@ -220,20 +214,36 @@ void Playing::takeRoot (tkt::Engine& engine) noexcept
     if (wanted == seenRoot_.load (std::memory_order_relaxed))
         return;
     chosenRoot_ = (wanted & 0xff) == noRoot ? -1 : wanted & 0xff;
-    engine.hand().setRoot (chosenRoot_ < 0 ? -1 : within (chosenRoot_, guitar_));
-    engineRoot_ = engine.hand().root();
+    chooseRoot (engine);
     root_ = rootNow (engine);
     seenRoot_.store (wanted, std::memory_order_release);
 }
 
-/** The bass goes lower than the guitar, so what was chosen may be another octave than what the guitar plays. */
+void Playing::chooseRoot (tkt::Engine& engine) noexcept
+{
+    engine.hand().setRoot (chosenRoot_ < 0 ? -1 : within (chosenRoot_, tuning (partOf (bass_))));
+    engineRoot_ = engine.hand().root();
+}
+
+/** The bass goes lower than the guitar, so what was chosen may be another octave than what the instrument plays. */
 int Playing::rootNow (tkt::Engine& engine) const noexcept
 {
     const int played = engine.hand().root();
     return chosenRoot_ >= 0 && played == engineRoot_ ? chosenRoot_ : played;
 }
 
-tkt::Hand& Playing::handOf (tkt::Engine& engine, bool bass) noexcept { return bass ? bassHand_ : engine.hand(); }
+/** The player has the other instrument now. The engine has let go of what the keys held, but not of single strings while a
+    riff runs, because it cannot tell them from the riff's. */
+void Playing::takeUp (tkt::Engine& engine) noexcept
+{
+    if (engine.playsBass() == bass_)
+        return;
+    for (std::size_t s = 0; s < strings_.mine.size(); ++s)
+        if (strings_.mine[s].how != Mine::How::Nothing) damp (engine, static_cast<int> (s));
+    strings_ = {};
+    bass_ = engine.playsBass();
+    if (chosenRoot_ >= 0 && root_ == chosenRoot_) chooseRoot (engine); // no key has come since
+}
 
 void Playing::begin (tkt::Engine& engine, float wheel) noexcept
 {
@@ -249,18 +259,21 @@ void Playing::begin (tkt::Engine& engine, float wheel) noexcept
         bool any = engine.riffPosition() >= 0;
         for (int s = 0; s < kMaxStrings; ++s)
             any = any || engine.hand().fretOn (s) >= 0 || (shownAt (Part::GuitarLeft, s).load (std::memory_order_relaxed) & 1u) != 0
-                      || (shownAt (Part::Bass, s).load (std::memory_order_relaxed) & 1u) != 0 || sides_[1].strings[static_cast<std::size_t> (s)].how != Mine::How::Nothing;
+                      || (shownAt (Part::Bass, s).load (std::memory_order_relaxed) & 1u) != 0;
         if (any) engine.allNotesOff (0);
         nothingSounds();
         projectSeen_ = project;
     }
+    takeUp (engine);
     takeRoot (engine);
-    bassHand_.setPalmWheel (wheel);
     forgetWhatIsGone (engine);
 
     hands_.take ([&] (const Gesture& g)
     {
-        auto& strings = sides_[g.bass].strings;
+        const bool riffs = g.what == WindowHands::What::HoldRiff || g.what == WindowHands::What::LetRiffGo;
+        if (! riffs && g.bass != bass_)
+            return; // the strings of the instrument that has just been put away
+        auto& strings = strings_.mine;
         const auto letRing = [&] (Mine& m) { m.ends = std::max (now_, m.struck + static_cast<std::int64_t> (static_cast<double> (g.ring) * sampleRate_)); };
         switch (g.what)
         {
@@ -268,7 +281,7 @@ void Playing::begin (tkt::Engine& engine, float wheel) noexcept
             case WindowHands::What::Strike: strike (engine, g, wheel); break;
             case WindowHands::What::EndStrum:
                 for (auto& m : strings) if (m.how == Mine::How::Chord) letRing (m);
-                if (g.ring <= 0 && ! g.bass) engine.endStrum (0); // also what a controller has struck
+                if (g.ring <= 0) engine.endStrum (0); // also what a controller has struck
                 break;
             case WindowHands::What::LetGo:
                 if (auto& m = strings[g.stroke.string]; m.how == Mine::How::Single) letRing (m);
@@ -287,10 +300,10 @@ void Playing::end (tkt::Engine& engine, int n) noexcept
     root_.store (rootNow (engine), std::memory_order_relaxed);
 }
 
-/** What a key, a riff or the pedal has taken over on the guitar is theirs from then on, and they let go of it. */
+/** What a key, a riff or the pedal has taken over is theirs from then on, and they let go of it. */
 void Playing::forgetWhatIsGone (tkt::Engine& engine) noexcept
 {
-    auto& strings = sides_[0].strings;
+    auto& strings = strings_.mine;
     if (std::all_of (strings.begin(), strings.end(), [] (const Mine& m) { return m.how == Mine::How::Nothing; }))
         return;
     const Loose loose (engine.hand());
@@ -306,14 +319,14 @@ std::int64_t Playing::arrival (const tkt::Stroke& s) const noexcept
     return now_ + s.sampleOffset + static_cast<std::int64_t> (0.03 * sampleRate_);
 }
 
-void Playing::Side::sends (const tkt::Stroke& s, std::int64_t until) noexcept
+void Playing::Strings::sends (const tkt::Stroke& s, std::int64_t until) noexcept
 {
     auto& next = nextOwn[s.string];
     own[s.string][next] = { s, until };
     next = static_cast<std::uint8_t> ((next + 1u) % own[s.string].size());
 }
 
-bool Playing::Side::sent (const tkt::Stroke& s, std::int64_t now) const noexcept
+bool Playing::Strings::sent (const tkt::Stroke& s, std::int64_t now) const noexcept
 {
     const auto& all = own[s.string];
     return std::any_of (all.begin(), all.end(), [&] (const Own& o)
@@ -324,11 +337,10 @@ bool Playing::Side::sent (const tkt::Stroke& s, std::int64_t now) const noexcept
 
 void Playing::strum (tkt::Engine& engine, const Gesture& g) noexcept
 {
-    auto& side = sides_[g.bass];
-    auto& strings = side.strings;
-    auto& hand = handOf (engine, g.bass);
-    const float position = g.stroke.position >= 0 ? g.stroke.position : engine.hand().pickPosition();
-    const bool riff = ! g.bass && engine.riffPosition() >= 0;
+    auto& strings = strings_.mine;
+    auto& hand = engine.hand();
+    const float position = g.stroke.position >= 0 ? g.stroke.position : hand.pickPosition();
+    const bool riff = engine.riffPosition() >= 0;
 
     // The hand comes off what it still lets ring, so that this strum finds the chord of now. Nobody hears that yet.
     Nobody nobody;
@@ -343,26 +355,19 @@ void Playing::strum (tkt::Engine& engine, const Gesture& g) noexcept
     const Loose loose (hand);
     bool held = false;
     for (std::size_t s = 0; s < strings.size(); ++s) held = held || (hand.fretOn (static_cast<int> (s)) >= 0 && ! loose.chord[s]);
-    if (g.bass) bassHand_.setRoot (within (rootNow (engine), bass_));
 
     Chord chord;
     auto ahead = hand;
     ahead.strum (0, g.stroke.up, g.speed, g.stroke.velocity, position, chord, g.stroke.palm);
     for (std::size_t s = 0; s < strings.size(); ++s)
         if (before[s] && (riff || ! chord.has[s])) // while a riff runs, what was struck just now is still to come
-            damp (engine, g.bass, static_cast<int> (s));
+            damp (engine, static_cast<int> (s));
 
-    if (g.bass)
-    {
-        ToBass toBass (engine);
-        bassHand_.strum (0, g.stroke.up, g.speed, g.stroke.velocity, position, toBass, g.stroke.palm);
-    }
-    else
-        engine.strum (0, g.stroke.up, g.speed, g.stroke.velocity, position, g.stroke.palm);
+    engine.strum (0, g.stroke.up, g.speed, g.stroke.velocity, position, g.stroke.palm);
 
     for (std::size_t s = 0; s < strings.size(); ++s)
     {
-        if (chord.has[s]) side.sends (chord.strokes[s], arrival (chord.strokes[s]));
+        if (chord.has[s]) strings_.sends (chord.strokes[s], arrival (chord.strokes[s]));
         if (chord.has[s] && ! held) strings[s] = { Mine::How::Chord, false, now_, kNever, chord.strokes[s].fret };
         else if (! riffs[s])        strings[s] = {};
     }
@@ -371,52 +376,41 @@ void Playing::strum (tkt::Engine& engine, const Gesture& g) noexcept
 void Playing::strike (tkt::Engine& engine, Gesture g, float wheel) noexcept
 {
     auto& s = g.stroke;
-    if (s.string >= tuning (partOf (g.bass)).strings)
+    const int all = tuning (partOf (bass_)).strings;
+    if (s.string >= all)
         return;
-    auto& mine = sides_[g.bass].strings[s.string];
-    auto& hand = handOf (engine, g.bass);
-    int fingered = hand.fretOn (s.string);
-    if (g.bass && fingered < 0)
-        if (const auto now = Packed::unpack (shownAt (Part::Bass, s.string).load (std::memory_order_relaxed)); now.rings) fingered = now.fret;
+    auto& mine = strings_.mine[s.string];
+    auto& hand = engine.hand();
+    const int fingered = hand.fretOn (s.string);
 
     if (s.fret > kMaxFret) s.fret = static_cast<std::uint8_t> (std::max (0, fingered));
-    if (s.position < 0) s.position = engine.hand().pickPosition();
+    if (s.position < 0) s.position = hand.pickPosition();
     if (s.palm < 0) s.palm = wheel;
     if (s.palm > 0 && s.art == tkt::Articulation::Open) s.art = tkt::Articulation::PalmMute;
     s.sampleOffset = 0;
-    sides_[g.bass].sends (s, arrival (s));
+    strings_.sends (s, arrival (s));
 
-    if (g.bass)
-    {
-        ToBass toBass (engine);
-        bassHand_.perform (s, toBass);
-    }
-    else if (mine.how == Mine::How::Nothing && fingered == s.fret && engine.riffPosition() < 0)
+    if (mine.how == Mine::How::Nothing && fingered == s.fret && engine.riffPosition() < 0)
     {
         // A key holds this string at this fret, and goes on holding it: one string of its chord is strummed.
         Nobody nobody;
         const auto before = hand;
-        for (int other = 0; other < guitar_.strings; ++other)
+        for (int other = 0; other < all; ++other)
             if (other != s.string) hand.perform (tkt::Release { 0, static_cast<std::uint8_t> (other) }, nobody);
         engine.strum (0, s.up, 1.0f, s.velocity, s.position, s.palm);
         hand = before;
         return;
     }
-    else
-        engine.perform (s);
+    if (bass_) engine.performBass (s);
+    else       engine.perform (s);
     mine = { Mine::How::Single, false, now_, kNever, s.fret };
 }
 
-void Playing::damp (tkt::Engine& engine, bool bass, int string) noexcept
+void Playing::damp (tkt::Engine& engine, int string) noexcept
 {
     const tkt::Release r { 0, static_cast<std::uint8_t> (string) };
-    if (! bass)
-    {
-        engine.perform (r);
-        return;
-    }
-    ToBass toBass (engine);
-    bassHand_.perform (r, toBass);
+    if (bass_) engine.performBass (r);
+    else       engine.perform (r);
 }
 
 /** What has rung long enough. It ends where a block begins, so that it is over before a key of this block takes the
@@ -424,32 +418,20 @@ void Playing::damp (tkt::Engine& engine, bool bass, int string) noexcept
 void Playing::endDue (tkt::Engine& engine) noexcept
 {
     const bool riff = engine.riffPosition() >= 0;
-    for (const bool bass : { false, true })
+    bool chordEnds = false;
+    for (std::size_t s = 0; s < strings_.mine.size(); ++s)
     {
-        bool chordEnds = false;
-        auto& strings = sides_[bass].strings;
-        for (std::size_t s = 0; s < strings.size(); ++s)
-        {
-            auto& m = strings[s];
-            const bool handKnows = m.how == Mine::How::Chord && ! bass; // of the pedal, and of keys that took it over
-            if (m.how == Mine::How::Nothing || m.ends > now_ || (pedal_ && ! handKnows))
-                continue;
-            if (m.shared && riff)
-                continue; // a riff lets go of its own notes, at the latest when it stops
-            if (m.how == Mine::How::Chord) chordEnds = true;
-            else                           damp (engine, bass, static_cast<int> (s));
-            m = {};
-        }
-        if (! chordEnds)
+        auto& m = strings_.mine[s];
+        const bool chord = m.how == Mine::How::Chord; // of which the engine's hand knows whether the pedal holds it
+        if (m.how == Mine::How::Nothing || m.ends > now_ || (pedal_ && ! chord))
             continue;
-        if (! bass)
-        {
-            engine.endStrum (0);
-            continue;
-        }
-        ToBass toBass (engine);
-        bassHand_.endStrum (0, toBass);
+        if (m.shared && riff)
+            continue; // a riff lets go of its own notes, at the latest when it stops
+        if (chord) chordEnds = true;
+        else       damp (engine, static_cast<int> (s));
+        m = {};
     }
+    if (chordEnds) engine.endStrum (0);
 }
 
 //============================================================================== what the strings get
@@ -465,20 +447,13 @@ void Playing::played (Part part, std::int64_t, const tkt::Stroke& stroke) noexce
     s.bendCents = stroke.bendCents;
     shown.store (Packed::pack (s), std::memory_order_relaxed);
 
-    if (part != Part::GuitarLeft && part != Part::Bass)
+    if (part != partOf (bass_))
         return;
-    auto& side = sides_[part == Part::Bass];
-    auto& m = side.strings[stroke.string];
-    if (m.how == Mine::How::Nothing || side.sent (stroke, now_))
+    auto& m = strings_.mine[stroke.string];
+    if (m.how == Mine::How::Nothing || strings_.sent (stroke, now_))
         return;
-    if (part == Part::GuitarLeft && m.how == Mine::How::Single)
-    {
-        m.shared = true;
-        return;
-    }
-    m = {}; // whoever has struck it now lets go of it
-    Nobody nobody;
-    if (part == Part::Bass) bassHand_.perform (tkt::Release { 0, stroke.string }, nobody);
+    if (m.how == Mine::How::Single) m.shared = true;
+    else                            m = {}; // whoever has struck a chord over it now lets go of it
 }
 
 void Playing::released (Part part, std::int64_t, const tkt::Release& r) noexcept

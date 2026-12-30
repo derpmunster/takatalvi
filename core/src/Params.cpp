@@ -47,6 +47,7 @@ static constexpr std::array<ParamInfo, kNumParams> table { {
     { ParamId::MachineOctave, "machine_octave", "Machine octave", "",  0.0f,  2.0f, 0.0f, true,  false, 3, { "Down", "As played", "Up" }, 3 },
     { ParamId::MachineDecay, "machine_decay", "Machine decay", "",     0.0f,  1.0f, 0.5f, true,  false, 0, {}, 3 },
     { ParamId::MachineTone,  "machine_tone",  "Machine tone",  "",     0.0f,  1.0f, 0.5f, true,  false, 0, {}, 3 },
+    { ParamId::KeysPlay,     "keys_play",     "Keys play",     "",     0.0f,  1.0f, 0.0f, true,  false, 2, { "Guitars", "Bass" }, 3 },
 } };
 
 const std::array<ParamInfo, kNumParams>& paramTable() noexcept { return table; }

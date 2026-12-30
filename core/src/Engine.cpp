@@ -282,8 +282,8 @@ void Engine::reset (std::uint64_t seed) noexcept
     lock_ = {};
     strumWheel_ = {};
     hand_.reset();
-    hand_.setPickPosition (value (ParamId::PickPosition));
     bassHand_.reset();
+    hand().setPickPosition (value (ParamId::PickPosition));
 
     takeNews();
     riff_.reset();
@@ -402,8 +402,8 @@ void Engine::applyParam (ParamId p) noexcept
     {
         case ParamId::OutputGain:    outputGain_.aim (fromDb (value), rampSteps_); break;
         case ParamId::InputGain:     inputGain_.aim (fromDb (value), rampSteps_); break;
-        case ParamId::PalmDepth:     hand_.setPalmDepth (value); break;
-        case ParamId::PickPosition:  hand_.setPickPosition (value); break;
+        case ParamId::PalmDepth:     hand().setPalmDepth (value); break;
+        case ParamId::PickPosition:  hand().setPickPosition (value); break;
         case ParamId::GateThreshold: gate (0); break;
         case ParamId::GateRelease:   gate (1); break;
         case ParamId::AmpDrive:      amp (0); break;
@@ -428,7 +428,8 @@ void Engine::applyParam (ParamId p) noexcept
         case ParamId::CabModel:
         case ParamId::BassAmp:       chooseKinds (false); break;
         case ParamId::GuitarTakes:   setTakes (choice (p) == 1); break;
-        case ParamId::StrumMode:     hand_.setStrumMode (choice (p) == 1); break;
+        case ParamId::StrumMode:     hand().setStrumMode (choice (p) == 1); break;
+        case ParamId::KeysPlay:      takeUp (choice (p) == 1); break;
         case ParamId::BassLock:      if (choice (p) == 0) letBassGo (0); break;
         case ParamId::MachineLevel:  machine (0, value); break;
         case ParamId::MachineSine:   machine (1, value); break;
@@ -581,7 +582,8 @@ void Engine::renderStrings (std::size_t index, int offset, int n) noexcept
     static constexpr std::array<double, kNumParts> vibratoHz { 5.4, 5.7, 5.2, 5.5, 5.3 }; // no two hands shake alike
     auto& p = parts_[index];
     auto* machine = p.chain.models.machine.get();
-    const float pressure = index == static_cast<std::size_t> (Part::Bass) && choice (ParamId::BassLock) == 0 ? 0.0f : pressure_;
+    const bool isBass = index == static_cast<std::size_t> (Part::Bass);
+    const float pressure = isBass == playsBass_ || (isBass && isLocked()) ? pressure_ : 0.0f;
     const bool shakes = pressure > 0 || p.vibrato.on;
     int done = 0;
     while (done < n)

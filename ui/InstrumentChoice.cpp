@@ -8,7 +8,7 @@ template <typename Kind> static constexpr float numberOf (Kind k) noexcept { ret
 
 InstrumentChoice::InstrumentChoice (juce::AudioProcessor& p)
 {
-    static constexpr std::array<const char*, Count> ids { "guitar_pickup", "machine_level", "bass_hand", "bass_amp" };
+    static constexpr std::array<const char*, Count> ids { "keys_play", "guitar_pickup", "machine_level", "bass_hand", "bass_amp" };
     for (auto* each : p.getParameters())
         if (auto* own = dynamic_cast<juce::RangedAudioParameter*> (each))
             for (std::size_t i = 0; i < ids.size(); ++i)
@@ -24,7 +24,7 @@ float InstrumentChoice::value (Which w) const
 
 InstrumentKind InstrumentChoice::shown() const
 {
-    if (bass_)
+    if (showsBass())
         return static_cast<tkt::BassHand> (juce::roundToInt (value (Hand))) == tkt::BassHand::Pick ? InstrumentKind::DriveBass : InstrumentKind::FingerBass; // slapping needs no pick either
     switch (static_cast<tkt::PickupKind> (juce::roundToInt (value (Pickup))))
     {
@@ -39,6 +39,7 @@ void InstrumentChoice::choose (InstrumentKind kind)
 {
     using K = InstrumentKind;
     std::array<std::optional<float>, Count> wanted;
+    wanted[Keys] = isBass (kind) ? 1.0f : 0.0f;
     if (isBass (kind))
     {
         wanted[Hand] = numberOf (kind == K::FingerBass ? tkt::BassHand::Finger : tkt::BassHand::Pick);
@@ -60,9 +61,6 @@ void InstrumentChoice::choose (InstrumentKind kind)
     every ([] (auto& p, float) { p.beginChangeGesture(); });
     every ([] (auto& p, float v) { p.setValueNotifyingHost (p.convertTo0to1 (v)); });
     every ([] (auto& p, float) { p.endChangeGesture(); });
-
-    if (bass_.exchange (isBass (kind)) != isBass (kind) && onOtherSide != nullptr)
-        onOtherSide();
 }
 
 } // namespace ui

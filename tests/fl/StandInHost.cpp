@@ -389,7 +389,7 @@ void testBasics()
         c.set (i, 1 << 29); // finer numbers than we asked for
         all &= isSwitch || std::abs (c.get (i) - 32768) <= 1;
     }
-    all &= c.name (FPN_Param, 999).empty() && c.get (-1) == 0 && switches == 44 + (generator ? 9 : 2) && c.name (FPN_ParamValue, c.find ("Avanto 1 Mode"), 65536) == "In time"
+    all &= c.name (FPN_Param, 999).empty() && c.get (-1) == 0 && switches == 44 + (generator ? 10 : 2) && c.name (FPN_ParamValue, c.find ("Avanto 1 Mode"), 65536) == "In time"
            && c.name (FPN_ParamValue, c.find ("Amp"), 65536) == "Industrial" && c.name (FPN_ParamValue, c.find ("Cabinet"), 0) == "Closed four";
     check (all, "every parameter has its name, shows its value, and can be moved and read back");
     say (c.name (FPN_Param, 0), " at half: ", c.name (FPN_ParamValue, 0, 32768));
@@ -576,6 +576,34 @@ void testNotes()
         c.midi (123, 0);
         c.run (1);
         check (rms (c.last (0.1)) < 1e-4 && clean (c.left), "and all of it can be stopped");
+    }
+    {
+        // The same notes, slides and Mod X on the bass. It goes two frets lower than the guitars.
+        Channel c;
+        c.choose ("Keys play", "Bass");
+        auto& low = c.on (23, 128);
+        c.run (1.5); // the driven amp hides the pitch of the first half second
+        const double off = cents (c.last (0.5), 23);
+        c.off (low);
+        c.run (0.8);
+        const double silence = rms (c.last (0.1));
+        auto& v = c.on (30, 128);
+        c.run (0.2);
+        c.run (0.2, [&] (double t) { v.params.FinalLevels.Pitch = 30 * 100 - 6000 + 500 * static_cast<float> (t); });
+        v.params.FinalLevels.Pitch = 35 * 100 - 6000;
+        c.run (0.6);
+        const double slid = cents (c.last (0.4), 35);
+        say ("on the bass: B0 is ", off, " cents off, and a slide up to B1 ", slid);
+        check (std::abs (off) < 20 && std::abs (slid) < 20 && silence < 1e-4, "with the bass chosen FL's notes and slides are the bass's");
+        c.choose ("Keys play", "Guitars"); // while FL still holds the note
+        c.run (1);
+        const double left = rms (c.last (0.1));
+        v.params.FinalLevels.Pitch = 40 * 100 - 6000;
+        c.run (0.2);
+        c.off (v);
+        c.on (40, 128);
+        c.run (0.7);
+        check (left < 1e-4 && rms (c.last (0.1)) > 0.01 && std::abs (cents (c.last (0.4), 40)) < 20 && clean (c.left), "a change in the middle of a note ends it, and the next one is the guitars'");
     }
     {
         // A pad is hit and let go between two blocks, and one that is tied moves its parameter.

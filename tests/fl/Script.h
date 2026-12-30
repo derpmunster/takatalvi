@@ -44,7 +44,7 @@ struct Move { int at, number, value; };
 /** What the project ties to them. A tied parameter moves with its block, so these moves lie where the blocks of
     both hosts begin. */
 inline constexpr const char* kTies = "cc 21: amp_model\ncc 22: guitar_takes\ncc 23: bass_lock\ncc 24: guitar_pickup\ncc 24: bass_hand 2 0\ncc 25: bass_amp\n"
-                                     "cc 26: strum_mode\ncc 27: cab_model\ncc 28: machine_level 0.2 0.9\ncc 28: amp_drive 0.3 0.8\ncc 29: machine_octave\n";
+                                     "cc 26: strum_mode\ncc 27: cab_model\ncc 28: machine_level 0.2 0.9\ncc 28: amp_drive 0.3 0.8\ncc 29: machine_octave\ncc 30: keys_play\n";
 inline constexpr int kPressure = 128;
 inline std::vector<Move> controllers()
 {
@@ -57,6 +57,7 @@ inline std::vector<Move> controllers()
     // Every tied one in turn, over its whole range. The bass does not follow the guitars at 300000, where the stand-in
     // host takes its last pedals away: the rest of that block is mixed on another way, which may round otherwise.
     for (int i = 0; i < 60; ++i) all.push_back ({ tied * (30 + 15 * i), 21 + i % 9, (i * 61) % 128 });
+    for (int i = 0; i < 8; ++i) all.push_back ({ tied * (100 + 97 * i), 30, i % 2 == 0 ? 127 : 0 }); // the bass for two seconds, and the guitars
     all.push_back ({ tied * 940, 26, 127 }); // strum mode for the last two seconds
     all.push_back ({ tied * 960, 16, 100 });
     all.push_back ({ tied * 980, 16, 0 });

@@ -220,9 +220,9 @@ TEST ("views", "the Mix view has every choice and knob that is on no pedal, in t
         CHECK (title.endsWithIgnoreCase (p->getName (64)) || p->getName (64).startsWithIgnoreCase (title)); // "Bass low part", "Amp Drive"
     }
     std::cout << "    " << choices << " choices and " << knobs << " knobs\n";
-    CHECK (choices == (isInstrument ? 9 : 2));
+    CHECK (choices == (isInstrument ? 10 : 2));
     if (isInstrument)
-        for (const auto* id : { "guitar_pickup", "guitar_takes", "strum_mode", "amp_model", "cab_model", "bass_hand", "bass_amp", "bass_lock", "machine_octave" }) CHECK (mix.choice (id) != nullptr);
+        for (const auto* id : { "keys_play", "guitar_pickup", "guitar_takes", "strum_mode", "amp_model", "cab_model", "bass_hand", "bass_amp", "bass_lock", "machine_octave" }) CHECK (mix.choice (id) != nullptr);
 
     for (const auto& [w, h, name] : kSizes)
     {

@@ -52,6 +52,11 @@ public:
     void setPalmWheel (float amount) noexcept { palmWheel_ = amount; }
 
     void allNotesOff (int offset, PerformanceSink&) noexcept;
+    /** Lets go of what keys, the pedal and strums hold, and leaves what perform() has struck. */
+    void leave (int offset, PerformanceSink&) noexcept;
+    /** Goes on where another instrument's hand leaves off: the wheels, the pedal, the pick, the strum mode and the last
+        root, octaves away if this instrument has not got it. Before that one lets go. */
+    void takeOver (const Hand&) noexcept;
 
     /** Keys above the guitar's range, passed to noteOn and noteOff like any other. While an articulation
         key is held, every note is played that way. The two strum keys strike the held chord. If nothing is
@@ -62,7 +67,8 @@ public:
     static constexpr int kLastSwitch = 119;
 
     /** Strikes every string that has a held note, or a power chord on the last root if there is none: the lowest
-        note that was held last, at first the lowest string. `speed` 0 is slow and 1 is fast. `palm` below 0
+        note that was held last, at first the lowest string. It is root, fifth and octave, and on a bass, which has six
+        strings at most, root and fifth. `speed` 0 is slow and 1 is fast. `palm` below 0
         leaves the mute to the mod wheel. */
     void strum (int offset, bool up, float speed, float velocity, float position, PerformanceSink&, float palm = -1.0f) noexcept;
     /** Lets go of a power chord that a strum struck by itself. Before that it rings until another note comes. */

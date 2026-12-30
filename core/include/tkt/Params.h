@@ -12,6 +12,7 @@ enum class ParamId
     GuitarLevel, GuitarWidth, BassLevel, BassDrive, BassLow, BassHigh, BassTone, MasterAmount,
     GuitarPickup, GuitarTakes, AmpModel, CabModel, StrumMode, BassHand, BassAmp, BassLock,
     MachineLevel, MachineSine, MachineSaw, MachineNoise, MachineOctave, MachineDecay, MachineTone,
+    KeysPlay,
     Count
 };
 

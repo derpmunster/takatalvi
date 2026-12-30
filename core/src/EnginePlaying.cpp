@@ -36,6 +36,8 @@ void Engine::does (Action a, int offset) noexcept
 void Engine::act (const Action& a) noexcept
 {
     const int offset = static_cast<int> (a.time - clock_);
+    auto& hand = this->hand();
+    auto& strings = played();
     lock_.gathers = true;
     lock_.any = false;
     switch (a.what)
@@ -44,11 +46,11 @@ void Engine::act (const Action& a) noexcept
             if (riffNow_ != nullptr && riffNow_->program != nullptr && a.key >= 0 && a.key < std::min (kRiffKeys, lowestNote()))
                 riffKeyDown (a.key, a.touch.id >= 0 ? a.touch.id : a.key, a.amount, a.time);
             else
-                hand_.noteOn (offset, a.key, a.amount, guitars_, a.touch);
+                hand.noteOn (offset, a.key, a.amount, strings, a.touch);
             break;
         case What::NoteOff:
             riffKeyUp (a.key, a.time);
-            hand_.noteOff (offset, a.key, guitars_);
+            hand.noteOff (offset, a.key, strings);
             break;
         case What::AllOff:
             // A riff player that does not run would keep this to itself, and stop the next riff with it.
@@ -57,14 +59,14 @@ void Engine::act (const Action& a) noexcept
             hand_.allNotesOff (offset, guitars_);
             bassHand_.allNotesOff (offset, bass_);
             break;
-        case What::Bend:         hand_.bend (offset, a.key, a.amount, guitars_); break;
-        case What::Sustain:      hand_.sustain (offset, a.on, guitars_); break;
-        case What::PitchWheel:   hand_.setBend (a.amount); break;
-        case What::ModWheel:     hand_.setPalmWheel (a.amount); break;
-        case What::PickPosition: hand_.setPickPosition (a.amount); break;
-        case What::Strum:        hand_.strum (offset, a.on, a.speed, a.amount, a.position >= 0 ? std::min (a.position, 1.0f) : hand_.pickPosition(), guitars_, a.palm); break;
+        case What::Bend:         hand.bend (offset, a.key, a.amount, strings); break;
+        case What::Sustain:      hand.sustain (offset, a.on, strings); break;
+        case What::PitchWheel:   hand.setBend (a.amount); break;
+        case What::ModWheel:     hand.setPalmWheel (a.amount); break;
+        case What::PickPosition: hand.setPickPosition (a.amount); break;
+        case What::Strum:        hand.strum (offset, a.on, a.speed, a.amount, a.position >= 0 ? std::min (a.position, 1.0f) : hand.pickPosition(), strings, a.palm); break;
         case What::StrumWheel:   turnStrumWheel (a.amount, a.time); break;
-        case What::EndStrum:     hand_.endStrum (offset, guitars_); break;
+        case What::EndStrum:     hand.endStrum (offset, strings); break;
         case What::Stroke:
         {
             auto s = a.stroke;
@@ -84,6 +86,21 @@ void Engine::act (const Action& a) noexcept
     }
     lock_.gathers = false;
     followGathered();
+}
+
+/** Puts the bass or the guitars into the player's hands. What they hold is let go. The wheels and the pedal stay where
+    they are, and what a riff has struck stays the riff's. */
+void Engine::takeUp (bool bass) noexcept
+{
+    if (mode_ == Mode::Effect || bass == playsBass_)
+        return;
+    letBassGo (0); // it no longer follows
+    auto& before = hand();
+    auto& strings = played();
+    playsBass_ = bass;
+    hand().takeOver (before);
+    if (riffRuns_) before.leave (0, strings);
+    else           before.allNotesOff (0, strings);
 }
 
 //============================================================================== the player's side
@@ -209,13 +226,15 @@ void Engine::turnStrumWheel (float place, std::int64_t time) noexcept
     // From end to end in 3 s is as slow as it gets, and in 0.1 s as fast.
     const double perSecond = static_cast<double> (way) / std::max (0.01, static_cast<double> (time - w.since) / sampleRate_);
     const auto speed = static_cast<float> (std::clamp ((std::log10 (perSecond) + 0.5) / 1.5, 0.0, 1.0));
-    hand_.strum (static_cast<int> (time - clock_), up, speed, 0.6f + 0.4f * speed, hand_.pickPosition(), guitars_);
+    hand().strum (static_cast<int> (time - clock_), up, speed, 0.6f + 0.4f * speed, hand().pickPosition(), played());
 }
 
 //============================================================================== a riff
+/** Of the instrument that the keys play. */
 int Engine::lowestNote() const noexcept
 {
-    return tuning_.strings > 0 ? *std::min_element (tuning_.midi.begin(), tuning_.midi.begin() + tuning_.strings) : 0;
+    const auto& t = playsBass_ ? bassTuning_ : tuning_;
+    return t.strings > 0 ? *std::min_element (t.midi.begin(), t.midi.begin() + t.strings) : 0;
 }
 
 void Engine::riffKeyDown (int key, int id, float velocity, std::int64_t time) noexcept
@@ -254,7 +273,7 @@ void Engine::playHands (std::int64_t until, const Transport& transport, std::int
         {
             riffGuitars_.offset = riffBass_.offset = static_cast<int> (riffTo_ - clock_);
             const double beat = transport.beat + (transport.playing ? static_cast<double> (riffTo_ - blockStart) * transport.bpm / (60.0 * sampleRate_) : 0.0);
-            riff_.process (static_cast<int> (to - riffTo_), transport.bpm, beat, transport.playing, hand_.pickPosition(), riffGuitars_, riffBass_);
+            riff_.process (static_cast<int> (to - riffTo_), transport.bpm, beat, transport.playing, hand().pickPosition(), riffGuitars_, riffBass_);
             Handover<RiffSet>::finish (std::exchange (riffBefore_, nullptr));
             riffTo_ = to;
         }

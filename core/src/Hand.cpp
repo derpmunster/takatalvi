@@ -229,11 +229,36 @@ void Hand::allNotesOff (int offset, PerformanceSink& sink) noexcept
         let (offset, s, sink);
 }
 
+void Hand::leave (int offset, PerformanceSink& sink) noexcept
+{
+    pedal_ = false;
+    switch_ = switchId_ = strumId_ = -1;
+    for (int s = 0; s < kMaxStrings; ++s)
+        if (const auto& f = strings_[static_cast<std::size_t> (s)]; f.note >= 0 || f.pedal || f.alone)
+            let (offset, s, sink);
+}
+
+void Hand::takeOver (const Hand& other) noexcept
+{
+    palmDepth_ = other.palmDepth_;
+    palmWheel_ = other.palmWheel_;
+    position_ = other.position_;
+    bend_ = other.bend_;
+    pedal_ = other.pedal_;
+    strumMode_ = other.strumMode_;
+    root_ = other.root_;
+    if (root_ < 0)
+        return;
+    const auto [low, high] = std::minmax_element (tuning_.midi.begin(), tuning_.midi.begin() + tuning_.strings);
+    while (root_ < *low) root_ += 12;
+    while (root_ > *high + kMaxFret) root_ -= 12;
+}
+
 /** The last root, its fifth and its octave, on strings that lie side by side as far as the tuning lets them: where
     all three fit, and there as low on the neck as they go. */
 void Hand::fingerPowerChord() noexcept
 {
-    const int root = this->root();
+    const int root = this->root(), notes = tuning_.strings > 6 ? 3 : 2; // three low notes of a bass are a rumble
     std::array<int, kMaxStrings> best {};
     int most = 0, bestReach = 0, bestLow = 0;
     for (int from = 0; from < tuning_.strings; ++from)
@@ -243,6 +268,8 @@ void Hand::fingerPowerChord() noexcept
         int string = from, low = 0, high = 0, count = 0;
         for (const int above : { 0, 7, 12 })
         {
+            if (count == notes)
+                break;
             for (int s = string; s < tuning_.strings; ++s)
             {
                 const int fret = root + above - tuning_.midi[static_cast<std::size_t> (s)];
