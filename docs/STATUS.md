@@ -17,6 +17,7 @@ The owner's brief is kept outside this public repository, in the project's files
 | Phase 3: 3 pickups, 4 amps, 6 cabinets with one's own, 2 bass rigs, 3 bass hands, harmonics, scrapes, vibrato, machine layer, riff player, four takes, bass lock, strum mode, controller ties | built, joined and measured, see the ledger. Nobody has heard any of it |
 | Phase 3 in the window | built: Play (six instruments, strummed and picked with the mouse), Riffs (tab, playing, MIDI files) and Mix (every choice and knob, own cabinet, learning controllers). In manga ink, with a switch for the lightning. Not tried by a person or in a real host |
 | Presets | the system is built: eight macros, a list, one's own, one step back. 19 of 80 presets exist. The owner has heard all. Suo, Jääsaha, Kuura, Kelo and Mursu were retuned after round three. Each of the 8 newer ones has three patterns with bass lines in `content/patterns`, in a mix on round four of the listening page |
+| Takatalvi FX, the effects version | stopped on 2026-12-31 by the owner's decision (D52). It stays in the builds as it is, with no new features. Never released: only test builds |
 | Windows installer | one Setup for both products, with a guide. Installed, updated and removed on GitHub's Windows machine on every push. Not signed |
 | Logic, Live, Reaper | not tested |
 | CI | Windows and macOS. `main` is green on both since 5588fde. If a Mac runner is missing, "Re-run failed jobs" is enough |
