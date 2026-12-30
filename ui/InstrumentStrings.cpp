@@ -1,4 +1,4 @@
-#include "Strings.h"
+#include "InstrumentStrings.h"
 #include "Look.h"
 #include <algorithm>
 #include <cmath>

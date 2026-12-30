@@ -2,7 +2,7 @@
 #include "InstrumentPicture.h"
 #include "Look.h"
 #include "Parts.h"
-#include "Strings.h"
+#include "InstrumentStrings.h"
 #include <array>
 #include <cmath>
 #include <functional>

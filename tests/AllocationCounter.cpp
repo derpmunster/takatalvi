@@ -28,12 +28,19 @@ extern "C"
 }
 #endif
 
-// The array, sized and nothrow forms of the standard library all end up in these four.
+// The array and sized forms of the standard library all end up in these.
 void* operator new (std::size_t n)
 {
     note();
     if (void* p = std::malloc (n > 0 ? n : 1)) return p;
     throw std::bad_alloc();
+}
+
+/** Would reach the one above by itself, but for the address sanitizer, which has its own. */
+void* operator new (std::size_t n, const std::nothrow_t&) noexcept
+{
+    note();
+    return std::malloc (n > 0 ? n : 1);
 }
 
 void operator delete (void* p) noexcept { if (p != nullptr) note(); std::free (p); }
