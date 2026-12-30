@@ -3,6 +3,7 @@
 #include <RiffFiles.h>
 #include <Window.h>
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <tkt/Hand.h>
 #include <tkt/RiffMidi.h>
 #include <algorithm>
 #include <cmath>
@@ -839,6 +840,19 @@ TEST ("views", "the riff goes out as a MIDI file: saved, dragged, and tidied awa
     for (int i = 0; i < 600; ++i) view.advance (0.01);
     CHECK (view.message().isEmpty());
     CHECK (! view.saveTo (files.folder) && view.message().isNotEmpty());
+
+    // Somebody else's reader finds the same in it.
+    juce::MidiFile midi;
+    juce::FileInputStream in (files.file ("My riff.mid"));
+    CHECK (midi.readFrom (in) && midi.getNumTracks() == 1 && midi.getTimeFormat() == tkt::kMidiTicks);
+    juce::MidiMessageSequence tempo, metre;
+    midi.findAllTempoEvents (tempo);
+    midi.findAllTimeSigEvents (metre);
+    int top = 0, bottom = 0, notes = 0;
+    if (metre.getNumEvents() == 1) metre.getEventPointer (0)->message.getTimeSignatureInfo (top, bottom);
+    CHECK (tempo.getNumEvents() == 1 && std::abs (60 / tempo.getEventPointer (0)->message.getTempoSecondsPerQuarterNote() - shelf.guitar (4).bpm) < 0.001 && top == 7 && bottom == 8);
+    for (const auto* e : *midi.getTrack (0)) notes += e->message.isNoteOn() && e->message.getNoteNumber() < tkt::Hand::kFirstSwitch;
+    CHECK (notes == static_cast<int> (shelf.guitar (4).events.size()));
 
     // One drag of the handle is one file, however far it goes. A click is none.
     auto& handle = view.handle();
