@@ -18,15 +18,19 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <random>
 #include <set>
+#include <string>
 #include <thread>
+#include <vector>
 
 namespace {
 
@@ -683,6 +687,25 @@ struct Shown
     void* child() const { return reinterpret_cast<void*> (static_cast<intptr_t> (reinterpret_cast<intptr_t> (channel.plugin->EditorHandle))); }
 };
 
+/** How many KB a thing keeps each time it is done. A system and its drawing hold on to a few pictures as large as
+    the window, now more and now fewer, so one reading says nothing: the least of five later ones is compared with
+    the least of five earlier ones. What leaks is in all of them. */
+double keptEachTime (int readings, int times, const std::function<void()>& doOnce)
+{
+    std::vector<double> kb;
+    for (int r = 0; r < readings; ++r)
+    {
+        for (int i = 0; i < times; ++i) doOnce();
+        window::pump (0.2);
+        kb.push_back (static_cast<double> (window::memory()) / 1024);
+    }
+    const auto middle = kb.begin() + readings / 2;
+    std::string all;
+    for (const double v : kb) all += " " + std::to_string (static_cast<long long> (v));
+    say ("memory in KB, after every ", times, ":", all);
+    return (*std::min_element (middle, kb.end()) - *std::min_element (kb.begin(), middle)) / (times * (readings / 2));
+}
+
 void testWindow()
 {
     step = "opening the window";
@@ -756,35 +779,24 @@ void testWindow()
         const Shown w (c);
         c.on (40);
         int missing = 0;
-        const auto cycle = [&] (int times)
+        const auto cycle = [&]
         {
-            for (int i = 0; i < times; ++i)
-            {
-                window::turn ([&] { w.close(); });
-                window::pump (0.01);
-                window::turn ([&] { w.open(); });
-                window::pump (0.03);
-                c.run (0.02);
-                c.left.clear(); // the sound is this host's memory, not the plugin's
-                c.right.clear();
-                missing += ! window::isInside (w.child(), w.frame);
-            }
+            window::turn ([&] { w.close(); });
+            window::pump (0.01);
+            window::turn ([&] { w.open(); });
+            window::pump (0.03);
+            c.run (0.02);
+            c.left.clear(); // the sound is this host's memory, not the plugin's
+            c.right.clear();
+            missing += ! window::isInside (w.child(), w.frame);
         };
-        cycle (10); // what the system keeps for later is there after these
+        for (int i = 0; i < 10; ++i) cycle(); // what the system keeps for later is there after these
         const int handles = window::handles();
-        const auto memory = window::memory();
-        cycle (50);
-        window::pump (0.3);
-        const auto half = window::memory();
-        const double grown = (static_cast<double> (half) - static_cast<double> (memory)) / 1024;
+        const double kept = keptEachTime (10, 10, cycle);
         const int more = window::handles() - handles, children = window::childrenOf (w.frame), colours = coloursIn (w.child());
-        say ("50 times open and closed: ", more, " handles (of ", handles, ") and ", grown, " KB (of ", memory / 1024, ") more, ", missing, " times no window, ", children, " window in FL's, ", colours, " colours");
-        cycle (50); // a leak goes on, what the system keeps does not
-        window::pump (0.3);
-        const double goesOn = (static_cast<double> (window::memory()) - static_cast<double> (half)) / 1024;
-        say ("and 50 times again: ", goesOn, " KB more");
-        if (goesOn > 512) window::explainMemory();
-        check (more < 25 && grown < 4096 && goesOn < 1024 && missing == 0 && children == 1 && colours > 10, "the window opens and closes 50 times without a leak, and still draws");
+        say ("100 times open and closed: ", more, " handles (of ", handles, ") more, ", kept, " KB kept each time, ", missing, " times no window, ", children, " window in FL's, ", colours, " colours");
+        if (kept > 10) window::explainMemory();
+        check (more < 25 && kept < 20 && missing == 0 && children == 1 && colours > 10, "the window opens and closes 100 times without a leak, and still draws");
     }
 
     step = "two channels with their windows open";
@@ -892,13 +904,10 @@ void testLives()
         if (window::available()) { const Shown w (c); window::pump (0.01); }
     };
     for (int i = 0; i < 5; ++i) window::turn (live);
-    const auto memory = window::memory();
     const int handles = window::handles();
-    for (int i = 0; i < 20; ++i) window::turn (live);
-    window::pump (0.1);
-    const double grown = (static_cast<double> (window::memory()) - static_cast<double> (memory)) / 1024;
-    say ("20 lives: ", window::handles() - handles, " handles and ", grown, " KB more");
-    check (grown < 8192 && window::handles() - handles < 25, "made, played, opened and deleted 20 times without a leak");
+    const double kept = keptEachTime (10, 4, [&] { window::turn (live); });
+    say ("40 lives: ", window::handles() - handles, " handles more, and ", kept, " KB kept each time");
+    check (kept < 200 && window::handles() - handles < 25, "made, played, opened and deleted 40 times without a leak");
 }
 
 } // namespace

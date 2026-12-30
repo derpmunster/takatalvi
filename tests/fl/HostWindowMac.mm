@@ -101,8 +101,28 @@ static NSEvent* mouseEvent (CGEventType type, CGMouseButton button, NSPoint at)
     return e;
 }
 
+/** The plugin's window may be larger than the screen of a build machine, and the mouse only works on the screen:
+    brings the window to where this point of it lies well inside, with room for a drag. */
+static void bringOnScreen (NSWindow* w, NSPoint at)
+{
+    const NSRect inside = NSInsetRect ([[NSScreen mainScreen] visibleFrame], 160, 120);
+    const NSPoint p = [w convertPointToScreen: at];
+    if (NSPointInRect (p, inside)) return;
+    const NSPoint origin = [w frame].origin;
+    [w setFrameOrigin: NSMakePoint (std::round (origin.x + NSMidX (inside) - p.x), std::round (origin.y + NSMidY (inside) - p.y))];
+}
+
 void mouse (void* child, Mouse kind, int x, int y)
 {
+    if (kind == Mouse::Down || kind == Mouse::RightDown)
+    {
+        @autoreleasepool
+        {
+            NSView* v = view (child);
+            bringOnScreen ([v window], [v convertPoint: NSMakePoint (x, [v isFlipped] ? y : [v bounds].size.height - y) toView: nil]);
+        }
+        pump (0.05);
+    }
     @autoreleasepool
     {
         NSView* v = view (child);
