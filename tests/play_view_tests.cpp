@@ -2,9 +2,14 @@
 #include <PluginProcessor.h>
 #include <Window.h>
 #include <algorithm>
+#include <array>
 #include <chrono>
+#include <cmath>
+#include <functional>
 #include <iterator>
+#include <memory>
 #include <set>
+#include <string>
 #include <utility>
 
 // The Play view without a screen: the whole instrument behind it, a hand on its strings, and what the strings got.
@@ -641,6 +646,89 @@ TEST ("playview", "keys and mouse: a strum plays the chord that is held, and it 
     CHECK (r.listener.count() == 2);
     r.send (juce::MidiMessage::noteOff (1, 26));
     r.run (0.2);
+    CHECK (r.listener.count() == 0);
+}
+
+TEST ("playview", "whoever strums over a string of the window's, it ends in its time, and what others take over stays with them")
+{
+    Room r;
+    const auto pad = [&] (int value) { r.send (juce::MidiMessage::controllerEvent (1, 16, value)); };
+    for (const int who : { 0, 1 }) // the strum key, a pad
+    {
+        r.click (r.stage().placeOf (0, 3));
+        r.run (0.5);
+        if (who == 0) r.send (juce::MidiMessage::noteOn (1, tkt::Hand::kStrumDown, 1.0f));
+        else          pad (127);
+        r.run (0.1);
+        if (who == 0) r.send (juce::MidiMessage::noteOff (1, tkt::Hand::kStrumDown));
+        else          pad (0);
+        r.run (0.5);
+        CHECK (r.struck() == (who == 0 ? "0:3 0:3" : "0:3 0:3 0:3"));
+        CHECK (r.listener.count() == 2);
+
+        // It is not taken for a string that a key holds: a strum of the window's plays its chord.
+        r.press (r.beside (true, r.pick()));
+        r.move (r.beside (false, r.pick()), 0.05);
+        r.release();
+        r.run (0.2);
+        const auto chord = r.struck();
+        CHECK (std::count (chord.begin(), chord.end(), ':') == 3);
+        r.run (2.1);
+        CHECK (r.listener.count() == 0);
+
+        r.click (r.stage().placeOf (0, 3));
+        r.run (1.0);
+        if (who == 0) r.send (juce::MidiMessage::noteOn (1, tkt::Hand::kStrumDown, 1.0f));
+        else          pad (127);
+        r.run (1.2);
+        CHECK (r.listener.count() == 0);
+        if (who == 0) r.send (juce::MidiMessage::noteOff (1, tkt::Hand::kStrumDown));
+        else          pad (0); // strikes the power chord, which is the controller's
+        r.run (3.0);
+        CHECK ((r.listener.count() > 0) == (who == 1));
+        r.send (juce::MidiMessage::allNotesOff (1));
+        r.run (0.2);
+        r.struck();
+    }
+
+    // The very note that the window lets ring, from a key: struck again, or only fingered.
+    for (const int mode : { 0, 1 })
+    {
+        r.set ("strum_mode", static_cast<float> (mode));
+        r.run (0.02);
+        r.click (r.stage().placeOf (0, 3));
+        r.run (0.2);
+        r.send (juce::MidiMessage::noteOn (1, 28, 1.0f));
+        r.run (0.1);
+        if (mode == 1)
+        {
+            r.struck();
+            r.press (r.beside (true, r.pick()));
+            r.move (r.beside (false, r.pick()), 0.05);
+            r.release();
+            r.run (0.2);
+            CHECK (r.struck() == "0:3");
+        }
+        r.run (3.0);
+        CHECK (r.listener.count() == 2);
+        r.send (juce::MidiMessage::noteOff (1, 28));
+        r.run (0.2);
+        CHECK (r.listener.count() == 0);
+    }
+    r.set ("strum_mode", 0);
+
+    // While a riff runs all waits for its turn, also a string and a strum that come at once.
+    r.send (juce::MidiMessage::noteOn (1, 12, 1.0f));
+    r.run (0.3);
+    for (int string = 0; string < 9; ++string)
+    {
+        r.press (r.stage().placeOf (string, 7));
+        r.stage().mouseDrag (r.event (r.hand = r.beside (string < 4, r.pick()), r.mods()));
+        r.release();
+        r.run (0.07);
+    }
+    r.send (juce::MidiMessage::noteOff (1, 12));
+    r.run (4.5); // the riff goes on to the end of its bar
     CHECK (r.listener.count() == 0);
 }
 

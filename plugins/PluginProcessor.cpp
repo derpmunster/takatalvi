@@ -170,7 +170,7 @@ void PluginProcessor::takeIn (const juce::MidiBuffer& midi, int numSamples) noex
     passParameters();
     if (isInstrument)
     {
-        playing_.begin (*engine_, numSamples, static_cast<float> (juce::jmax (0, standing_[1])) / 127.0f);
+        playing_.begin (*engine_, static_cast<float> (juce::jmax (0, standing_[1])) / 127.0f);
         handleMidi (midi, numSamples);
     }
 }

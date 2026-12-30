@@ -1,6 +1,10 @@
 #pragma once
 #include "Controls.h"
 #include "InstrumentStage.h"
+#include <array>
+#include <functional>
+#include <memory>
+#include <vector>
 
 namespace ui {
 

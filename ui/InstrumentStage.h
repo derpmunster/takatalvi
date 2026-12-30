@@ -3,6 +3,8 @@
 #include "Look.h"
 #include "Parts.h"
 #include "Strings.h"
+#include <array>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -82,6 +84,7 @@ public:
     std::function<void (int)> stepRoot;       ///< from the keys, by semitones
     std::function<void (int)> chooseInstrument; ///< by number, from the keys
     std::function<void()> refused;            ///< nobody plays what was struck
+    std::function<void()> keysMoved;          ///< they come here now, or do no more
     std::function<void (const juce::String&)> pointedAt; ///< the note under the mouse, or nothing
 
     // Where things are, for the tests and for whoever wants to point at something.
@@ -97,11 +100,11 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
-    void mouseExit (const juce::MouseEvent&) override { point (-1, 0); }
+    void mouseExit (const juce::MouseEvent&) override { point (-1, 0); if (! held_) setShift (false); }
     void modifierKeysChanged (const juce::ModifierKeys& m) override { setShift (m.isShiftDown()); }
     bool keyPressed (const juce::KeyPress&) override;
-    void focusGained (FocusChangeType) override { repaint(); }
-    void focusLost (FocusChangeType) override { setShift (false); repaint(); }
+    void focusGained (FocusChangeType) override { repaint(); if (keysMoved != nullptr) keysMoved(); }
+    void focusLost (FocusChangeType) override { setShift (false); repaint(); if (keysMoved != nullptr) keysMoved(); }
     void visibilityChanged() override { if (! isVisible()) letGo(); }
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 

@@ -12,7 +12,8 @@
     What the hand lets go rings for `ringSeconds` from its stroke on, or as long as it was held if that is longer. So a
     quick flick across the strings is a chord and not a tick, nothing hangs, and closing the window changes nothing. To let
     go of it once more damps it at once. The next strum damps what is left of the one before. What a key, a riff or a
-    controller has taken over in the meantime is theirs, and is left alone. */
+    controller's chord has taken over in the meantime is theirs, and is left alone. A string that somebody only strums
+    along with the others stays the window's. */
 class Playing final : public ui::PlayModel, public ui::HasInstrument, public tkt::PerformanceObserver
 {
 public:
@@ -38,9 +39,9 @@ public:
     void load (const juce::ValueTree&);
 
     // Audio thread.
-    /** Before the block's MIDI: what the window has done, and what ends in the next n samples. `wheel` is the palm of
-        whoever does not say one. */
-    void begin (tkt::Engine&, int n, float wheel) noexcept;
+    /** Before the block's MIDI: what the window has done, and what has rung long enough. `wheel` is the palm of whoever
+        does not say one. */
+    void begin (tkt::Engine&, float wheel) noexcept;
     /** While the sustain pedal is down nothing ends. */
     void pedal (bool down) noexcept { pedal_ = down; }
     /** After the block. */
@@ -67,13 +68,22 @@ private:
     struct Mine
     {
         enum class How { Nothing, Single, Chord } how = How::Nothing;
-        bool waits = false;                 ///< it has not reached the string yet
-        std::int64_t struck = 0, due = 0;   ///< when the hand moved, and when this string is to be reached
+        bool shared = false;                ///< somebody else has struck it since: a riff, or a strum over all that rings
+        std::int64_t struck = 0;
         std::int64_t ends = kNever;
-        tkt::Stroke stroke {};
+        int fret = 0;
     };
+    /** A stroke of the window's own that may still be on its way, to know it when it arrives. */
+    struct Own { tkt::Stroke stroke {}; std::int64_t until = -1; };
     /** The guitar or the bass under the window's hand. */
-    struct Side { std::array<Mine, tkt::kMaxStrings> strings {}; };
+    struct Side
+    {
+        void sends (const tkt::Stroke&, std::int64_t until) noexcept;
+        bool sent (const tkt::Stroke&, std::int64_t now) const noexcept;
+        std::array<Mine, tkt::kMaxStrings> strings {};
+        std::array<std::array<Own, 8>, tkt::kMaxStrings> own {};
+        std::array<std::uint8_t, tkt::kMaxStrings> nextOwn {};
+    };
 
     /** Passes the strokes of a hand on to the bass. */
     struct ToBass final : tkt::PerformanceSink
@@ -91,10 +101,12 @@ private:
     void takeRoot (tkt::Engine&) noexcept;
     int rootNow (tkt::Engine&) const noexcept;
     tkt::Hand& handOf (tkt::Engine&, bool bass) noexcept;
+    void forgetWhatIsGone (tkt::Engine&) noexcept;
+    std::int64_t arrival (const tkt::Stroke&) const noexcept;
     void strum (tkt::Engine&, const Gesture&) noexcept;
     void strike (tkt::Engine&, Gesture, float wheel) noexcept;
-    void damp (tkt::Engine&, bool bass, int string, int offset) noexcept;
-    void endDue (tkt::Engine&, int n) noexcept;
+    void damp (tkt::Engine&, bool bass, int string) noexcept;
+    void endDue (tkt::Engine&) noexcept;
 
     juce::AudioProcessor& processor_;
     WindowHands& hands_;

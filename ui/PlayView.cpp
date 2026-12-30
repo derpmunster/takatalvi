@@ -1,6 +1,5 @@
 #include "PlayView.h"
 #include <tkt/Models.h>
-#include <algorithm>
 #include <utility>
 
 namespace ui {
@@ -146,6 +145,7 @@ PlayView::PlayView (juce::AudioProcessor& p, PlayModel& m)
     };
     stage_.chooseInstrument = [this] (int n) { takeInstrument (static_cast<InstrumentKind> (n)); };
     stage_.refused = [this] { say ("The host is not playing any sound", 3.0); };
+    stage_.keysMoved = [this] { showHint(); };
     stage_.pointedAt = [this] (const juce::String& note) { pointed_ = note; showHint(); };
 
     stage_.show (choice_.shown());
@@ -292,7 +292,9 @@ void PlayView::say (const juce::String& s, double seconds)
 
 void PlayView::showHint()
 {
-    const auto s = messageLeft_ > 0 ? message_ : pointed_.isNotEmpty() ? pointed_ : juce::String ("Click a string to pick it, on a fret to play that note. Drag across the strings to strum");
+    const auto s = messageLeft_ > 0 ? message_ : pointed_.isNotEmpty() ? pointed_
+                 : juce::String (stage_.hasKeyboardFocus (false) ? "Down and up strum, left and right choose the chord, 1 to 6 the instrument. Shift mutes, Escape damps"
+                                                                 : "Click a string to pick it, on a fret to play that note. Drag across the strings to strum");
     if (std::exchange (shownHint_, s) != s) repaint (hintArea());
 }
 
