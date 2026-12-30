@@ -888,7 +888,7 @@ TEST ("playview", "on a bass the mouse plays the bass and the guitar rests, and 
         r.run (0.1);
         const auto strokes = r.listener.strokes;
         const auto got = r.struck (here);
-        CHECK (got.substr (0, 4) == "3:4 " && std::count (got.begin(), got.end(), ':') == 4);
+        CHECK (got.substr (0, 4) == "3:4 " && std::count (got.begin(), got.end(), ':') == (ui::isBass (kind) ? 3 : 4)); // a power chord is two strings of a bass
         for (const auto& g : strokes) CHECK (g.part != there);
         for (int s = 0; s < 9; ++s) CHECK (! r.listener.rings (there, s));
         r.shift = true;
@@ -897,7 +897,7 @@ TEST ("playview", "on a bass the mouse plays the bass and the guitar rests, and 
         r.release();
         r.shift = false;
         r.run (0.1);
-        CHECK (r.listener.strokes.size() == 3);
+        CHECK (r.listener.strokes.size() == (ui::isBass (kind) ? 2u : 3u));
         for (const auto& g : r.listener.strokes) CHECK (g.stroke.palm > 0.99f && g.stroke.up);
         r.struck();
         r.run (2.2);
@@ -915,6 +915,73 @@ TEST ("playview", "on a bass the mouse plays the bass and the guitar rests, and 
 }
 
 //============================================================================== silence
+TEST ("playview", "whoever chooses a bass on screen and presses a key hears the bass, and the picture follows the parameter")
+{
+    Room r;
+    using M = juce::MidiMessage;
+    const auto lit = [&] { std::string s; for (int i = 0; i < r.stage().instrument().strings; ++i) if (r.stage().strings().isLit (i)) s += std::to_string (i); return s; };
+    r.send (M::noteOn (1, 40, 1.0f));
+    r.run (0.05);
+    CHECK (r.struck() == "3:0" && lit() == "3");
+    {
+        History h (r.p);
+        r.view->instrumentButton (InstrumentKind::FingerBass).onClick(); // with the key still down
+        CHECK (h.gestures == 1 && h.open == 0 && r.valueOf ("keys_play") == 1.0f && r.valueOf ("bass_hand") == 1.0f);
+    }
+    r.run (0.05);
+    CHECK (r.listener.count() == 0 && lit().empty());
+    r.send (M::noteOff (1, 40));
+    r.send (M::noteOn (1, 35, 1.0f));
+    r.run (0.05);
+    CHECK (r.struck().empty() && r.stage().shown() == InstrumentKind::FingerBass && lit() == "2");
+    CHECK (r.p.playing().root() == 35 && r.view->rootButton (0).getToggleState());
+
+    // Keys and mouse share the hand, as on the guitar: the strum plays what is held.
+    r.send (M::noteOn (1, 42, 1.0f));
+    r.run (0.05);
+    r.struck();
+    r.press (r.beside (true, r.pick()));
+    r.move (r.beside (false, r.pick()), 0.05);
+    r.release();
+    r.run (0.2);
+    CHECK (r.struck (Part::Bass) == "2:2 3:4");
+    r.run (2.5);
+    CHECK (r.listener.count() == 2); // the keys go on holding it
+
+    // Automation takes the bass away in the middle of a drag. The hand goes on, on the guitar.
+    for (const int note : { 35, 42 }) r.send (M::noteOff (1, note));
+    r.run (0.2);
+    r.press (r.beside (true, r.pick()));
+    r.move (r.beside (false, r.pick()), 0.05);
+    r.run (0.05);
+    CHECK (r.listener.count() == 2);
+    r.set ("keys_play", 0);
+    r.run (0.05);
+    CHECK (r.listener.count() == 0 && r.stage().shown() == InstrumentKind::Rhythm && lit().empty());
+    r.struck();
+    r.move (r.beside (true, r.pick()), 0.05);
+    r.release();
+    r.run (0.2);
+    CHECK (r.struck (Part::GuitarLeft).size() > 3);
+    r.run (2.5);
+    CHECK (r.listener.count() == 0);
+
+    // A chosen chord comes along, in the octave of each instrument.
+    r.view->instrumentButton (InstrumentKind::DriveBass).onClick();
+    r.run (0.02);
+    r.view->rootButton (0).onClick();
+    for (const auto& [kind, chord] : { std::pair { InstrumentKind::DriveBass, "0:0 1:2" }, { InstrumentKind::Heavy, "2:0 3:2 4:2" }, { InstrumentKind::DriveBass, "0:0 1:2" } })
+    {
+        r.view->instrumentButton (kind).onClick();
+        r.run (0.02);
+        r.struck();
+        r.key (KeyPress::downKey);
+        r.run (0.1);
+        CHECK (r.struck (ui::isBass (kind) ? Part::Bass : Part::GuitarLeft) == chord);
+        CHECK (r.p.playing().root() == 23);
+    }
+}
+
 TEST ("playview", "stop, reset, a new project and all-notes-off leave nothing lit, on either instrument, also in the middle of a strum")
 {
     Room r;
@@ -1020,7 +1087,7 @@ struct Storm
         else if (what < 79) { pedal = dice.nextBool(); send (juce::MidiMessage::controllerEvent (1, 64, pedal ? 127 : 0)); }
         else if (what < 80) send (juce::MidiMessage::pitchWheel (1, dice.nextInt (16384)));
         else if (what < 81) r.set (dice.nextBool() ? "strum_mode" : "bass_lock", static_cast<float> (dice.nextInt (2)));
-        else if (what < 82) r.set ("bass_hand", static_cast<float> (dice.nextInt (3)));
+        else if (what < 82) { if (dice.nextInt (3) == 0) r.set ("bass_hand", static_cast<float> (dice.nextInt (3))); else r.set ("keys_play", static_cast<float> (dice.nextInt (2))); }
         else if (what < 83) r.view->rootButton (dice.nextInt (12)).onClick();
         else if (what < 84) r.view->setVisible (! r.view->isVisible());
         else if (what < 85) r.view->palmSwitch().setToggleState (dice.nextBool(), juce::sendNotificationSync);

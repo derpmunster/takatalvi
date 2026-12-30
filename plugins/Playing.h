@@ -9,6 +9,9 @@
 /** The instrument between the window and the engine: what the window's hand does goes to the strings, and what sounds,
     whoever plays it, comes back to be seen. The audio thread leaves that in atomics and never waits.
 
+    The window and the keys play the same instrument with the same hand, the engine's. When the player takes up the other
+    one, all that they held is let go, also here.
+
     What the hand lets go rings for `ringSeconds` from its stroke on, or as long as it was held if that is longer. So a
     quick flick across the strings is a chord and not a tick, nothing hangs, and closing the window changes nothing. To let
     go of it once more damps it at once. The next strum damps what is left of the one before. What a key, a riff or a
@@ -75,23 +78,14 @@ private:
     };
     /** A stroke of the window's own that may still be on its way, to know it when it arrives. */
     struct Own { tkt::Stroke stroke {}; std::int64_t until = -1; };
-    /** The guitar or the bass under the window's hand. */
-    struct Side
+    /** The strings under the window's hand. */
+    struct Strings
     {
         void sends (const tkt::Stroke&, std::int64_t until) noexcept;
         bool sent (const tkt::Stroke&, std::int64_t now) const noexcept;
-        std::array<Mine, tkt::kMaxStrings> strings {};
+        std::array<Mine, tkt::kMaxStrings> mine {};
         std::array<std::array<Own, 8>, tkt::kMaxStrings> own {};
         std::array<std::uint8_t, tkt::kMaxStrings> nextOwn {};
-    };
-
-    /** Passes the strokes of a hand on to the bass. */
-    struct ToBass final : tkt::PerformanceSink
-    {
-        explicit ToBass (tkt::Engine& e) noexcept : engine (e) {}
-        void stroke (const tkt::Stroke& s) noexcept override { engine.performBass (s); }
-        void release (const tkt::Release& r) noexcept override { engine.performBass (r); }
-        tkt::Engine& engine;
     };
 
     static tkt::Part partOf (bool bass) noexcept { return bass ? tkt::Part::Bass : tkt::Part::GuitarLeft; }
@@ -99,19 +93,20 @@ private:
     bool someoneListens() const noexcept;
     void nothingSounds() noexcept;
     void takeRoot (tkt::Engine&) noexcept;
+    void chooseRoot (tkt::Engine&) noexcept;
     int rootNow (tkt::Engine&) const noexcept;
-    tkt::Hand& handOf (tkt::Engine&, bool bass) noexcept;
+    void takeUp (tkt::Engine&) noexcept;
     void forgetWhatIsGone (tkt::Engine&) noexcept;
     std::int64_t arrival (const tkt::Stroke&) const noexcept;
     void strum (tkt::Engine&, const Gesture&) noexcept;
     void strike (tkt::Engine&, Gesture, float wheel) noexcept;
-    void damp (tkt::Engine&, bool bass, int string) noexcept;
+    void damp (tkt::Engine&, int string) noexcept;
     void endDue (tkt::Engine&) noexcept;
 
     juce::AudioProcessor& processor_;
     WindowHands& hands_;
     ui::InstrumentChoice instrument_;
-    const tkt::Tuning guitar_ = tkt::Tuning::guitarStandard(), bass_ = tkt::Tuning::bassStandard();
+    const tkt::Tuning guitarTuning_ = tkt::Tuning::guitarStandard(), bassTuning_ = tkt::Tuning::bassStandard();
 
     // Window thread: what is held there, on the guitar and on the bass.
     std::array<bool, 2> strumHeld_ {};
@@ -127,12 +122,12 @@ private:
     std::atomic<int> seenRoot_ { -1 }, root_ { 25 };
 
     // Audio thread.
-    std::array<Side, 2> sides_ {};
-    tkt::Hand bassHand_;                    ///< fingers a chord on the bass; the engine's own hand there knows only single notes
+    Strings strings_;
+    bool bass_ = false;                     ///< whose they are, as the engine said last
     double sampleRate_ = 48000;
     std::int64_t now_ = 0;
     bool pedal_ = false;
-    int chosenRoot_ = -1, engineRoot_ = -1; ///< as it was chosen, and what the guitar made of it
+    int chosenRoot_ = -1, engineRoot_ = -1; ///< as it was chosen, and what the instrument made of it
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Playing)
 };

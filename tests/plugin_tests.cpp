@@ -187,6 +187,7 @@ TEST ("plugin", "every parameter has its permanent number in FL Studio")
     CHECK (tkt::fl::kInstrumentOrder[0] == "output_gain" && tkt::fl::kInstrumentOrder[13] == "guitar_level" && tkt::fl::kInstrumentOrder[20] == "master_amount");
     CHECK (tkt::fl::kEffectOrder[1] == "input_gain" && tkt::fl::kEffectOrder[11] == "cab_distance");
     CHECK (tkt::fl::kInstrumentOrder[21] == "ped_routa_1_on" && tkt::fl::kInstrumentOrder[111] == "ped_routa_2_on" && tkt::fl::kInstrumentOrder[200] == "ped_usva_2_mode");
+    CHECK (tkt::fl::kInstrumentOrder[201] == "guitar_pickup" && tkt::fl::kInstrumentOrder[215] == "machine_tone" && tkt::fl::kInstrumentOrder[216] == "keys_play");
     CHECK (tkt::fl::kEffectOrder[12] == "ped_routa_1_on" && tkt::fl::kEffectOrder[191] == "ped_usva_2_mode");
 }
 
@@ -440,7 +441,7 @@ TEST ("plugin", "a choice shows its names, and everything new is there for hosts
         for (int i = 0; i < info.steps; ++i)
             CHECK (x->getText (x->convertTo0to1 (static_cast<float> (i)), 100) == juce::String (std::string (info.choices[static_cast<std::size_t> (i)])));
     }
-    CHECK_NEAR ("choices", choices, isInstrument ? 9 : 2, 0);
+    CHECK_NEAR ("choices", choices, isInstrument ? 10 : 2, 0);
     // A host that knows a parameter by its place finds the old ones where they were.
     CHECK (dynamic_cast<juce::RangedAudioParameter*> (p.getParameters()[0])->paramID == "output_gain");
 }
@@ -550,7 +551,7 @@ TEST ("plugin", "the window's hand and what it sees: every string of the guitar 
     one.fret = 5;
     for (const auto part : { Part::GuitarLeft, Part::Bass })
     {
-        play.instrument().showBass (part == Part::Bass);
+        a.set ("keys_play", part == Part::Bass ? 1.0f : 0.0f);
         a.run (4, { cc (64, 127) });
         CHECK (play.strike (one));
         a.run (4);
@@ -564,12 +565,12 @@ TEST ("plugin", "the window's hand and what it sees: every string of the guitar 
         CHECK (play.strum (false, 0.9f, 1));
         play.endStrum();
         a.run (20);
-        CHECK (rings (part) == (part == Part::Bass ? "0:2 1:4 2:4 " : "0:0 1:2 2:2 ")); // C#5 on each
+        CHECK (rings (part) == (part == Part::Bass ? "0:2 1:4 " : "0:0 1:2 2:2 ")); // C#5 on each, two strings of a bass
         play.endStrum(); // once more is to damp
         a.run (10);
         CHECK (rings (part).empty());
     }
-    play.instrument().showBass (false);
+    a.set ("keys_play", 0);
 
     // A fret past the last one is what is fingered there, or the open string.
     one.fret = 255;
@@ -599,6 +600,65 @@ TEST ("plugin", "the window's hand and what it sees: every string of the guitar 
     a.run (500);
     CHECK (rings (Part::GuitarLeft).empty());
     CHECK_NEAR ("allocations", a.allocations, 0, 0);
+}
+
+TEST ("plugin", "with the bass chosen every key, wheel, pedal, strum and note of another shell plays the bass, also in a project")
+{
+    if (! isInstrument) return;
+    const juce::ScopedJuceInitialiser_GUI gui;
+    Player a;
+    using tkt::Part;
+    const auto rings = [] (Player& x, Part part) { std::string s; for (int i = 0; i < 9; ++i) if (const auto n = x.p.playing().sounding (part, i); n.rings) s += std::to_string (i) + ":" + std::to_string (n.fret) + " "; return s; };
+    const auto bass = [&] { return rings (a, Part::Bass); };
+    const auto guitar = [&] { return rings (a, Part::GuitarLeft); };
+    using M = juce::MidiMessage;
+
+    a.p.playing().instrument().choose (ui::InstrumentKind::FingerBass);
+    CHECK (a.value ("keys_play") == 1.0f && a.p.playing().instrument().showsBass());
+    a.run (10, { M::noteOn (1, 23, 1.0f) }); // B0, lower than any string of the guitars
+    CHECK (bass() == "0:0 " && guitar().empty());
+    a.run (10, { M::noteOff (1, 23) });
+    CHECK (bass().empty());
+    a.run (10, { M::noteOn (1, 88, 1.0f) }); // the guitars have it, a bass has not
+    CHECK (bass().empty() && guitar().empty());
+    a.run (10, { M::noteOff (1, 88), M::noteOn (1, 35, 1.0f), cc (64, 127) });
+    a.run (10, { M::noteOff (1, 35) });
+    CHECK (bass() == "2:2 ");
+    a.run (10, { cc (64, 0) });
+    CHECK (bass().empty());
+    a.run (10, { cc (16, 127) });
+    CHECK (bass() == "2:2 3:4 " && guitar().empty()); // root and fifth of the last key
+    a.run (10, { M::allNotesOff (1) });
+    CHECK (bass().empty());
+
+    // As the native FL Studio shell plays: parameters and MIDI first, and then notes with ids and touches of their own.
+    const auto shell = [&] (auto&& notes)
+    {
+        a.p.takeIn (a.midi, 1);
+        notes (a.p.engine());
+        a.run (10);
+    };
+    shell ([] (tkt::Engine& e) { e.noteOn (0, 28, 1.0f, { 1000, 1.0f, 0.5f, 30 }); });
+    const auto touched = a.p.playing().sounding (Part::Bass, 1);
+    CHECK (bass() == "1:0 " && touched.palm > 0.99f && std::abs (touched.bendCents - 30) < 0.3f);
+    shell ([] (tkt::Engine& e) { e.bend (0, 1000, 250); });
+    CHECK (std::abs (a.p.playing().sounding (Part::Bass, 1).bendCents - 250) < 0.3f);
+    a.set ("keys_play", 0); // in the middle of the note, whose end comes later
+    shell ([] (tkt::Engine& e) { e.noteOn (0, 28, 1.0f, { 1001, 0, 0, 0 }); });
+    CHECK (bass().empty() && guitar() == "0:3 ");
+    shell ([] (tkt::Engine& e) { e.bend (0, 1000, 100); e.noteOff (0, 1000); });
+    CHECK (guitar() == "0:3 " && std::abs (a.p.playing().sounding (Part::GuitarLeft, 0).bendCents) < 0.3f);
+    shell ([] (tkt::Engine& e) { e.noteOff (0, 1001); });
+    CHECK (guitar().empty());
+    CHECK_NEAR ("allocations", a.allocations, 0, 0);
+
+    a.set ("keys_play", 1);
+    const auto project = stateOf (a.p);
+    Player b;
+    CHECK (! b.p.playing().instrument().showsBass());
+    open (b.p, project);
+    b.run (10, { M::noteOn (1, 30, 1.0f) });
+    CHECK (b.p.playing().instrument().showsBass() && rings (b, Part::Bass) == "1:2 " && rings (b, Part::GuitarLeft).empty());
 }
 
 TEST ("plugin", "a controller learns its parameter, moves it at once, and the project keeps the tie")
