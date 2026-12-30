@@ -25,7 +25,7 @@ public:
         fade_ = 1 / (0.0025 * sampleRate);
         open_ = 1 / (0.001 * sampleRate);
         shut_ = 1 / (0.003 * sampleRate);
-        blendStep_ = 1 / (0.015 * sampleRate);
+        share_.prepare (sampleRate);
         for (std::size_t k = 0; k < turn_.size(); ++k) turn_[k] = std::cos (kPi * (static_cast<double> (k) + 0.5) / static_cast<double> (turn_.size()));
         reset();
     }
@@ -35,7 +35,7 @@ public:
         clock_.reset();
         tape_.clear();
         grid_ = {};
-        for (std::size_t m = 0; m < share_.size(); ++m) share_[m] = static_cast<int> (m) == knobs_.mode() ? 1.0 : 0.0;
+        share_.snap (knobs_.mode());
         place_ = closing_ = 1;
         gap_ = 0;
         last_ = { 0, 0, 1 };
@@ -53,16 +53,14 @@ public:
             knobs_.next();
             if (grid_()) tune (Grid::kStep);
             const D2 x (tame (l[i]), tame (r[i]));
-            for (std::size_t m = 0; m < share_.size(); ++m)
-                share_[m] = std::clamp (share_[m] + (static_cast<int> (m) == knobs_.mode() ? blendStep_ : -blendStep_), 0.0, 1.0);
-            const double all = 1 / (share_[Tremolo] + share_[Stutter] + share_[Gate]);
+            share_.next (knobs_.mode());
             D2 y (0.0);
             if (share_[Tremolo] + share_[Gate] > 0)
             {
                 const auto place = where (1.0e9);
-                y = x * D2 (all * (share_[Tremolo] * tremolo (place) + share_[Gate] * gate (place.into)));
+                y = x * D2 (share_[Tremolo] * tremolo (place) + share_[Gate] * gate (place.into));
             }
-            if (share_[Stutter] > 0) y = y + stutter (x) * D2 (share_[Stutter] * all);
+            if (share_[Stutter] > 0) y = y + stutter (x) * D2 (share_[Stutter]);
             else if (step_ != kNoStep) forget();
             clock_.next();
 
@@ -213,10 +211,10 @@ private:
 
     Knobs knobs_ { PedalType::Tuisku };
     SongClock clock_;
-    double rate_ = 48000, fade_ = 1, open_ = 1, shut_ = 1, blendStep_ = 1, gap_ = 0, closing_ = 1, place_ = 1, fading_ = 1;
+    double rate_ = 48000, fade_ = 1, open_ = 1, shut_ = 1, gap_ = 0, closing_ = 1, place_ = 1, fading_ = 1;
     Grid grid_;
     std::array<double, 16> turn_ {};
-    std::array<double, 3> share_ {};
+    Shares<3> share_;
     Ramp hard_, tremoloLoss_, gateLoss_;
     Tape tape_;
     double into_ = 0;

@@ -229,6 +229,23 @@ inline std::vector<measure::Band> thirds (const Sound& s)
     return x;
 }
 struct Worst { double db = 0, hz = 0; };
+/** Likeness of left and right between two frequencies: 1 is mono, 0 as wide as two guitars that never met. */
+inline double likeness (const Sound& s, double low, double high)
+{
+    std::vector<std::complex<double>> f (measure::nextPowerOfTwo (s.size())), g (f.size());
+    for (std::size_t i = 0; i < s.size(); ++i) { f[i] = s.l[i]; g[i] = s.r[i]; }
+    measure::fft (f);
+    measure::fft (g);
+    double both = 0, left = 0, right = 0;
+    for (std::size_t k = 1; k < f.size() / 2; ++k)
+        if (const double hz = static_cast<double> (k) * s.rate / static_cast<double> (f.size()); hz > low && hz < high)
+        {
+            both += std::real (f[k] * std::conj (g[k]));
+            left += std::norm (f[k]);
+            right += std::norm (g[k]);
+        }
+    return both / std::sqrt (left * right + 1e-30);
+}
 /** What a pedal does to each third octave, against what it does at another rate: the largest difference from
     40 Hz to 9 kHz, in the bands that hold more than `floor` dB of the whole. The strings themselves differ a
     little from rate to rate where they are quiet, so either the change or the result has to agree. */

@@ -134,6 +134,50 @@ private:
     int hold_ = 1, held_ = 0;
 };
 
+/** A value for each side that goes to a new place in a straight line. */
+struct Ramp2
+{
+    D2 now { 0.0 }, to { 0.0 }, step { 0.0 };
+    int left = 0;
+    void go (D2 target, int samples) noexcept
+    {
+        to = target;
+        left = samples;
+        step = samples > 0 ? (to - now) * D2 (1.0 / samples) : D2 (0.0);
+        if (samples <= 0) now = to;
+    }
+    D2 next() noexcept
+    {
+        if (left > 0) { now = now + step; if (--left == 0) now = to; }
+        return now;
+    }
+};
+
+/** How much each position of the switch is heard: a new one takes over within about 15 ms. */
+template <int N>
+class Shares
+{
+public:
+    void prepare (double rate) noexcept { step_ = 1 / (0.015 * rate); }
+    void snap (int mode) noexcept { for (int m = 0; m < N; ++m) raw_[static_cast<std::size_t> (m)] = m == mode ? 1.0 : 0.0; next (mode); }
+    void next (int mode) noexcept
+    {
+        double all = 0;
+        for (int m = 0; m < N; ++m)
+        {
+            auto& x = raw_[static_cast<std::size_t> (m)];
+            x = std::clamp (x + (m == mode ? step_ : -step_), 0.0, 1.0);
+            all += share_[static_cast<std::size_t> (m)] = x * x * (3 - 2 * x); // flat ends, so what a mode still holds from its last turn is not heard
+        }
+        for (auto& s : share_) s /= all;
+    }
+    double operator[] (int m) const noexcept { return share_[static_cast<std::size_t> (m)]; }
+
+private:
+    std::array<double, static_cast<std::size_t> (N)> raw_ {}, share_ {};
+    double step_ = 1;
+};
+
 /** The last seconds of a stereo sound. */
 class Tape
 {

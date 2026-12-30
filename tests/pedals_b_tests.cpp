@@ -2,6 +2,7 @@
 #include "AllocationCounter.h"
 #include "Test.h"
 #include "pedals_b/Lab.h"
+#include <cstdlib>
 #include <limits>
 
 using namespace tkt;
@@ -13,11 +14,19 @@ const std::string riffFile = std::string (TKT_TEST_DATA) + "/../../content/riffs
 const Places& riff (int rate = 48000) { return places (riffFile, rate, 2, 0.5); }
 
 struct Voice { PedalType type; int mode; };
-constexpr std::array mine { PedalType::Kide, PedalType::Avanto, PedalType::Tuisku, PedalType::Napa };
+constexpr std::array mine { PedalType::Kide, PedalType::Avanto, PedalType::Tuisku, PedalType::Revontuli, PedalType::Napa };
+/** All of them, or the one named in TKT_PEDAL while working on it. */
+std::vector<PedalType> chosen()
+{
+    const char* only = std::getenv ("TKT_PEDAL");
+    std::vector<PedalType> all;
+    for (const auto type : mine) if (only == nullptr || pedalInfo (type).id == only) all.push_back (type);
+    return all;
+}
 std::vector<Voice> voices()
 {
     std::vector<Voice> all;
-    for (const auto type : mine)
+    for (const auto type : chosen())
         for (int mode = 0; mode < std::max (1, pedalInfo (type).numModes); ++mode) all.push_back ({ type, mode });
     return all;
 }
@@ -152,7 +161,8 @@ TEST ("pedals_b", "no latency, and none is reported")
 TEST ("pedals_b", "the sound does not depend on the blocks")
 {
     // Knobs turn, the switch moves, the song loops and changes its tempo, always at the same samples.
-    const auto& in = riff().after;
+    auto in = riff().after;
+    for (auto* x : { &in.l, &in.r, &in.clean }) x->resize (150000);
     for (const auto v : voices())
     {
         const auto& info = pedalInfo (v.type);
@@ -203,12 +213,12 @@ TEST ("pedals_b", "no knob and no switch clicks")
     for (const auto v : voices())
     {
         const auto& info = pedalInfo (v.type);
+        const auto still = through (*pedal (v.type, 48000, {}, v.mode), in);
         int clicks = 0;
         for (int k = 0; k < info.numKnobs + (info.numModes > 1 ? 1 : 0); ++k)
         {
             const float home = k < info.numKnobs ? info.knobs[static_cast<std::size_t> (k)].def : static_cast<float> (v.mode) / static_cast<float> (info.numModes - 1);
             const std::vector<Turn> turns { { 48000, k, 0.0f }, { 64111, k, 1.0f }, { 81234, k, 0.5f }, { 97003, k, 0.0f }, { 98111, k, 0.8f }, { 99500, k, home } };
-            const auto still = through (*pedal (v.type, 48000, {}, v.mode), in);
             auto run = Run {};
             run.turns = turns;
             const auto out = through (*pedal (v.type, 48000, {}, v.mode), in, run);
@@ -236,7 +246,7 @@ TEST ("pedals_b", "random knobs and wild input: no NaN, no runaway, no allocatio
     const DenormalGuard guard;
     constexpr auto nan = std::numeric_limits<double>::quiet_NaN();
     for (const int rate : { 44100, 192000 })
-        for (const auto type : mine)
+        for (const auto type : chosen())
         {
             auto p = pedal (type, rate, {}, 0, 512);
             Rng rng (11);
@@ -473,4 +483,40 @@ TEST ("pedals_b", "Tuisku: every step starts on the beat, and a slice comes back
     std::fill (flat.l.begin(), flat.l.end(), 0.1f);
     const auto shut = through (*pedal (PedalType::Tuisku, 48000, { { Depth, 1 }, { Shape, 0.2 } }, 2), flat);
     CHECK (*std::min_element (shut.l.begin(), shut.l.end()) == 0.0f);
+}
+
+TEST ("pedals_b", "Revontuli: deep notches that move, wide, with the bottom in place")
+{
+    enum { Speed, Depth, Feedback, Colour, Blend };
+    for (const int mode : { 0, 1 })
+    {
+        const std::string which = mode == 0 ? "phaser" : "flanger";
+        // Standing still, and without feedback, it is a row of notches
+        std::vector<double> gains;
+        for (double hz = 200; hz < 8000; hz *= 1.015) gains.push_back (gainAt (PedalType::Revontuli, { { Depth, 0 }, { Feedback, 0 } }, hz, 48000, mode));
+        int notches = 0;
+        double deepest = 0;
+        for (std::size_t i = 1; i + 1 < gains.size(); ++i)
+            if (gains[i] < gains[i - 1] && gains[i] < gains[i + 1] && gains[i] < -8) { ++notches; deepest = std::min (deepest, gains[i]); }
+        std::cout << "    " << which << ": " << notches << " notches from 200 Hz to 8 kHz, the deepest " << deepest << " dB\n";
+        CHECK (notches >= (mode == 0 ? 2 : 8));
+        CHECK (deepest < -15);
+        for (const double hz : { 35., 50., 80. }) CHECK_NEAR (which + ", " + std::to_string (static_cast<int> (hz)) + " Hz, dB", gainAt (PedalType::Revontuli, {}, hz, 48000, mode), 0, 1.6);
+
+        // Moving: the level of a 1 kHz tone follows the slow wave, a quarter of a turn apart on the two sides
+        auto in = sine (1000, 0.1, 20, 48000);
+        const auto y = through (*pedal (PedalType::Revontuli, 48000, {}, mode), in);
+        double low = 0, high = -200;
+        for (double t = 0; t < 19.9; t += 0.05)
+        {
+            const double g = measure::rmsDb (measure::Signal (y.l).subspan (at (t, 48000), 2400));
+            low = std::min (low, g);
+            high = std::max (high, g);
+        }
+        CHECK_NEAR (which + ", how far a 1 kHz tone rises and falls, dB", high - low, 20, 14);
+        const auto& mono = riff().before;
+        const auto wide = through (*pedal (PedalType::Revontuli, 48000, {}, mode), mono);
+        CHECK_NEAR (which + ", likeness of the sides over 300 Hz for a mono riff", likeness (wide, 300, 6000), 0.6, 0.3);
+        CHECK_NEAR (which + ", level of the riff under 120 Hz, dB", band (wide, 25, 120) - band (mono, 25, 120), 0, 1.6);
+    }
 }

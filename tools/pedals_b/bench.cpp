@@ -40,7 +40,7 @@ static void figures (const std::string& name, PedalType type, int mode, const st
             if (isNew) it->second = band (in, a, b);
             std::printf (" %+5.1f", std::clamp (band (out, a, b) - it->second, -99., 99.));
         }
-        std::printf (" | L-R likeness %.2f -> %.2f | clicks %d (%.0f dB) | new %.1f dB\n", likeness (in), likeness (out), clicks, step, foreign (in.l, out.l));
+        std::printf (" | L-R likeness over 300 Hz %.2f -> %.2f | clicks %d (%.0f dB) | new %.1f dB\n", likeness (in, 300, 6000), likeness (out, 300, 6000), clicks, step, foreign (in.l, out.l));
     }
 }
 static std::string label (PedalType type, int mode)
