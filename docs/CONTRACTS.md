@@ -81,11 +81,11 @@ Header `format`, `name`, `type: drums`, `meter`, `bars`; then `bar.beat.tick kic
 
 Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-render` on Murtuma with its bass gives the same samples as before.
 
-**Kinds.** `StringInstrument::setKind` changes the pickup or the bass hand from the next stroke. `makeGuitarAmp`, `makeBassRig` and the cabinet's model parameter are in `Models.h`. All amps are equally late, and so are both bass rigs. The Engine owns one of each kind per take and fades between two of them in 20 ms; the one that is not heard does not run.
+**Kinds.** `StringInstrument::setKind` changes the pickup or the bass hand from the next stroke. `makeGuitarAmp`, `makeBassRig` and the cabinet's model parameter are in `Models.h`. All amps are equally late, and so are both bass rigs. The Engine owns one of each kind per take and fades between two of them in 20 ms; the one that is not heard does not run. A new one starts from silence and runs unheard for the first 8 ms, with `Processor::hurry (true)`: whatever follows the level of the playing has to catch up in that time, or a ringing note counts as a fresh stroke. The Rig template asks every circuit for `hurry`.
 
 **Machine layer** (`MachineLayer`). One per guitar take, with that take's strokes, releases, bends and tuning. Its output is added to the take's strings before the gate. `Context::clean` stays the strings alone.
 
-**Riff player** (`RiffPlayer.h`). Its strokes go through `Hand::perform`, like a riff in the renderer.
+**Riff player** (`RiffPlayer.h`). Its strokes go through `Hand::perform`, like a riff in the renderer. The riff keys are MIDI notes 0 to 23, and 12 plays the riff at its own pitch. A key that the instrument can play is always the instrument's. The riff's text is saved with the project (`riff`).
 
 **New parameters.** IDs are permanent from the first public release. Choices count from 0. FL numbers are appended to `ParameterOrder.h`.
 
@@ -110,4 +110,8 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 **Playing by hand.**
 - Wheel and pedal as now. Channel pressure: vibrato on what is held, up to 50 cents. CC 2 or 74: pick position. CC 11: volume of the performance, before the amp.
 - `strum_mode`: keys finger the chord; the strum keys, CC 16 (down and up as it moves) and the window strike it. If nothing is held, the strike plays a power chord on the last root, at first the tuning's lowest string.
-- Any controller can be tied to any parameter: "learn" in the window, then the next controller that moves. Ties are saved with the project and as a small text file for each controller.
+- Any controller can be tied to any parameter: "learn" in the window, then the next controller that moves. Ties are saved with the project (`controllers`) and as a small text file for each controller, one line per tie: `cc 21: amp_drive 0.2 0.8`. A tied controller loses its usual role. The effect hears no MIDI, so it has no "learn".
+
+**The user's own cabinet.** `Engine::setOwnCabinet` takes an `Impulse` of one or two channels, up to 200 ms, which is saved with the project (`cabinet_*`). Loading one does not choose it: `cab_model` 3 does. Until there is one, the closed four plays in its place.
+
+**Boards and blocks.** `Board::begin()` comes before `longestRun()`: an order is taken first, and then the block is cut where its fade ends.

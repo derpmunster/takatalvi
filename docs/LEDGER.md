@@ -56,3 +56,26 @@ What to listen for: Routa, sudden silence between chugs. Paine, full chugs with 
 - What must not move: before the amp Isku still hits 2.1 dB harder than the rest of the note (2.2 before). After the cabinet its highest peak rises by 0.7 dB instead of 0.4, inside its limit of 0.8.
 - A first version glided over 0.05 ms and needed that limit raised to 1.5 dB. That was wrong, and this one replaced it.
 - Kept. A test holds it: at most -40 dB at the defaults and -30 at full.
+
+## 2026-12-30: phase 3, the first parts joined, measured only
+
+| | Result | Target |
+| --- | --- | --- |
+| Today's sound at the defaults | the same samples | the same |
+| Natural harmonics, distance from the true pitch | up to 0.91 cents | 1 cent |
+| Vibrato | 5.36 Hz, 23 to 37 cents, from 0.35 s on | |
+| Level of the pickups and bass hands against the default | within 0.56 dB | |
+| Level of the 4 amps on riffs / power chords / single notes | within 1.08 / 2.7 / 3.6 dB | 1.5 dB on riffs |
+| Latency of every amp and bass rig | equal | equal |
+| Worst false tone of the new amps and the small cabinet | -60.3 dB / -55 dB | -60 dB, missed by the cabinet |
+| An own cabinet against the exact calculation | -133 dB | |
+| Machine layer: pitch, and level at 0.5 | 0.002 cents, -0.38 to +1.09 dB | 1 cent, 1.5 dB |
+| 12 settings on one riff: loudness / highest true peak | -11.5 to -13.6 LUFS / -1.49 dBTP | |
+| CPU of the whole at 48 kHz: two takes / four takes | 4.8 to 8.6 % / 14.3 % of a core, without pedals | 25 %, with six pedals |
+| Same bytes at every block size, with every change of kind, board and controller | yes | yes |
+
+- The small cabinet reads -55 dB because it cuts the 5 kHz test tone itself, not because it adds more.
+- Slap and pick scrapes have no recording to compare with. They follow descriptions only.
+- Artificial harmonics sound a partial of the open string, whatever key is held.
+
+**An amp that is changed under a ringing note** was too loud at first, 1.0 dB on average in the first 10 ms (worst 3.2). Three things were tried. All followers of the level catch up in a hurry while nobody hears the amp yet: 0.7 dB. The new amp runs unheard for 40 ms instead of 8: 0.7 dB, no better, and dropped. The last follower found, the one that gives a stroke its front, hurries too: 0.2 dB (worst 2.2). Kept, and the change still takes 20 ms.
