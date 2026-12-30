@@ -912,6 +912,28 @@ void testLives()
 
 } // namespace
 
+void corner (const char* title, int dx, int dy)
+{
+    std::printf ("\n=== %s\n", title);
+    Channel c;
+    const Shown w (c);
+    window::pump (0.6);
+    static const Shown* shown;
+    shown = &w;
+    const auto size = window::sizeOf (w.child());
+    window::fitFrame (w.frame, size);
+    host.resizes = 0;
+    host.onResize = [] { window::fitFrame (shown->frame, window::sizeOf (shown->child())); };
+    window::giveKeys (w.frame);
+    window::mouse (w.child(), window::Mouse::Down, size.width - 4, size.height - 4);
+    for (int i = 1; i <= 5; ++i) window::mouse (w.child(), window::Mouse::Drag, size.width - 4 + dx * i, size.height - 4 + dy * i);
+    window::mouse (w.child(), window::Mouse::Up, size.width - 4 + dx * 5, size.height - 4 + dy * 5);
+    window::pump (0.3);
+    host.onResize = nullptr;
+    const auto now = window::sizeOf (w.child());
+    std::printf ("=== %d x %d became %d x %d, FL told %d times\n", size.width, size.height, now.width, now.height, host.resizes.load());
+}
+
 int main (int argc, char** argv)
 {
     if (argc < 4) return 2;
@@ -927,6 +949,14 @@ int main (int argc, char** argv)
         pictures = argv[3];
         testWindow();
         return failed;
+    }
+    if (window::available())
+    {
+        corner ("large window, larger", 20, 10);
+        corner ("the last size, smaller", -60, -36);
+        corner ("the last size, smaller again", -20, -10);
+        corner ("the last size, larger", 10, 10);
+        return 0;
     }
     testBasics();
     testSaving();

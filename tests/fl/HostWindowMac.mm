@@ -52,13 +52,28 @@ void* openFrame (int width, int height)
     return frame;
 }
 
+static void tell (const char* what, NSWindow* w, NSView* child)
+{
+    const NSRect f = [w frame];
+    std::printf ("      %-14s window %.0f %.0f  %.0f x %.0f", what, f.origin.x, f.origin.y, f.size.width, f.size.height);
+    if (child != nil)
+    {
+        const NSRect c = [w convertRectToScreen: [[child superview] convertRect: [child frame] toView: nil]];
+        std::printf ("   child on screen %.0f %.0f  %.0f x %.0f", c.origin.x, c.origin.y, c.size.width, c.size.height);
+    }
+    std::printf ("\n");
+}
+
 void fitFrame (void* frame, Size s)
 {
     NSWindow* w = [view (frame) window];
+    NSView* child = [[view (frame) subviews] firstObject];
+    tell ("fit, before", w, child);
     const NSPoint topLeft = NSMakePoint (NSMinX ([w frame]), NSMaxY ([w frame])); // a window grows down and to the right
     [w setContentSize: NSMakeSize (s.width + 20, s.height + 40)];
     [w setFrameTopLeftPoint: topLeft];
     [view (frame) setFrame: NSMakeRect (10, 10, s.width, s.height)];
+    tell ("fit, after", w, child);
 }
 
 void closeFrame (void* frame) { @autoreleasepool { [[view (frame) window] close]; } }
@@ -135,6 +150,10 @@ void mouse (void* child, Mouse kind, int x, int y)
             std::printf ("      the mouse at %d, %d: window %ld lies over FL's\n", x, y, static_cast<long> (under));
         if ([e buttonNumber] != (right ? 1 : 0) || std::abs ([e locationInWindow].x - at.x) > 0.5 || std::abs ([e locationInWindow].y - at.y) > 0.5)
             std::printf ("      the mouse at %d, %d became button %ld at %f, %f\n", x, y, static_cast<long> ([e buttonNumber]), [e locationInWindow].x - at.x, [e locationInWindow].y - at.y);
+        const NSPoint there = [[v window] convertPointToScreen: at];
+        const NSRect screen = [[NSScreen mainScreen] visibleFrame];
+        std::printf ("    mouse %d at %d, %d: on screen %.1f %.1f (screen %.0f %.0f  %.0f x %.0f)\n", static_cast<int> (kind), x, y, there.x, there.y, screen.origin.x, screen.origin.y, screen.size.width, screen.size.height);
+        tell ("mouse", [v window], v);
         switch (kind)
         {
             case Mouse::Down:      [v mouseDown: e]; break;
@@ -144,7 +163,9 @@ void mouse (void* child, Mouse kind, int x, int y)
             case Mouse::RightUp:   [v rightMouseUp: e]; break;
         }
     }
-    pump (0.02); // in a host, JUCE takes a press and a release at the next turn of the loop, but a drag at once
+    tell ("sent", [view (child) window], view (child));
+    pump (0.02);
+    tell ("pumped", [view (child) window], view (child)); // in a host, JUCE takes a press and a release at the next turn of the loop, but a drag at once
 }
 
 std::vector<std::uint32_t> picture (void* child, int& width)
