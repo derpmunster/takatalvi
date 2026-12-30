@@ -196,10 +196,15 @@ def check_picking(p):
     return list(dict.fromkeys(out))  # the loop back to bar 1 finds the first faults twice
 
 
+def under_a_solo(p):
+    """What the others play under one solo: once, and it may wait a few bars."""
+    return p.path.parent.name == 'chords'
+
+
 def check_bars(p):
     out, end = [], p.bars * p.beats
     for i, bar in enumerate(by_bar(p), 1):
-        if not bar:
+        if not bar and not under_a_solo(p):
             out.append(f'bar {i} is empty')
     for n in p.notes:
         if n.start >= end - EPS or n.start + n.length > end + EPS:
@@ -209,8 +214,8 @@ def check_bars(p):
 
 def check_turn(p):
     """The last bar is its own bar, moves, and leads by a step, or by a quick pickup, into bar 1. A solo or a lead lick
-    is not played round and round: it may end where it likes."""
-    if p.head['type'] == 'solo':
+    is not played round and round: it may end where it likes, and so may the chords under it."""
+    if p.head['type'] == 'solo' or under_a_solo(p):
         return []
     bars, out = by_bar(p), []
     if not bars[-1] or not p.notes:

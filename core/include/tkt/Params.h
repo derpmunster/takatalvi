@@ -18,9 +18,9 @@ enum class ParamId
 };
 
 inline constexpr int kNumParams = static_cast<int> (ParamId::Count);
-inline constexpr int kMaxChoices = 4;
+inline constexpr int kMaxChoices = 6;
 /** The place of the user's own recording in `cab_model`, after the modelled ones. */
-inline constexpr int kOwnCabinet = 3;
+inline constexpr int kOwnCabinet = 5;
 
 struct ParamInfo
 {

@@ -1,0 +1,31 @@
+# Shaped towards a spectrum of its own by measurement. Nobody has listened to it yet.
+format: 1
+name: Kelo
+group: rhythm
+use: Dry as old timber: the middle barks and the drive is low enough to hear the hands. 100 to 200 bpm.
+board: pakkanen.1 | napa.1
+amp_model: 1
+cab_model: 3
+amp_drive: 0.36
+ped_pakkanen_1_drive: 0.2
+amp_low: 0.51
+amp_mid: 0.86
+amp_high: 0.51
+amp_tight: 0.55
+cab_position: 0.14
+ped_napa_1_cut: 0.22
+ped_napa_1_low: 0.84
+ped_napa_1_mud: 0.14
+ped_napa_1_bite: 0.19
+ped_napa_1_high: 0.86
+ped_pakkanen_1_tight: 0.86
+ped_pakkanen_1_tone: 0.52
+guitar_level: 8.3
+macro 1: Drive 0.5 | amp_drive 0.69 | ped_pakkanen_1_drive 0.38
+macro 2: Bark 0.85 | amp_mid 0.6
+macro 3: Weight 0.51 | amp_low 0.7
+macro 4: Bite 0.5 | ped_pakkanen_1_tone 0.5 | ped_napa_1_bite 0.36
+macro 5: Tight 0.5 | amp_tight 0.6 | ped_napa_1_cut 0.4
+macro 6: Mic 0.15 | cab_position 0.8
+macro 7: Room 0.25 | cab_distance 0.8
+macro 8: Pick 0.2 | pick_position 0.5

@@ -1,64 +1,93 @@
-# Kajastus, "first glow". Melodic and slow, over Routanousu. The idea: a sighing half step on the fifth, answered lower, then sent up the neck. Original.
+# Kajastus, "first glow". Melodic and slow, over Routanousu. The idea: a sighing half step on the fifth, answered lower, then sent up the neck until it bursts. Original.
 format: 1
 name: Kajastus
 type: solo
 bpm: 117
 meter: 12/8
-bars: 8
+bars: 12
 tuning: standard
 root: C#1
 
 # position string fret stroke palm length accent [articulation]
 # Bar 1: the sigh
-1.4.0      2 9  d 0    2     0.66
-1.6.0      2 10 d 0    1     0.58
-1.7.0      2 9  d 0    3     0.67 vibrato
+1.4.0      2 9  d 0    2     0.61
+1.6.0      2 10 d 0    1     0.55
+1.7.0      2 9  d 0    3     0.62 vibrato
 1.10.0      3 9  d 0    3     0.67
 # Bar 2: the answer sinks to the root
-2.1.0      3 11 d 0    2     0.66
-2.3.0      3 9  d 0    1     0.58
-2.4.0      4 11 d 0    6     0.61 vibrato
+2.1.0      3 11 d 0    2     0.68
+2.3.0      3 9  d 0    1     0.55
+2.4.0      4 11 d 0    6     0.63 vibrato
 # Bar 3: the sigh again, and this time it climbs
-3.4.0      2 9  d 0    2     0.65
-3.6.0      2 10 d 0    1     0.55
-3.7.0      2 9  d 0    2     0.66
-3.9.0      1 9  d 0    1     0.6
-3.10.0      2 12 d 0    3     0.67 vibrato
+3.4.0      2 9  d 0    2     0.64
+3.6.0      2 10 d 0    1     0.57
+3.7.0      2 9  d 0    2     0.63
+3.9.0      1 9  d 0    1     0.55
+3.10.0      2 12 d 0    3     0.64 vibrato
 # Bar 4: down through the tritone
-4.1.0      2 10 d 0    2     0.7
-4.3.0      2 9  d 0    1     0.59
+4.1.0      2 10 d 0    2     0.69
+4.3.0      2 9  d 0    1     0.61
 4.4.0      3 12 d 0    3     0.65
-4.7.0      3 11 d 0    5     0.66 vibrato
+4.7.0      3 11 d 0    5     0.64 vibrato
 # Bar 5: the top voice opens
-5.1.0      1 9  d 0    3     0.68
-5.4.0      1 12 d 0    3     0.62 vibrato
-5.7.0      1 10 d 0    2     0.63
-5.9.0      1 9  d 0    1     0.6
-5.10.0      2 12 d 0    2     0.66
-5.12.0      1 9  d 0    1     0.58
+5.1.0      1 9  d 0    3     0.71
+5.4.0      1 12 d 0    3     0.63 vibrato
+5.7.0      1 10 d 0    2     0.61
+5.9.0      1 9  d 0    1     0.58
+5.10.0      2 12 d 0    2     0.64
+5.12.0      1 9  d 0    1     0.59
 # Bar 6: one run down in threes
-6.1.0      1 9  d 0    1     0.59
-6.2.0      2 12 d 0    1     0.59
+6.1.0      1 9  d 0    1     0.64
+6.2.0      2 12 d 0    1     0.58
 6.3.0      2 9  d 0    1     0.58
-6.4.0      2 10 d 0    1     0.58
-6.5.0      2 9  d 0    1     0.61
-6.6.0      3 9  d 0    1     0.57
-6.7.0      3 11 d 0    1     0.56
-6.8.0      3 9  d 0    1     0.61
-6.9.0      3 7  d 0    1     0.58
+6.4.0      2 10 d 0    1     0.57
+6.5.0      2 9  d 0    1     0.57
+6.6.0      3 9  d 0    1     0.59
+6.7.0      3 11 d 0    1     0.57
+6.8.0      3 9  d 0    1     0.6
+6.9.0      3 7  d 0    1     0.57
 6.10.0      4 11 d 0    3     0.65 vibrato
 # Bar 7: and one up, after a breath
-7.4.0      3 9  d 0    1     0.57
-7.5.0      3 11 d 0    1     0.59
-7.6.0      3 12 d 0    1     0.57
-7.7.0      2 9  d 0    1     0.59
-7.8.0      2 10 d 0    1     0.57
-7.9.0      2 12 d 0    1     0.59
-7.10.0      1 9  d 0    1     0.57
-7.11.0      1 10 d 0    1     0.59
-7.12.0      1 12 d 0    1     0.57
-# Bar 8: the highest note, and home
-8.1.0      1 16 d 0    6     0.66 vibrato
-8.7.0      1 12 d 0    1     0.59
-8.8.0      1 10 d 0    1     0.57
-8.9.0      1 9  d 0    1     0.57
+7.4.0      3 9  d 0    1     0.56
+7.5.0      3 11 d 0    1     0.58
+7.6.0      3 12 d 0    1     0.55
+7.7.0      2 9  d 0    1     0.57
+7.8.0      2 10 d 0    1     0.6
+7.9.0      2 12 d 0    1     0.58
+7.10.0      1 9  d 0    1     0.55
+7.11.0      1 10 d 0    1     0.57
+7.12.0      1 12 d 0    1     0.59
+# Bar 8: a high note that does not come home, and a second run
+8.1.0      1 16 d 0    6     0.71 vibrato
+8.8.0      2 12 d 0    1     0.63
+8.9.0      1 9  d 0    1     0.63
+8.10.0      1 11 d 0    1     0.62 hammer
+8.11.0      1 12 d 0    1     0.59 hammer
+8.12.0      1 14 d 0    1     0.59
+# Bar 9: the climb: the same step, higher each time
+9.1.0      1 17 d 0    2     0.73
+9.3.0      1 16 d 0    1     0.64
+9.4.0      1 17 d 0    2     0.71
+9.6.0      1 14 d 0    1     0.65
+9.7.0      1 17 d 0    3     0.74 vibrato
+9.10.0      1 16 d 0    1     0.67
+9.11.0      1 17 d 0    1     0.67 hammer
+9.12.0      1 19 d 0    1     0.64
+# Bar 10: and higher
+10.1.0      1 19 d 0    2     0.81
+10.3.0      1 17 d 0    1     0.67
+10.4.0      1 19 d 0    2     0.78
+10.6.0      1 16 d 0    1     0.73
+10.7.0      1 19 d 0    3     0.74 vibrato
+10.10.0      1 17 d 0    1     0.68
+10.11.0      1 19 d 0    1     0.7  hammer
+10.12.0      1 21 d 0    1     0.71 hammer
+# Bar 11: the top of the neck, held, and it shakes
+11.1.0      1 21 d 0    9     0.88 vibrato
+11.10.0      1 19 d 0    1     0.73
+11.11.0      1 21 d 0    1     0.76 hammer
+11.12.0      1 19 d 0    1     0.77 pull
+# Bar 12: home, two octaves of it
+12.1.0      1 16 d 0    3     0.76
+12.4.0      1 12 d 0    3     0.69
+12.7.0      1 9  d 0    6     0.72 vibrato

@@ -24,7 +24,7 @@ struct Box
 };
 
 /** Drawn by hand from what such boxes do. No recorded impulse responses. */
-constexpr std::array<Box, 3> kBoxes { {
+constexpr std::array<Box, 5> kBoxes { {
     // Closed, four 12-inch speakers: tuned near 80 Hz, a thump above that, uneven peaks from 1 to 5 kHz and a steep
     // end near 5 kHz.
     { 72, 1.1, { 118, 3, 1.1 },
@@ -39,6 +39,15 @@ constexpr std::array<Box, 3> kBoxes { {
     { 165, 1.3, { 270, 5.0, 1.2 },
       { { { 560, 3.5, 1.3 }, { 1000, 4.5, 1.6 }, { 1550, -1.5, 2.2 }, { 2150, 6.0, 2.0 }, { 3100, -5.0, 2.6 }, { 4100, 3.0, 3.0 } } },
       1.0, 2600, 2.5, 5000, 2200, { 0.21, 0.63, 1.15, 2.4, 4.3 }, { 0.20, -0.20, 0.17, -0.10, 0.06 }, -1.5 },
+    // Closed, four old 12-inch speakers with soft paper: broad and full from 100 to 700 Hz, no single peak above that,
+    // and a round end near 4 kHz.
+    { 66, 0.9, { 140, 3.5, 0.7 },
+      { { { 310, 2.5, 0.7 }, { 720, 2.0, 0.8 }, { 1350, 2.0, 1.0 }, { 2300, 3.0, 1.0 }, { 3300, -2.5, 1.5 }, { 4300, 1.0, 1.8 } } },
+      2.5, 2700, 2.5, 5600, 2000, { 0.29, 1.07, 3.3, 6.8, 10.9 }, { 0.12, -0.08, -0.14, 0.11, -0.08 }, -0.7 },
+    // Closed, two 15-inch speakers: deep and slow, a broad chest at 200 to 600 Hz, and little over 3 kHz.
+    { 46, 0.8, { 88, 4.0, 0.9 },
+      { { { 235, 2.5, 0.8 }, { 520, 3.0, 0.8 }, { 950, 1.0, 1.2 }, { 1650, -2.5, 1.3 }, { 2500, 3.0, 1.6 }, { 3500, -4.0, 1.6 } } },
+      2.0, 2200, 2.0, 4500, 1700, { 0.55, 1.83, 3.6, 7.1, 12.1 }, { 0.09, -0.09, -0.14, 0.11, -0.08 }, 0.7 },
 } };
 
 /** One of the boxes at work. */
@@ -115,7 +124,7 @@ private:
     std::size_t at_ = 0;
 };
 
-/** Three cabinets, of which one is heard. A new model starts from silence, unheard at first, and the two change
+/** Five cabinets, of which one is heard. A new model starts from silence, unheard at first, and the two change
     places in 30 ms. */
 class GuitarCabinet final : public Processor
 {
@@ -140,7 +149,7 @@ public:
         if (index < 0 || index > 2) return;
         double x = 0;
         if (! readParam (normalised, x)) return;
-        if (index == 2) { wanted_ = static_cast<std::size_t> (std::lround (2 * x)); return; }
+        if (index == 2) { wanted_ = static_cast<std::size_t> (std::lround (static_cast<double> (kBoxes.size() - 1) * x)); return; }
         const auto i = static_cast<std::size_t> (index);
         param_[i] = x;
         slide_[i].aim (x);

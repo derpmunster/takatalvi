@@ -95,7 +95,7 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 | `guitar_pickup` | tight, thick, clear | 0 |
 | `guitar_takes` | two, four | 0 |
 | `amp_model` | clean, crunch, modern, industrial | 3 |
-| `cab_model` | closed four, open two, small and boxy, own | 0 |
+| `cab_model` | closed four, open two, boxy, old four, fifteens, own | 0 |
 | `strum_mode` | off, on | 0 |
 | `bass_hand` | pick, finger, slap | 0 |
 | `bass_amp` | clean, driven | 1 |
@@ -115,7 +115,7 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 - `strum_mode`: keys finger the chord; the strum keys, CC 16 (down and up as it moves) and the window strike it. If nothing is held, the strike plays a power chord on the last root, at first the tuning's lowest string.
 - Any controller can be tied to any parameter: "learn" in the window, then the next controller that moves. Ties are saved with the project (`controllers`) and as a small text file for each controller, one line per tie: `cc 21: amp_drive 0.2 0.8`. A tied controller loses its usual role. The effect hears no MIDI, so it has no "learn".
 
-**The user's own cabinet.** `Engine::setOwnCabinet` takes an `Impulse` of one or two channels, up to 200 ms, which is saved with the project (`cabinet_*`). Loading one does not choose it: `cab_model` 3 does. Until there is one, the closed four plays in its place.
+**The user's own cabinet.** `Engine::setOwnCabinet` takes an `Impulse` of one or two channels, up to 200 ms, which is saved with the project (`cabinet_*`). Loading one does not choose it: `cab_model` 5 does. Until there is one, the closed four plays in its place.
 
 **Boards and blocks.** `Board::begin()` comes before `longestRun()`: an order is taken first, and then the block is cut where its fade ends.
 

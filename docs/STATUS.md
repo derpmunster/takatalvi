@@ -12,11 +12,11 @@ The owner's brief is kept outside this public repository, in the project's files
 | Pedal window | built: drag, click, undo. Tried only on Linux |
 | Looks | the owner chose C, Frost engraving, then a skull for the main guitar, then manga ink, strings that swing and lightning (D35): "Looks great!" The sketches in `docs/looks/` are history |
 | Listening page | a private page of the owner's with every preset, riff, bass line, lick and solo, and a place for notes on each. The address is in the project's memory |
-| Licks and solos | the first batch, 4 and 3, in `content/licks` and `content/solos`. Not in the plugin yet. More wait for the owner's ears |
+| Licks and solos | 4 licks, all marked good. 3 solos in their second version, with chords and bass of their own in `content/chords`; they wait for the owner's ears. None of it is in the plugin yet |
 | Native FL Studio versions | build on Windows and macOS and pass the stand-in host, sample-identical to the VST3. Not yet tried in the real FL Studio |
-| Phase 3: 3 pickups, 4 amps, 4 cabinets, 2 bass rigs, 3 bass hands, harmonics, scrapes, vibrato, machine layer, riff player, four takes, bass lock, strum mode, controller ties | built, joined and measured, see the ledger. Nobody has heard any of it |
+| Phase 3: 3 pickups, 4 amps, 6 cabinets with one's own, 2 bass rigs, 3 bass hands, harmonics, scrapes, vibrato, machine layer, riff player, four takes, bass lock, strum mode, controller ties | built, joined and measured, see the ledger. Nobody has heard any of it |
 | Phase 3 in the window | built: Play (six instruments, strummed and picked with the mouse), Riffs (tab, playing, MIDI files) and Mix (every choice and knob, own cabinet, learning controllers). In manga ink, with a switch for the lightning. Not tried by a person or in a real host |
-| Presets | the system is built: eight macros, a list, one's own, one step back. 11 of 80 presets exist, tuned by measurement only. The next ones wait for the owner's ears |
+| Presets | the system is built: eight macros, a list, one's own, one step back. 19 of 80 presets exist. The owner has heard the first 11 and keeps them; 8 with other spectra are new and wait for the owner's ears |
 | Logic, Live, Reaper, FL Studio | not tested |
 | CI | Windows and macOS. `main` is green on both since 5588fde. If a Mac runner is missing, "Re-run failed jobs" is enough |
 | Raw nine-string recording | none found with a clear licence, and the owner has no access to one |

@@ -114,7 +114,7 @@ void Engine::prepare (double sampleRate, int maxBlock)
         // Every cabinet is one model for good (Models.h, parameter 2), and the switch goes from one to the other.
         const auto& cabinets = c.models.cabinet.models;
         for (std::size_t i = 0; i < cabinets.size() && cabinets.size() > 1; ++i)
-            cabinets[i]->setParam (2, static_cast<float> (i) / 2.0f);
+            cabinets[i]->setParam (2, static_cast<float> (i) / static_cast<float> (kOwnCabinet - 1));
     };
     if (own_ != nullptr)
         for (auto& p : own_->takes) p->prepare (sampleRate, maxBlock_);

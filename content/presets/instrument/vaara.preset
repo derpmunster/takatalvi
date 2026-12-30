@@ -1,0 +1,28 @@
+# Shaped towards a spectrum of its own by measurement. Nobody has listened to it yet.
+format: 1
+name: Vaara
+group: rhythm
+use: Modern and wide open: nothing scooped, nothing sticking out. Tight riffs at any tempo.
+board: routa.1 pakkanen.1 | napa.1
+amp_model: 2
+amp_drive: 0.72
+amp_low: 0.42
+amp_mid: 0.49
+amp_high: 0.21
+amp_tight: 0.74
+cab_position: 0.52
+ped_napa_1_cut: 0.14
+ped_napa_1_low: 0.67
+ped_napa_1_mud: 0.34
+ped_napa_1_bite: 0.24
+ped_napa_1_high: 0.74
+ped_pakkanen_1_tight: 0.14
+guitar_level: 2.8
+macro 1: Drive 0.72 | amp_drive 0.7
+macro 2: Weight 0.5 | amp_low 0.5 | ped_napa_1_low 0.5
+macro 3: Body 0.5 | amp_mid 0.6 | ped_napa_1_mud 0.4
+macro 4: Air 0.74 | ped_napa_1_high 0.5 | amp_high 0.27
+macro 5: Tight 0.74 | amp_tight 0.5 | ped_pakkanen_1_tight 0.18
+macro 6: Mic 0.52 | cab_position 0.8
+macro 7: Glue 0.5 | master_amount 0.9
+macro 8: Pick 0.2 | pick_position 0.5

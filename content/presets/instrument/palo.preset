@@ -1,0 +1,28 @@
+# Shaped towards a spectrum of its own by measurement. Nobody has listened to it yet.
+format: 1
+name: Palo
+group: rhythm
+use: Warm and saturated, all throat and little fizz. Chords that sing, 60 to 150 bpm.
+board: pakkanen.1 |
+amp_model: 1
+cab_model: 4
+guitar_pickup: 1
+ped_pakkanen_1_mode: 1
+amp_drive: 0.68
+amp_low: 0.75
+amp_mid: 0.59
+amp_high: 0.14
+amp_tight: 0.86
+cab_position: 0.57
+ped_pakkanen_1_drive: 0.83
+ped_pakkanen_1_tight: 0.48
+ped_pakkanen_1_tone: 0.31
+guitar_level: -4.0
+macro 1: Drive 0.5 | amp_drive 0.62 | ped_pakkanen_1_drive 0.32
+macro 2: Warmth 0.75 | amp_low 0.7
+macro 3: Throat 0.59 | amp_mid 0.7
+macro 4: Edge 0.15 | amp_high 0.6 | ped_pakkanen_1_tone 0.4
+macro 5: Tight 0.85 | amp_tight 0.6 | ped_pakkanen_1_tight 0.4
+macro 6: Mic 0.57 | cab_position 0.8
+macro 7: Room 0.25 | cab_distance 0.8
+macro 8: Pick 0.2 | pick_position 0.5

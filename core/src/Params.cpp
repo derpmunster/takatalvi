@@ -35,7 +35,7 @@ static constexpr std::array<ParamInfo, kNumParams> table { {
     { ParamId::GuitarPickup, "guitar_pickup", "Pickup",        "",     0.0f,  2.0f, 0.0f, true,  false, 3, { "Tight", "Thick", "Clear" }, 3 },
     { ParamId::GuitarTakes,  "guitar_takes",  "Takes",         "",     0.0f,  1.0f, 0.0f, true,  false, 2, { "Two", "Four" }, 3 },
     { ParamId::AmpModel,     "amp_model",     "Amp",           "",     0.0f,  3.0f, 3.0f, true,  true,  4, { "Clean", "Crunch", "Modern", "Industrial" }, 3 },
-    { ParamId::CabModel,     "cab_model",     "Cabinet",       "",     0.0f,  3.0f, 0.0f, true,  true,  4, { "Closed four", "Open two", "Small and boxy", "Own" }, 3 },
+    { ParamId::CabModel,     "cab_model",     "Cabinet",       "",     0.0f,  5.0f, 0.0f, true,  true,  6, { "Closed four", "Open two", "Boxy", "Old four", "Fifteens", "Own" }, 3 },
     { ParamId::StrumMode,    "strum_mode",    "Strum mode",    "",     0.0f,  1.0f, 0.0f, true,  false, 2, { "Off", "On" }, 3 },
     { ParamId::BassHand,     "bass_hand",     "Bass hand",     "",     0.0f,  2.0f, 0.0f, true,  false, 3, { "Pick", "Finger", "Slap" }, 3 },
     { ParamId::BassAmp,      "bass_amp",      "Bass amp",      "",     0.0f,  1.0f, 1.0f, true,  false, 2, { "Clean", "Driven" }, 3 },

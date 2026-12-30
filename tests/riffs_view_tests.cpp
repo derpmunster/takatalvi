@@ -218,7 +218,7 @@ TEST ("views", "the Mix view has every choice and knob that is on no pedal, in t
         if (choice != nullptr)
         {
             ++choices;
-            CHECK (choice->names() == p->getAllValueStrings() && choice->names().size() >= 2 && choice->names().size() <= 4);
+            CHECK (choice->names() == p->getAllValueStrings() && choice->names().size() >= 2 && choice->names().size() <= tkt::kMaxChoices);
         }
         knobs += knob != nullptr;
         const auto& title = knob != nullptr ? knob->getTitle() : choice != nullptr ? choice->getTitle() : juce::String();
@@ -259,9 +259,9 @@ TEST ("views", "a choice: a click, the keys, reset, and what a screen reader hea
         click (cab, cab.place (i).getCentre());
         CHECK (cab.chosen() == i && juce::exactlyEqual (r.value ("cab_model"), static_cast<float> (i)));
     }
-    CHECK (host.moves == 4 && host.begun == host.ended && host.begun >= 4); // each is one step of undo in the host
+    CHECK (host.moves == 6 && host.begun == host.ended && host.begun >= 6); // each is one step of undo in the host
     CHECK (cab.keyPressed (right) && cab.chosen() == 1 && cab.keyPressed (up) && cab.chosen() == 2 && cab.keyPressed (left) && cab.chosen() == 1);
-    CHECK (cab.keyPressed (KeyPress (KeyPress::endKey)) && cab.chosen() == 3 && cab.keyPressed (right) && cab.chosen() == 3); // it ends there
+    CHECK (cab.keyPressed (KeyPress (KeyPress::endKey)) && cab.chosen() == tkt::kOwnCabinet && cab.keyPressed (right) && cab.chosen() == tkt::kOwnCabinet); // it ends there
     CHECK (cab.keyPressed (KeyPress (KeyPress::homeKey)) && cab.chosen() == 0 && cab.keyPressed (down) && cab.chosen() == 0 && ! cab.keyPressed (enter));
     r.set ("cab_model", 2);                       // from the host
     CHECK (cab.chosen() == 2);
@@ -325,7 +325,7 @@ TEST ("views", "a control is dim if it changes nothing now, and only then")
         picture (r.window, "instrument-mix-machine");
         r.set ("machine_level", 0);
     }
-    r.set ("cab_model", 3);
+    r.set ("cab_model", static_cast<float> (tkt::kOwnCabinet));
     check ("the own cabinet, but there is none", { "cab_position", "cab_distance" });
     CHECK (mix.cabinetText().contains ("closed four"));
     CHECK (mix.loadCabinet (files.wav ("Knock.wav")));

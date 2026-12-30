@@ -1,0 +1,31 @@
+# The bass under Huurre: long notes, then with the heavy guitars. Original.
+format: 1
+name: Huurre bass
+type: bass
+bpm: 108
+meter: 4/4
+bars: 8
+tuning: standard
+root: C#1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1: the root, minor
+1.1.0      5 2  d 0    4     0.71
+# Bar 2: a half step up, major
+2.1.0      5 3  d 0    4     0.68
+# Bar 3: the sixth
+3.1.0      4 5  d 0    4     0.65
+# Bar 4: the fifth, major, which pulls back
+4.1.0      4 4  d 0    4     0.7
+# Bar 5: the root, minor
+5.1.0      5 2  d 0    2.5   0.69
+5.3.480    5 2  d 0    1.5   0.55
+# Bar 6: a half step up, major
+6.1.0      5 3  d 0    2.5   0.66
+6.3.480    5 3  d 0    1.5   0.6
+# Bar 7: the sixth
+7.1.0      4 5  d 0    2.5   0.67
+7.3.480    4 5  d 0    1.5   0.61
+# Bar 8: the fifth, major, which pulls back
+8.1.0      4 4  d 0    2     0.65
+8.3.0      5 2  d 0    2     0.61

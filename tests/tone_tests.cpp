@@ -523,7 +523,7 @@ TEST ("tone", "another cabinet model while the riff plays does not click")
         auto cabinet = makeGuitarCabinet();
         cabinet->prepare (48000, 480);
         bench::Sound s { in, in };
-        bench::through (*cabinet, s, in, 48000, [] { return 480; }, [&] (std::size_t i) { if (moves && i % 4320 == 0) cabinet->setParam (2, 0.5f * static_cast<float> (i / 4320 % 3)); });
+        bench::through (*cabinet, s, in, 48000, [] { return 480; }, [&] (std::size_t i) { if (moves && i % 4320 == 0) cabinet->setParam (2, 0.25f * static_cast<float> (i / 4320 % 5)); });
         return s.l;
     };
     const auto still = change (false), moved = change (true);
@@ -721,14 +721,21 @@ TEST ("tone", "the cabinets differ in sound and not in loudness, and the first i
         if (model >= 0) c[0]->setParam (2, model);
         return play (c, in);
     };
-    const auto closed = through (0), open = through (0.5f), small = through (1);
+    const auto closed = through (0), open = through (0.25f), small = through (0.5f), old = through (0.75f), fifteens = through (1);
     CHECK (through (-1) == closed);
     CHECK_NEAR ("open over closed, dB", loud (open) - loud (closed), 0, 2);
     CHECK_NEAR ("small over closed, dB", loud (small) - loud (closed), 0, 2);
+    CHECK_NEAR ("old over closed, dB", loud (old) - loud (closed), 0, 2);
+    CHECK_NEAR ("fifteens over closed, dB", loud (fifteens) - loud (closed), 0, 2);
     const auto under100 = [] (const Buffer& x) { return measure::levelBelow (x, 48000, 100) - measure::rmsDb (x); };
     std::cout << "    under 100 Hz: closed " << under100 (closed) << ", open " << under100 (open) << ", small " << under100 (small) << " dB\n";
     CHECK (under100 (open) < under100 (closed) - 2);
     CHECK (under100 (small) < under100 (open) - 6);
+    // The two soft ones are rounder at the top, and the large one goes deeper.
+    const auto over = [] (const Buffer& x, double hz) { return 10 * std::log10 (std::pow (10.0, measure::rmsDb (x) / 10) - std::pow (10.0, measure::levelBelow (x, 48000, hz) / 10)) - measure::rmsDb (x); };
+    const auto top = [&] (const Buffer& x) { return over (x, 1500); };
+    std::cout << "    over 1500 Hz: closed " << top (closed) << ", old " << top (old) << ", fifteens " << top (fifteens) << " dB; over 3000 Hz: " << over (closed, 3000) << ", " << over (old, 3000) << ", " << over (fifteens, 3000) << " dB; under 100 Hz: fifteens " << under100 (fifteens) << " dB\n";
+    CHECK (top (old) < top (closed) - 1 && top (fifteens) < top (old));
 }
 
 TEST ("tone", "an impulse cabinet gives what a plain convolution gives, at every block size")
@@ -799,13 +806,13 @@ TEST ("rates", "an impulse cabinet sounds the same at every rate, from a recordi
 
 TEST ("tone", "an impulse cabinet is as loud as the modelled one")
 {
-    // The three modelled cabinets with the microphone here and there, recorded, and each at another level.
+    // The five modelled cabinets with the microphone here and there, recorded, and each at another level.
     auto amp = chainOf (makeGate(), makeGuitarAmp (AmpKind::Industrial));
     const auto in = play (amp, written ("murtuma"));
     auto closed = chainOf (makeGuitarCabinet());
     const double wanted = loud (play (closed, in));
     float level = 0.001f;
-    for (const auto& [model, edge, far] : { std::tuple { 0.0f, 0.3f, 0.25f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 0.5f, 0.3f, 0.25f }, { 0.5f, 0.8f, 0.8f }, { 1.0f, 0.3f, 0.25f } })
+    for (const auto& [model, edge, far] : { std::tuple { 0.0f, 0.3f, 0.25f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 0.25f, 0.3f, 0.25f }, { 0.25f, 0.8f, 0.8f }, { 0.5f, 0.3f, 0.25f }, { 0.75f, 0.3f, 0.25f }, { 1.0f, 0.3f, 0.25f } })
     {
         auto recorded = chainOf (makeGuitarCabinet());
         recorded[0]->setParam (0, edge);

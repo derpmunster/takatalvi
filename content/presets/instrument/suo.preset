@@ -1,0 +1,33 @@
+# Shaped towards a spectrum of its own by measurement. Nobody has listened to it yet.
+format: 1
+name: Suo
+group: wall
+use: A bog of fuzz, thick in the middle, that swallows every chord. Slow and heavy, 40 to 90 bpm.
+board: halla.1 | napa.1
+amp_model: 1
+cab_model: 3
+guitar_pickup: 1
+master_amount: 0.7
+amp_drive: 0.44
+amp_low: 0.21
+amp_mid: 0.86
+amp_high: 0.72
+amp_tight: 0.46
+cab_position: 0.32
+ped_napa_1_cut: 0.14
+ped_napa_1_low: 0.69
+ped_napa_1_mud: 0.34
+ped_napa_1_bite: 0.23
+ped_halla_1_fuzz: 0.75
+ped_halla_1_tear: 0.86
+ped_halla_1_body: 0.14
+ped_halla_1_tone: 0.2
+guitar_level: 8.3
+macro 1: Fuzz 0.75 | ped_halla_1_fuzz 0.6
+macro 2: Tear 0.85 | ped_halla_1_tear 0.7
+macro 3: Body 0.15 | ped_halla_1_body 0.6 | amp_mid 0.15
+macro 4: Depth 0.21 | amp_low 0.7
+macro 5: Edge 0.2 | ped_halla_1_tone 0.6 | amp_high 0.33
+macro 6: Tight 0.5 | amp_tight 0.6 | ped_napa_1_cut 0.27
+macro 7: Mic 0.32 | cab_position 0.8
+macro 8: Room 0.25 | cab_distance 0.8

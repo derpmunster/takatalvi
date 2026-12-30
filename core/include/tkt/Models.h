@@ -24,8 +24,8 @@ std::unique_ptr<Processor> makeIndustrialAmp();
     changes the latency. The numbers are saved: add new ones at the end. */
 enum class AmpKind { Clean = 0, Crunch = 1, Modern = 2, Industrial = 3 };
 std::unique_ptr<Processor> makeGuitarAmp (AmpKind);
-/** 0 microphone position (centre to edge), 1 distance, 2 model: closed four, open two, small and boxy
-    (0, 0.5 and 1). Latency 0. */
+/** 0 microphone position (centre to edge), 1 distance, 2 model, in five steps from 0 to 1: closed four, open two, small and
+    boxy, old four, big fifteens. Latency 0. */
 std::unique_ptr<Processor> makeGuitarCabinet();
 /** The user's own recording of a cabinet, one or two channels. `trim` cuts silence in front and long tails. */
 struct Impulse { double rate = 48000.0; std::vector<float> l, r; };

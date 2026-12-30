@@ -33,7 +33,7 @@ static constexpr const char* usage = R"(Usage
       It may be given again and again, with later times.
       --set moves a parameter while the riff plays, for example --set 4.5 amp_model 1, with the names and
       values of a preset, macro_1 to macro_8 too. It may be given again and again, with later times.
-      --cabinet is the recording that cab_model 3 plays through, one or two channels, up to 200 ms.
+      --cabinet is the recording that cab_model 5 plays through, one or two channels, up to 200 ms.
       If the preset locks the bass to the guitars, the bass plays along, unless there is a --bass.
       Without --preset, or with "--preset default", every parameter has its default.
 

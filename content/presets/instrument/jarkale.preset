@@ -1,0 +1,29 @@
+# Shaped towards a spectrum of its own by measurement. Nobody has listened to it yet.
+format: 1
+name: Järkäle
+group: wall
+use: A boulder: two 15-inch speakers, deep and slow with a dark top. 50 to 100 bpm.
+board: | napa.1
+amp_model: 3
+cab_model: 4
+guitar_pickup: 1
+amp_drive: 0.86
+amp_low: 0.62
+amp_mid: 0.5
+amp_high: 0.73
+amp_tight: 0.47
+cab_position: 0.35
+ped_napa_1_cut: 0.29
+ped_napa_1_low: 0.79
+ped_napa_1_mud: 0.34
+ped_napa_1_bite: 0.66
+ped_napa_1_high: 0.33
+guitar_level: -2.7
+macro 1: Drive 0.85 | amp_drive 0.7
+macro 2: Depth 0.5 | amp_low 0.5 | ped_napa_1_low 0.4
+macro 3: Body 0.5 | amp_mid 0.6 | ped_napa_1_mud 0.4
+macro 4: Edge 0.73 | amp_high 0.6 | ped_napa_1_bite 0.4
+macro 5: Tight 0.5 | amp_tight 0.6 | ped_napa_1_cut 0.4
+macro 6: Mic 0.35 | cab_position 0.8
+macro 7: Room 0.25 | cab_distance 0.8
+macro 8: Pick 0.2 | pick_position 0.5

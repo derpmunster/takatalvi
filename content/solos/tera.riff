@@ -1,62 +1,110 @@
-# Terä, "blade". Fast and sharp, over Kiskot. The idea: a flick of the flat second that falls to the tritone, moved about and turned over. Original.
+# Terä, "blade". Fast and bright, over its own chords. The idea: a flick up a half step and back, which the chords keep turning into something else. Original.
 format: 1
 name: Terä
 type: solo
 bpm: 172
 meter: 4/4
-bars: 8
+bars: 16
 tuning: standard
 root: C#1
 
 # position string fret stroke palm length accent [articulation]
-# Bar 1: the flick
-1.1.0      1 9  d 0    0.5   0.6
-1.1.480    1 10 u 0    0.5   0.54 hammer
-1.2.0      1 9  d 0    0.5   0.61 pull
-1.2.480    2 8  u 0    0.5   0.49
-1.3.0      1 9  d 0    1     0.59
-# Bar 2: the same, lower
-2.1.0      2 9  d 0    0.5   0.64
-2.1.480    2 10 u 0    0.5   0.53 hammer
-2.2.0      2 9  d 0    0.5   0.55 pull
-2.2.480    3 7  u 0    0.5   0.53
-2.3.0      3 9  d 0    1     0.55
-# Bar 3: higher, and it holds
-3.1.0      1 12 d 0    0.5   0.63
-3.1.480    1 13 u 0    0.5   0.49 hammer
+# Bar 1: the flick, and its answer
+1.1.0      1 9  d 0    0.5   0.65
+1.1.480    1 10 u 0    0.5   0.49 hammer
+1.2.0      1 9  d 0    0.5   0.55 pull
+1.2.480    2 12 u 0    0.5   0.5
+1.3.0      2 9  d 0    1     0.56
+1.4.0      2 12 d 0    1     0.61
+# Bar 2: it holds, and steps up through the chord
+2.1.0      1 9  d 0    2     0.68 vibrato
+2.3.0      2 9  d 0    0.5   0.55
+2.3.480    2 12 u 0    0.5   0.51
+2.4.0      1 9  d 0    0.5   0.59
+2.4.480    1 12 u 0    0.5   0.54
+# Bar 3: the flick a third higher, over the sixth
+3.1.0      1 12 d 0    0.5   0.59
+3.1.480    1 14 u 0    0.5   0.53 hammer
 3.2.0      1 12 d 0    0.5   0.6  pull
-3.2.480    2 11 u 0    0.5   0.51
-3.3.0      1 12 d 0    0.5   0.57
-3.3.480    1 15 u 0    1.5   0.56 vibrato
-# Bar 4: a breath, and a run that pours down
-4.2.0      1 12 d 0    0.25  0.58
-4.2.240    1 10 u 0    0.25  0.49 pull
-4.2.480    1 9  d 0    0.25  0.51 pull
-4.2.720    2 12 u 0    0.25  0.49
-4.3.0      2 10 d 0    0.25  0.57 pull
-4.3.240    2 9  u 0    0.25  0.52 pull
-4.3.480    3 12 d 0    0.25  0.52
-4.3.720    3 11 u 0    0.25  0.51 pull
-4.4.0      3 9  d 0    1     0.59
-# Bar 5: two long notes a half step apart, over the open chord
-5.1.0      1 17 d 0    1.5   0.69
-5.2.480    1 16 u 0    1.5   0.55 vibrato
-# Bar 6: up and back over the top
-6.1.480    2 12 d 0    0.25  0.54
-6.1.720    1 9  u 0    0.25  0.51
-6.2.0      1 10 d 0    0.25  0.55 hammer
-6.2.240    1 12 u 0    0.25  0.52 hammer
-6.2.480    1 10 d 0    0.25  0.52 pull
-6.2.720    1 9  u 0    0.25  0.5  pull
-6.3.0      2 12 d 0    0.5   0.57
-6.3.480    2 9  u 0    0.5   0.54
-# Bar 7: stairs
-7.1.0      3 9  d 0    0.5   0.65
-7.1.480    2 9  u 0    0.5   0.51
-7.2.0      2 12 d 0    0.5   0.57
-7.2.480    1 9  u 0    0.5   0.5
-7.3.0      1 12 d 0    0.5   0.58
-7.3.480    1 13 u 0    0.5   0.53
-7.4.0      1 15 d 0    1     0.61 vibrato
-# Bar 8: the last note, two octaves above the first chord
-8.1.0      1 21 d 0    2     0.67 vibrato
+3.2.480    1 9  u 0    0.5   0.55
+3.3.0      2 10 d 0    1     0.57
+3.4.0      1 9  d 0    1     0.56
+# Bar 4: a long note
+4.1.0      1 12 d 0    2.5   0.69 vibrato
+4.4.0      1 12 d 0    0.5   0.55
+4.4.480    1 14 u 0    0.5   0.51
+# Bar 5: the light comes in
+5.1.0      1 16 d 0    1.5   0.71
+5.2.480    1 14 u 0    0.5   0.55
+5.3.0      1 12 d 0    1     0.62
+5.4.0      2 12 d 0    1     0.62
+# Bar 6: and stays
+6.1.0      1 12 d 0    0.5   0.66
+6.1.480    1 14 u 0    0.5   0.54 hammer
+6.2.0      1 16 d 0    3     0.66 vibrato
+# Bar 7: one step down
+7.1.0      1 14 d 0    1.5   0.69
+7.2.480    1 11 u 0    0.5   0.54
+7.3.0      2 12 d 0    1     0.61
+7.4.0      1 11 d 0    1     0.62
+# Bar 8: and up the stairs
+8.1.0      1 14 d 0    2     0.72
+8.3.0      1 11 d 0    0.5   0.65
+8.3.480    1 12 u 0    0.5   0.59 hammer
+8.4.0      1 14 d 0    0.5   0.62
+8.4.480    1 16 u 0    0.5   0.58
+# Bar 9: a wheel
+9.1.0      1 17 d 0    0.25  0.69
+9.1.240    1 16 u 0    0.25  0.56 pull
+9.1.480    1 14 d 0    0.25  0.58 pull
+9.1.720    1 16 u 0    0.25  0.58 hammer
+9.2.0      1 17 d 0    0.25  0.66
+9.2.240    1 16 u 0    0.25  0.58 pull
+9.2.480    1 14 d 0    0.25  0.59 pull
+9.2.720    1 16 u 0    0.25  0.56 hammer
+9.3.0      1 17 d 0    0.25  0.66
+9.3.240    1 16 u 0    0.25  0.57 pull
+9.3.480    1 14 d 0    0.25  0.59 pull
+9.3.720    1 16 u 0    0.25  0.61 hammer
+9.4.0      1 17 d 0    0.5   0.67
+9.4.480    1 19 u 0    0.5   0.6  hammer
+# Bar 10: the wheel turns higher
+10.1.0      1 19 d 0    0.25  0.73
+10.1.240    1 17 u 0    0.25  0.59 pull
+10.1.480    1 16 d 0    0.25  0.6  pull
+10.1.720    1 17 u 0    0.25  0.57 hammer
+10.2.0      1 19 d 0    0.25  0.67
+10.2.240    1 17 u 0    0.25  0.62 pull
+10.2.480    1 16 d 0    0.25  0.57 pull
+10.2.720    1 17 u 0    0.25  0.61 hammer
+10.3.0      1 19 d 0    0.25  0.66
+10.3.240    1 17 u 0    0.25  0.63 pull
+10.3.480    1 19 d 0    0.25  0.59 hammer
+10.3.720    1 17 u 0    0.25  0.62 pull
+10.4.0      1 19 d 0    1     0.67 vibrato
+# Bar 11: the top
+11.1.0      1 21 d 0    4     0.85 vibrato
+# Bar 12: and down the chord
+12.1.0      1 21 d 0    1     0.69
+12.2.0      1 19 d 0    1     0.68
+12.3.0      1 16 d 0    1     0.67
+12.4.0      1 12 d 0    1     0.67
+# Bar 13: the tune again, lower
+13.1.0      1 17 d 0    1.5   0.71
+13.2.480    1 16 u 0    0.5   0.54
+13.3.0      1 12 d 0    1     0.62
+13.4.0      1 9  d 0    1     0.61
+# Bar 14: the note that wants to go home
+14.1.0      1 11 d 0    1.5   0.71
+14.2.480    1 9  u 0    0.5   0.59
+14.3.0      2 13 d 0    1     0.6
+14.4.0      1 11 d 0    1     0.62
+# Bar 15: the flick, as it began
+15.1.0      1 9  d 0    0.5   0.61
+15.1.480    1 10 u 0    0.5   0.55 hammer
+15.2.0      1 9  d 0    0.5   0.59 pull
+15.2.480    2 12 u 0    0.5   0.52
+15.3.0      2 9  d 0    1     0.61
+15.4.0      2 12 d 0    1     0.62
+# Bar 16: home
+16.1.0      1 9  d 0    3     0.71 vibrato

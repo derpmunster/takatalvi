@@ -812,8 +812,8 @@ struct Shown
 };
 
 /** How many KB a thing keeps each time it is done. A system and its drawing hold on to a few pictures as large as
-    the window, now more and now fewer, so one reading says nothing: the least of five later ones is compared with
-    the least of five earlier ones. What leaks is in all of them. */
+    the window, now more and now fewer, so one reading says nothing: the middle one of the slopes between all pairs of
+    readings is taken. What leaks is in all of them, and a picture more or less in one reading moves nothing. */
 double keptEachTime (int readings, int times, const std::function<void()>& doOnce)
 {
     std::vector<double> kb;
@@ -823,11 +823,14 @@ double keptEachTime (int readings, int times, const std::function<void()>& doOnc
         window::pump (0.2);
         kb.push_back (static_cast<double> (window::memory()) / 1024);
     }
-    const auto middle = kb.begin() + readings / 2;
     std::string all;
     for (const double v : kb) all += " " + std::to_string (static_cast<long long> (v));
     say ("memory in KB, after every ", times, ":", all);
-    return (*std::min_element (middle, kb.end()) - *std::min_element (kb.begin(), middle)) / (times * (readings / 2));
+    std::vector<double> slopes;
+    for (std::size_t b = 1; b < kb.size(); ++b)
+        for (std::size_t a = 0; a < b; ++a) slopes.push_back ((kb[b] - kb[a]) / static_cast<double> (b - a));
+    std::nth_element (slopes.begin(), slopes.begin() + static_cast<std::ptrdiff_t> (slopes.size() / 2), slopes.end());
+    return slopes[slopes.size() / 2] / times;
 }
 
 void testWindow()
@@ -1031,10 +1034,15 @@ void testLives()
         if (generator) { auto& v = c.on (40); c.run (0.05); c.off (v); c.run (0.05); }
         if (window::available()) { const Shown w (c); window::pump (0.01); }
     };
-    for (int i = 0; i < 5; ++i) window::turn (live);
+    // What the system keeps for later has to be there first. A Mac keeps the pictures of the last thirty windows or so.
+    const auto before = window::memory();
+    for (int i = 0; i < 40; ++i) window::turn (live);
+    window::pump (0.2);
+    if (const auto after = window::memory(); after > before + 20'000'000) { say ("40 lives before that: ", (after - before) / 1024, " KB more"); window::explainMemory(); }
     const int handles = window::handles();
     const double kept = keptEachTime (10, 4, [&] { window::turn (live); });
     say ("40 lives: ", window::handles() - handles, " handles more, and ", kept, " KB kept each time");
+    if (kept >= 200) window::explainMemory();
     check (kept < 200 && window::handles() - handles < 25, "made, played, opened and deleted 40 times without a leak");
 }
 

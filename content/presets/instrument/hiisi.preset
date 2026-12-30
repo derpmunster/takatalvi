@@ -1,0 +1,35 @@
+# Shaped towards a spectrum of its own by measurement. Nobody has listened to it yet.
+format: 1
+name: Hiisi
+group: industrial
+use: Guitar and machine as one deep hammer: low, full and dark. 80 to 140 bpm.
+board: | napa.1
+amp_model: 3
+cab_model: 3
+guitar_pickup: 1
+machine_level: 0.55
+machine_noise: 0.08
+machine_decay: 0.5
+amp_drive: 0.14
+amp_low: 0.83
+amp_mid: 0.63
+amp_high: 0.36
+amp_tight: 0.14
+cab_position: 0.14
+ped_napa_1_cut: 0.14
+ped_napa_1_low: 0.5
+ped_napa_1_mud: 0.34
+ped_napa_1_bite: 0.31
+ped_napa_1_high: 0.77
+machine_saw: 0.36
+machine_sine: 0.2
+machine_tone: 0.61
+guitar_level: -0.8
+macro 1: Drive 0.15 | amp_drive 0.7
+macro 2: Machine 0.55 | machine_level 0.5
+macro 3: Depth 0.83 | amp_low 0.5 | machine_sine 0.23
+macro 4: Body 0.5 | amp_mid 0.6 | ped_napa_1_mud 0.4
+macro 5: Bite 0.5 | ped_napa_1_bite 0.5 | machine_tone 0.5
+macro 6: Tight 0.15 | amp_tight 0.6 | ped_napa_1_cut 0.4
+macro 7: Mic 0.15 | cab_position 0.8
+macro 8: Pick 0.2 | pick_position 0.5

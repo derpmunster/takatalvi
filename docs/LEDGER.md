@@ -142,3 +142,25 @@ Then, the same day: "I like the look, let's make it manga/anime-like", "We could
 | A picture with nine strings that swing, at 1 and 2.5 times the size | 5.6 and 21 ms, on one slow core without a graphics card |
 | An instrument that is shown for the first time | 55 to 165 ms, once |
 | Four licks and three solos: `check_riffs.py` | all pass |
+
+## 2026-12-30: the first round on the listening page, the owner's words
+
+Marked good without a word: all three riffs, all three bass lines, all four licks, and the presets Kaivos, Kallio, Kaukovalo, Kuura and Tunturi.
+
+| What | Mark | Words |
+| --- | --- | --- |
+| Ensilumi | good | "Very good base sound" |
+| Pakkasyö | tune | "The filter has some hollow overtunes, which are audible at sound initiation, let's work on that" |
+| Jääsaha | tune | "there are a couple of louder chords that sound maybe too muddle" |
+| Hautakivi | tune | "The hollow edge needs tuning down a bit, sounds too "tube convolver"-like" |
+| Sulatto | good | "Maybe tune the initial hit a bit lower, so on shorter notes, we get more musicality" |
+| Vika | good | "good" |
+| Kajastus | good | "good, maybe a crescendo/climax portion would be good to add" |
+| Terä | tune | "Musicality here is a concern as it stands alone, next listening, accompanying chords" |
+| Huurre | none | the same |
+
+Afterwards: "a lot of the guitar presets had quite a hollow sound. Let's get some beefier and differently EQ:d examples out there as well", and then "DOn't get me wrong, that hollow sound is very present in metal, just there are other sounds as well. We don't need to "fix" those presets, just need more variance."
+
+What the hollow sound is, in numbers: the presets called hollow have 2 to 2.5 kHz at -8.3 to -8.4 dB of the whole and a valley of -18 to -28 dB between 630 and 1600 Hz. Ensilumi, which was liked, has -15.4 and -14.7 to -20.3 dB. The closed four alone has 7 dB less at 800 Hz than at 2.5 kHz (third octaves). The new old four has 1 dB more, and the fifteens 4 dB more.
+
+Known and small: recorded as an impulse with the microphone at place 0.8 and distance 0.8, the "Boxy" cabinet comes out 1.03 dB louder than the closed four, where the test's limit is 1 dB. It was found when the cabinets got new numbers. The test holds the places it held before, and each of the five cabinets at the default place.
