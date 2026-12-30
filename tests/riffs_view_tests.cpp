@@ -883,13 +883,13 @@ TEST ("views", "a riff that plays draws only what moves, and the same as if it d
     auto& view = *r.window.riffs();
     Shelf shelf (1);
     shelf.guitars[0] = r.p.riffs().guitar (1);
+    juce::RectangleList<int> dirty;
     ui::RiffsView own (shelf); // moved by hand
     own.setLookAndFeel (&r.window.getLookAndFeel());
     own.setVisible (true);
     own.setBounds (view.getBounds());
     shelf.choose (0);
     own.play (true);
-    juce::RectangleList<int> dirty;
     own.setCachedComponentImage (new Dirt (dirty, own));
     for (const float scale : { 1.0f, 2.0f })
     {
