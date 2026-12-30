@@ -2,6 +2,7 @@
 #include <tkt/Hand.h>
 #include <tkt/Rng.h>
 #include <algorithm>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -170,6 +171,64 @@ TEST ("hand", "two notes on one key are told apart by their ids, and a slide fin
     CHECK (r.sounding() == 1);
     h.noteOff (0, 201, r);
     CHECK (r.sounding() == 0);
+}
+
+TEST ("hand", "a note's own technique, for itself alone, and a hammer-on, pull-off or slide on the string of the note that is held")
+{
+    Hand h; Recorder r;
+    h.prepare (48000);
+    const auto play = [&] (int id, int note, Articulation art)
+    {
+        NoteTouch t;
+        t.id = id;
+        t.technique = static_cast<int> (art);
+        h.noteOn (0, note, 0.9f, r, t);
+        return r.strokes.back();
+    };
+    for (int i = 0; i <= static_cast<int> (Articulation::Scrape); ++i)
+    {
+        const auto s = play (200, 30, static_cast<Articulation> (i));
+        CHECK (s.art == static_cast<Articulation> (i) && s.palm == (s.art == Articulation::PalmMute ? 1.0f : 0.0f));
+        h.noteOff (0, 200, r);
+        h.noteOn (0, 30, 0.9f, r);
+        CHECK (r.strokes.back().art == Articulation::Open);
+        h.noteOff (0, 30, r);
+    }
+    // The note says more than the key that is held.
+    h.noteOn (0, Hand::kFirstSwitch + static_cast<int> (Articulation::Scrape), 1.0f, r);
+    CHECK (play (200, 30, Articulation::Vibrato).art == Articulation::Vibrato);
+    h.noteOff (0, 200, r);
+    h.noteOff (0, Hand::kFirstSwitch + static_cast<int> (Articulation::Scrape), r);
+
+    for (const auto art : { Articulation::HammerOn, Articulation::PullOff, Articulation::Slide })
+    {
+        const int from = play (200, 41, Articulation::Open).string, other = play (201, 45, Articulation::Open).string;
+        const auto s = play (202, art == Articulation::PullOff ? 40 : 43, art);
+        CHECK (from != other && s.string == from && r.sounding() == 2);
+        h.noteOff (0, 200, r); // its string is the next note's now
+        CHECK (r.sounding() == 2);
+        h.noteOff (0, 202, r);
+        h.noteOff (0, 201, r);
+        CHECK (r.sounding() == 0);
+        CHECK (play (203, 43, art).fret + Tuning::guitarStandard().midi[r.strokes.back().string] == 43); // nothing is held, so it is picked where it lies best
+        h.noteOff (0, 203, r);
+    }
+
+    // Fingered first and struck by a strum: a strum picks every string.
+    h.setStrumMode (true);
+    const auto before = r.strokes.size();
+    for (const auto& [id, note, art] : { std::tuple { 200, 25, Articulation::Open }, { 201, 32, Articulation::PinchHarmonic }, { 202, 37, Articulation::HammerOn } })
+    {
+        NoteTouch t;
+        t.id = id;
+        t.technique = static_cast<int> (art);
+        h.noteOn (0, note, 0.9f, r, t);
+    }
+    CHECK (r.strokes.size() == before);
+    h.strum (0, false, 1.0f, 1.0f, 0.2f, r);
+    int pinched = 0, open = 0;
+    for (auto i = before; i < r.strokes.size(); ++i) { pinched += r.strokes[i].art == Articulation::PinchHarmonic; open += r.strokes[i].art == Articulation::Open; }
+    CHECK (r.strokes.size() == before + 3 && pinched == 1 && open == 2);
 }
 
 TEST ("hand", "a note's own palm and picking place, and nothing when it says nothing")

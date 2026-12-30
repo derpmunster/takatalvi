@@ -61,7 +61,7 @@ Header `format`, `name`, `type: drums`, `meter`, `bars`; then `bar.beat.tick kic
 
 ## Bending and note controls
 - `StringInstrument::bend(int string, float cents)` moves a ringing string to `cents` from its fretted pitch, smoothed, on the 32-sample grid, up to 36 semitones either way.
-- `NoteTouch`: ids from 128 up are notes that are not MIDI keys; palm -1 open to 1 tight; position -1 bridge to 1 neck.
+- `NoteTouch`: ids from 128 up are notes that are not MIDI keys; palm -1 open to 1 tight; position -1 bridge to 1 neck; `technique` is an `Articulation`, or -1 to leave it to the articulation keys. A hammer-on, a pull-off and a slide with a technique of their own go on from the nearest held string, except in strum mode.
 - FL Studio parameter numbers are their place in `plugins/fl/ParameterOrder.h`: append only. FL state is `TKT1`, an int32 size, then the same bytes as the VST3's.
 
 ## Pedals and boards (`Pedals.h`)
@@ -144,3 +144,11 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 **A riff as MIDI** (`RiffMidi.h`). Guitar and bass are two files of one track each. Played back into the instrument, pitches, techniques and places are those of the riff player. Notes cannot say: the string, where a pitch lies on several; the direction of a stroke; a palm mute together with a technique; two techniques in one chord. Natural harmonics go out as plain notes at the pitch that sounds.
 
 **Who plays the keys.** `keys_play` (guitars, bass; default guitars) says whom every key, wheel, pedal, strum and controller plays, in all formats and in FL Studio's piano roll. With the bass, a bass hand plays one note at a time or what the hand can hold, with the bass's own tuning and reach, and the guitars rest. A change lets go of everything that is held, and what rings dies as after a key that is let go. The riff keys play riffs as before. `bass_lock` does nothing while the bass is played. The instrument on screen follows this parameter, and picking one on screen sets it. A power chord on a bass is root and fifth, because three low notes of a bass are a rumble. The last root carries over, octaves away if the other instrument has not got it. What a riff has struck stays the riff's when the instrument changes. Riff keys are those below the lowest note of the instrument that is played, so with the bass key 23 is its low B and no riff key. CC 11 is the volume of all parts.
+
+**A riff goes on over tabs.** What plays from the Riffs view goes on while another view, the preset list or another preset is shown, and stops when the plugin's window is hidden or closed. While the Riffs view is not on screen, the bar at the top has a Stop.
+
+## FL Studio's piano roll (`plugins/fl/PianoRoll.h`)
+- **A note's colour is its technique**: 1 plain, 2 to 10 the `Articulation` order from palm mute to scrape, 11 to 16 plain. A slide note of FL's moves only the notes of its own colour, so one string of a chord is bent alone by a colour of its own. FL shows the names of the colours, and of the keys that strum, choose a technique or play a riff. Mod X is the palm, Mod Y the picking place, and fine pitch and slides bend. PERMANENT from the first public release.
+- **"To piano roll"** adds the riff, or its bass line, to the open pattern on the plugin's own channel. It never deletes a note. The carrier is `RiffCarrier::Roll`: a technique for each note, no wheels and no keys beside the notes. A bend is lost, because FL's message has no slide notes: such a note lies on the pitch where the bend ends.
+- FL reads `TNoteParams::Vol` as a float from 0 to 1, against its header. A whole number arrives as silence. A note that rings past the last bar line would make the pattern a bar longer, so it is cut there. Ticks for a quarter come with the time signature, or follow from the length of a tick.
+- `RiffModel::hasPianoRoll()` is false in every other host, and then there is no such button.

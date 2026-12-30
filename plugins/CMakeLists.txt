@@ -28,7 +28,7 @@ set_target_properties(tkt_riff_data tkt_bass_line_data tkt_instrument_preset_dat
 # The native FL Studio version, <target>_FL. FL finds a plugin by its folder: <Product>/<Product>_x64.dll,
 # or .dylib on a Mac, where the same name serves Apple Silicon too.
 function(tkt_add_fl_studio_plugin target product)
-    add_library(${target}_FL MODULE fl/FLStudioPlugin.cpp fl/ParameterOrder.h fl/Sdk.h fl/Voices.h)
+    add_library(${target}_FL MODULE fl/FLStudioPlugin.cpp fl/ParameterOrder.h fl/PianoRoll.h fl/Sdk.h fl/Voices.h)
     # The JUCE modules are already compiled into the plugin's library. This only borrows the include paths
     # and settings that they were compiled with.
     target_link_libraries(${target}_FL PRIVATE ${target} tkt_flsdk tkt_flags)

@@ -18,6 +18,7 @@ struct MidiEvent
     int key = 0;       ///< of a note. From Hand::kFirstSwitch up it is an articulation key
     int value = 0;     ///< velocity 1 to 127, mod wheel 0 to 127, pitch wheel 0 to 16383 with 8192 at rest
     float palm = 0;    ///< NoteTouch::palm, which a file cannot hold
+    int technique = 0; ///< in a Roll, NoteTouch::technique: 0 is a plain note
 };
 
 struct RiffMidi
@@ -32,7 +33,9 @@ struct RiffMidi
 enum class RiffCarrier
 {
     File,              ///< notes and the two wheels, which every host can keep
-    Touch              ///< a host that keeps a NoteTouch for every note
+    Touch,             ///< a host that keeps a NoteTouch for every note
+    Roll               ///< the same with a technique for every note, and without wheels, as in FL Studio's piano roll:
+                       ///< no articulation keys, and a bend is a plain note where it ends
 };
 
 /** A riff as notes that sound like it when they are played into the instrument at its tempo, with the palm knob at its
@@ -40,7 +43,7 @@ enum class RiffCarrier
 
     Force and palm are both read from the velocity, and the mod wheel can only press harder. A note that is looser than
     its velocity allows is therefore struck a little harder in a File, which is heard less than a tighter palm. A Touch
-    says both as they are.
+    and a Roll say both as they are.
 
     Notes cannot say:
       - the string, where a pitch lies on several: Hand takes the cheapest;

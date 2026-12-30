@@ -30,6 +30,14 @@ Window::Window (juce::AudioProcessor& p, BoardModel& boards, const Parts& parts)
         tabs_.emplace_back (v, std::move (tab));
     };
     everyView ([&] (View v, juce::Component& c) { addTab (v, c.getTitle()); });
+    if (riffs_ != nullptr)
+    {
+        stop_.setTitle ("Stop the riff");
+        stop_.setToggleState (true, juce::dontSendNotification);
+        stop_.onClick = [this] { riffs_->play (false); };
+        bar_.addChildComponent (stop_);
+        riffs_->onPlaying = [this] { refresh(); };
+    }
 
     for (auto* each : p.getParameters())
         if (auto* own = dynamic_cast<juce::RangedAudioParameter*> (each); own != nullptr && own->paramID == "output_gain")
@@ -56,7 +64,11 @@ Window::Window (juce::AudioProcessor& p, BoardModel& boards, const Parts& parts)
     setSize (size.x, size.y);
 }
 
-Window::~Window() { setLookAndFeel (nullptr); }
+Window::~Window()
+{
+    if (riffs_ != nullptr) riffs_->onPlaying = nullptr; // it stops as it goes, when others are gone already
+    setLookAndFeel (nullptr);
+}
 
 void Window::show (View v)
 {
@@ -77,6 +89,7 @@ void Window::refresh()
 {
     for (auto& [each, tab] : tabs_) tab->setToggleState (each == view_ && ! listing_, juce::dontSendNotification);
     everyView ([this] (View each, juce::Component& c) { c.setVisible (each == view_ && ! listing_); });
+    stop_.setVisible (riffs_ != nullptr && riffs_->isPlaying() && ! riffs_->isVisible());
     if (presets_ == nullptr) return;
     presets_->setVisible (listing_);
     presetBar_->setOpen (listing_);
@@ -99,6 +112,7 @@ void Window::resized()
     bar.removeFromLeft (48 + juce::GlyphArrangement::getStringWidthInt (font (17.0f, true).withExtraKerningFactor (0.18f), bar_.name));
     for (auto& [v, tab] : tabs_) tab->setBounds (bar.removeFromLeft (tab->idealWidth()));
     if (output_ != nullptr) output_->setBounds (bar.removeFromRight (284).withTrimmedRight (24).reduced (0, 10));
+    stop_.setBounds (bar.withTrimmedLeft (8).withWidth (stop_.idealWidth()).reduced (0, 10));
     if (presetBar_ != nullptr) presetBar_->setBounds (bar.withSizeKeepingCentre (juce::jmin (320, bar.getWidth() - 32), 32));
 }
 

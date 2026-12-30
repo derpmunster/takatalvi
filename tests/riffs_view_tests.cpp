@@ -548,7 +548,12 @@ struct Shelf final : ui::RiffModel
     void choose (int i) override { if (i != place) { place = i; ++choices; sendSynchronousChangeMessage(); } }
     void hold (bool down) override { held = down; ++holds; if (! down) at = -1; }
     double position() const override { return at; }
+    bool hasPianoRoll() const override { return roll; }
+    void toPianoRoll (const tkt::Riff& r) override { sent.push_back (&r); if (onSent) onSent(); }
 
+    std::vector<const tkt::Riff*> sent;
+    std::function<void()> onSent;
+    bool roll = false;
     std::vector<tkt::Riff> guitars;
     std::vector<std::optional<tkt::Riff>> basses;
     int place = -1, choices = 0, holds = 0;
@@ -728,7 +733,7 @@ TEST ("views", "a place moves along the tab, evenly, and the view follows it bef
     CHECK (staff.place() < 0 && ! staff.sounds (1));
 }
 
-TEST ("views", "the button holds the riff and lets go when the view hides, closes or goes, and when somebody stops the sound")
+TEST ("views", "the button holds the riff over every tab, and lets go when the window hides or goes, and when somebody stops the sound")
 {
     const juce::ScopedJuceInitialiser_GUI gui;
     Shelf shelf;
@@ -757,7 +762,16 @@ TEST ("views", "the button holds the riff and lets go when the view hides, close
             CHECK (! shelf.held && ! view.isPlaying());
             back();
         };
-        stops ("another tab", [&] { view.setVisible (false); }, [&] { view.setVisible (true); });
+        int told = 0;
+        view.onPlaying = [&] { ++told; };
+        view.play (true);
+        view.setVisible (false); // another tab
+        view.advance (0.02);
+        CHECK (shelf.held && view.isPlaying() && told == 1);
+        view.setVisible (true);
+        view.play (false);
+        CHECK (told == 2);
+        view.onPlaying = nullptr;
         stops ("the window hides", [&] { outer.setVisible (false); }, [&] { outer.setVisible (true); });
         stops ("something between them hides", [&] { inner.setVisible (false); }, [&] { inner.setVisible (true); });
 
@@ -793,7 +807,33 @@ TEST ("views", "the button holds the riff and lets go when the view hides, close
     const auto starts = [&] { view.play (true); const float loud = r.run (100); view.advance (0.02); CHECK (loud > 0.05f && r.p.riffs().position() >= 0); };
     const auto silent = [&] { r.run (300); const float left_ = r.run (20); CHECK (left_ < 1.0e-4f && r.p.riffs().position() < 0); };
     starts();
-    r.window.show (ui::Window::View::Mix);
+
+    // It goes on while the window shows something else, and a button in the bar stops it there.
+    auto& stop = r.window.stopButton();
+    CHECK (! stop.isVisible());
+    double place = r.p.riffs().position();
+    const auto goesOn = [&] { const bool loud = r.run (100) > 0.05f; const double now = r.p.riffs().position(); const bool on = now >= 0 && now != place; place = now; view.advance (0.02); return loud && on && view.isPlaying(); };
+    for (const auto v : { ui::Window::View::Play, ui::Window::View::Pedals, ui::Window::View::Mix })
+    {
+        r.window.show (v);
+        CHECK (goesOn() && stop.isVisible());
+        CHECK (! r.window.presetBar()->getBounds().intersects (stop.getBounds()));
+    }
+    picture (r.window, "instrument-mix-while-a-riff-plays");
+    r.window.showPresets (true);
+    CHECK (goesOn() && stop.isVisible());
+    for (const int preset : { 3, 7, 0 }) // a click there is heard at once, in the riff
+    {
+        r.p.presets().choose (preset);
+        r.messages();
+        CHECK (goesOn());
+    }
+    r.window.showPresets (false);
+    r.window.show (ui::Window::View::Riffs);
+    CHECK (goesOn() && ! stop.isVisible() && view.playButton().getToggleState());
+    r.window.show (ui::Window::View::Pedals);
+    stop.onClick();
+    CHECK (! view.isPlaying() && ! stop.isVisible());
     silent();
     r.window.show (ui::Window::View::Riffs);
     starts();
@@ -826,6 +866,46 @@ TEST ("views", "one line says which keys play the riff, and they do")
         r.run (4, { juce::MidiMessage::noteOff (1, key) });
         CHECK (r.p.riffs().position() < 0);
     }
+}
+
+TEST ("views", "a host with a piano roll gets the part that is shown, once for each click, and others have no button for it")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    Shelf plain;
+    ui::RiffsView without (plain);
+    plain.choose (4);
+    without.toPianoRoll();
+    CHECK (! without.rollButton().isVisible() && without.rollButton().getParentComponent() == nullptr && plain.sent.empty());
+
+    Shelf shelf;
+    shelf.roll = true;
+    auto view = std::make_unique<ui::RiffsView> (shelf);
+    auto& button = view->rollButton();
+    CHECK (button.isVisible() && ! button.isEnabled());
+    shelf.choose (4);
+    CHECK (button.isEnabled() && button.getWidth() >= button.idealWidth());
+    button.onClick();
+    button.onClick(); // a double click
+    CHECK (shelf.sent.size() == 1 && shelf.sent[0] == &shelf.guitar (4) && view->message().contains ("bpm"));
+    view->advance (0.6);
+    view->advance (0.6);
+    view->showBass (true);
+    button.onClick();
+    CHECK (shelf.sent.size() == 2 && shelf.sent[1] == shelf.bass (4) && view->message().contains ("bass"));
+    std::cout << "    " << view->message() << "\n";
+    std::vector<juce::Rectangle<float>> areas;
+    for (auto* c : std::initializer_list<juce::Component*> { &view->playButton(), &view->guitarButton(), &view->bassButton(), &button, &view->handle(), &view->saveButton() }) areas.push_back (c->getBounds().toFloat());
+    CHECK (overlapsOf (areas) == 0 && view->playButton().getX() > view->sheet().getX() + 300);
+    ui::LookAndFeel look;
+    view->setLookAndFeel (&look);
+    picture (*view, "riffs-with-a-piano-roll");
+    view->setLookAndFeel (nullptr);
+
+    // The host may close the window while it takes the riff.
+    view->advance (2);
+    shelf.onSent = [&] { view = nullptr; };
+    view->toPianoRoll();
+    CHECK (view == nullptr && shelf.sent.size() == 3);
 }
 
 TEST ("views", "the riff goes out as a MIDI file: saved, dragged, and tidied away later")

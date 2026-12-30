@@ -34,5 +34,5 @@ Open points:
 - Names for the tempo divisions in the window, and Avanto's default Frequency (0.55 is proposed).
 - Bending ringing strings with the pitch wheel.
 - Other classic metal guitars, asked for by the owner.
-- Riffs into FL Studio's piano roll with one click: the SDK has a call for it, not tried.
+- The piano roll button, the note colours and their names work in the stand-in host only. Not tried in the real FL Studio.
 - A MIDI channel for each string would let exported riffs keep their strings and slides.

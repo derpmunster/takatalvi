@@ -122,6 +122,7 @@ Take byMidi (const RiffMidi& midi)
                 {
                     NoteTouch touch;
                     touch.palm = m.palm;
+                    if (m.technique > 0) touch.technique = m.technique;
                     e->noteOn (o, m.key, static_cast<float> (m.value) / 127.0f, touch);
                     break;
                 }
@@ -259,11 +260,11 @@ TEST ("riffmidi", "every riff that comes along sounds the same as notes, but for
     {
         const auto riff = riffOf (name);
         const auto wanted = byKey (riff);
-        for (const auto carrier : { RiffCarrier::File, RiffCarrier::Touch })
+        for (const auto carrier : { RiffCarrier::File, RiffCarrier::Touch, RiffCarrier::Roll })
         {
             const auto midi = riffToMidi (riff, carrier);
             const auto d = compare (wanted.hits, byMidi (midi).hits);
-            print (std::string (name) + (carrier == RiffCarrier::File ? ", file" : ", with a touch for every note"), d);
+            print (std::string (name) + (carrier == RiffCarrier::File ? ", file" : carrier == RiffCarrier::Touch ? ", with a touch for every note" : ", in a piano roll"), d);
             checkOrder (midi);
             CHECK (d.time == 0 && d.end < 0.012); // each release has its own small delay
             CHECK (d.force <= 0.004 && d.palm <= 0.0035); // a step of 127 is 0.004 of the force
@@ -318,11 +319,26 @@ TEST ("riffmidi", "every technique arrives, and a slide keeps the string ringing
     std::cout << "    apart from the riff player: " << near << " dB, and " << far << " dB with every key let go before the next note\n";
     CHECK (compare (wanted.hits, other.hits).picked >= 1 && far > 2 * near);
 
+    // In a piano roll each note says how it is played, and there are no keys beside the notes.
+    const auto roll = riffToMidi (low, RiffCarrier::Roll);
+    const auto inRoll = byMidi (roll);
+    const auto r = compare (wanted.hits, inRoll.hits);
+    print ("on the lowest string, in a piano roll", r);
+    std::cout << "    apart from the riff player: " << apartInSound (wanted, inRoll) << " dB\n";
+    CHECK (r.technique == 0 && r.otherString == 0 && r.picked == 0 && r.time == 0 && apartInSound (wanted, inRoll) < 2 * near);
+    CHECK (noteOns (roll) * 2 == static_cast<int> (roll.events.size()));
+    checkOrder (roll);
+
     // Elsewhere the hand goes to another string. The note is there, at its time, but it is picked.
     const auto high = textRiff ("1.1.0 9 5 d 0 1 0.6\n1.2.0 9 7 d 0 1 0.5 slide");
     const auto e = compare (byKey (high).hits, byMidi (high).hits);
     CHECK (e.picked == 1 && e.technique == 0 && e.time == 0 && e.forced == 0);
     checkOrder (riffToMidi (high));
+    // But not if the note says that it slides: then it goes on from the one that is held.
+    const auto slid = compare (byKey (high).hits, byMidi (high, RiffCarrier::Roll).hits);
+    CHECK (slid.picked == 0 && slid.technique == 0 && slid.time == 0);
+    const auto chord = byMidi (textRiff ("1.1.0 9 1 d 0 1 0.6 vibrato\n1.1.0 8 3 d 0 1 0.6 pinch"), RiffCarrier::Roll).hits;
+    CHECK (chord.size() == 2 && chord[0].stroke.art != chord[1].stroke.art && ! plain (chord[0].stroke.art) && ! plain (chord[1].stroke.art));
 }
 
 TEST ("riffmidi", "a touched harmonic goes out as the pitch that is heard")
@@ -359,7 +375,7 @@ TEST ("riffmidi", "bends go as far as the pitch wheel does, and end where they s
 TEST ("riffmidi", "chords, two notes of one pitch, and notes that end as the next begins")
 {
     const auto chord = textRiff ("1.1.0 9 1 d 0.5 1 0.6\n1.1.0 8 3 d 0.3 1 0.7\n1.1.0 7 5 d 0 1 0.65\n1.2.0 9 1 d 0 3 0.9\n1.2.0 8 3 d 0 3 0.8");
-    for (const auto carrier : { RiffCarrier::File, RiffCarrier::Touch })
+    for (const auto carrier : { RiffCarrier::File, RiffCarrier::Touch, RiffCarrier::Roll })
     {
         const auto midi = riffToMidi (chord, carrier);
         const auto d = compare (byKey (chord).hits, byMidi (midi).hits);
@@ -427,10 +443,11 @@ TEST ("riffmidi", "whatever is written, every note comes once, at its time, and 
         const auto riff = parseRiff ("format: 1\nname: T\ntype: riff\nbpm: 90\ntuning: standard\nroot: C#1\nmeter: " + metre + "\nbars: 2\n\n" + events, errors);
         if (! riff) continue; // two notes on one string at once
         ++riffs;
-        for (const auto carrier : { RiffCarrier::File, RiffCarrier::Touch })
+        for (const auto carrier : { RiffCarrier::File, RiffCarrier::Touch, RiffCarrier::Roll })
         {
             const auto midi = riffToMidi (*riff, carrier);
             checkOrder (midi);
+            CHECK (carrier != RiffCarrier::Roll || noteOns (midi) * 2 == static_cast<int> (midi.events.size()));
             // A note may be missing only where its pitch is there already.
             std::vector<std::pair<int, int>> there;
             for (const auto& e : midi.events)

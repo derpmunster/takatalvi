@@ -88,13 +88,13 @@ auto after (const std::vector<Note>& notes, std::vector<Note>::const_iterator n,
 }
 
 /** The riff's notes as keys. On their strings no two overlap, and here no two of the same key may either. */
-std::vector<Note> notesOf (const Riff& riff)
+std::vector<Note> notesOf (const Riff& riff, bool roll)
 {
     std::vector<Note> notes;
     for (const auto& e : riff.events) notes.push_back (noteOf (riff, e));
 
     // There is one pitch wheel and one articulation key for all that is struck at once, and for a bass there is neither.
-    const float reach = riff.type == "bass" ? 0 : kWheelCents;
+    const float reach = riff.type == "bass" || roll ? 0 : kWheelCents;
     for (auto from = notes.begin(); from != notes.end();)
     {
         const auto to = std::find_if (from, notes.end(), [&] (const Note& o) { return o.start != from->start; });
@@ -104,7 +104,7 @@ std::vector<Note> notesOf (const Riff& riff)
         for (; from != to; ++from)
         {
             bendBy (riff, *from, wheel);
-            if (! alike) from->art = Articulation::Open;
+            if (! alike && ! roll) from->art = Articulation::Open;
         }
     }
 
@@ -116,8 +116,9 @@ std::vector<Note> notesOf (const Riff& riff)
         if (const auto next = after (notes, n, [&] (const Note& o) { return o.string == n->string; }); next != notes.end() && next->start <= n->end)
         {
             // A string is slid or hammered on only while it rings, so its key has to be down still. But Hand takes any
-            // other string rather than one that is held, so that is of use only if there is no other.
-            const bool rings = legato (next->art) && places (riff.tuning, next->key) == 1;
+            // other string rather than one that is held, so that is of use only if there is no other, or if the note
+            // itself says how it is played.
+            const bool rings = legato (next->art) && (roll || places (riff.tuning, next->key) == 1);
             made.end = next->start + (rings ? kLead : 0);
         }
         if (const auto again = after (notes, n, [&] (const Note& o) { return o.key == n->key; }); again != notes.end())
@@ -175,13 +176,14 @@ RiffMidi riffToMidi (const Riff& riff, RiffCarrier carrier)
     midi.beatUnit = riff.beatUnit;
     midi.length = riff.bars * riff.beatsPerBar * kMidiTicks * 4 / riff.beatUnit;
 
-    auto notes = notesOf (riff);
+    const bool roll = carrier == RiffCarrier::Roll;
+    auto notes = notesOf (riff, roll);
     auto& events = midi.events;
     if (riff.type == "bass")
         for (const auto& n : notes)
             events.push_back ({ What::NoteOn, n.start, n.key, 64 + n.velocity / 2 });
 
-    const bool guitar = riff.type != "bass", bends = guitar && std::any_of (notes.begin(), notes.end(), [] (const Note& n) { return n.bend < 0 || n.bend > 0; });
+    const bool guitar = riff.type != "bass", bends = guitar && ! roll && std::any_of (notes.begin(), notes.end(), [] (const Note& n) { return n.bend < 0 || n.bend > 0; });
     int palmWheel = -1, pitchWheel = -1, held = -1; // nobody knows where a host's wheels stand at the start
     int before = -1;
     for (auto from = notes.begin(); guitar && from != notes.end();)
@@ -190,9 +192,9 @@ RiffMidi riffToMidi (const Riff& riff, RiffCarrier carrier)
         const auto to = std::find_if (from, notes.end(), [&] (const Note& o) { return o.start != start; });
         const bool plain = isPlain (*from);
         const auto press = plain && carrier == RiffCarrier::File ? pressFor (from, to) : Press();
-        const int key = ! plain ? Hand::kFirstSwitch + static_cast<int> (from->art) : press.open ? Hand::kFirstSwitch : -1;
+        const int key = roll ? -1 : ! plain ? Hand::kFirstSwitch + static_cast<int> (from->art) : press.open ? Hand::kFirstSwitch : -1;
 
-        if (press.wheel != palmWheel) events.push_back ({ What::ModWheel, early, 0, palmWheel = press.wheel });
+        if (! roll && press.wheel != palmWheel) events.push_back ({ What::ModWheel, early, 0, palmWheel = press.wheel });
         if (const int w = std::clamp (static_cast<int> (std::lround (kRest + kRest * from->bend / kWheelCents)), 0, 2 * kRest - 1); bends && w != pitchWheel)
             events.push_back ({ What::PitchWheel, early, 0, pitchWheel = w });
         if (key != held)
@@ -202,7 +204,7 @@ RiffMidi riffToMidi (const Riff& riff, RiffCarrier carrier)
             held = key;
         }
         for (; from != to; ++from)
-            events.push_back ({ What::NoteOn, start, from->key, from->velocity, plain && carrier == RiffCarrier::Touch ? touchFor (*from) : 0 });
+            events.push_back ({ What::NoteOn, start, from->key, from->velocity, isPlain (*from) && carrier != RiffCarrier::File ? touchFor (*from) : 0, roll ? static_cast<int> (from->art) : 0 });
         before = start;
     }
 

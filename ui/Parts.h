@@ -57,6 +57,9 @@ public:
     virtual void hold (bool) = 0;
     /** In beats of the riff's metre while a key holds it, or negative. */
     virtual double position() const = 0;
+    /** Some hosts take a riff straight into their piano roll. */
+    virtual bool hasPianoRoll() const { return false; }
+    virtual void toPianoRoll (const tkt::Riff&) {}
 };
 
 /** The user's own recording of a cabinet. Sends a change message when there is another one. */

@@ -23,7 +23,8 @@ public:
     static constexpr float kC5 = 6000;    // FL counts the pitch that sounds from C5, which is note 60, in cents
 
     //== FL's threads
-    TVoiceHandle trigger (PVoiceParams params, intptr_t tag) noexcept
+    /** `technique` is NoteTouch's. */
+    TVoiceHandle trigger (PVoiceParams params, intptr_t tag, int technique = -1) noexcept
     {
         for (int i = 0; i < kSlots; ++i)
         {
@@ -33,6 +34,7 @@ public:
                 continue;
             s.params.store (params);
             s.tag = tag;
+            s.technique = technique;
             s.order = order_.fetch_add (1);
             s.released.store (false);
             s.state.store (Struck, std::memory_order_release);
@@ -158,6 +160,7 @@ private:
         std::atomic<PVoiceParams> params { nullptr }; // FL's own memory, valid until kill()
         std::atomic<bool> reading { false }, released { false };
         intptr_t tag = 0;
+        int technique = -1;
         unsigned order = 0;
         // Only the audio thread uses these.
         int key = 0;
@@ -205,6 +208,7 @@ private:
         touch.palm = p->FinalLevels.FCut;
         touch.position = p->FinalLevels.FRes;
         touch.cents = s.cents;
+        touch.technique = s.technique;
         if (const int velocity = velocityOf (p->InitLevels.Vol); velocity > 0)
         {
             engine.noteOn (0, s.key, static_cast<float> (velocity) / 127.0f, touch);

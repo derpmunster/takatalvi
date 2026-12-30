@@ -19,6 +19,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
@@ -28,6 +29,7 @@
 #include <mutex>
 #include <random>
 #include <set>
+#include <span>
 #include <string>
 #include <thread>
 #include <vector>
@@ -129,7 +131,7 @@ struct Stream final : IStream
 //============================================================================== FL itself
 struct Host final : TFruityPlugHost
 {
-    struct Voice { TVoiceParams params {}; TVoiceHandle handle = FVH_Null; TFruityPlug* plugin = nullptr; };
+    struct Voice { TVoiceParams params {}; TVoiceHandle handle = FVH_Null; TFruityPlug* plugin = nullptr; int colour = 0; };
 
     Host() { HostVersion = 26001007; Flags = 0; AppHandle = {}; std::memset (Reserved, 0, sizeof Reserved); }
 
@@ -142,6 +144,11 @@ struct Host final : TFruityPlugHost
         if (id == FHD_SetLatency) latency = static_cast<int> (value);
         if (id == FHD_SetThreadSafe) threadSafe = value != 0;
         if (id == FHD_GetParamMenuEntry) { ++menus; return value < 4 ? reinterpret_cast<intptr_t> (&menu[value]) : 0; }
+        if (id == FHD_AddNotesToPR)
+        {
+            const auto* all = reinterpret_cast<const TNotesParams*> (value);
+            sent = { *all, { all->NoteParams, all->NoteParams + all->Count } };
+        }
         if (id == FHD_GetMixingTime) { auto* t = reinterpret_cast<TFPTime*> (value); t->t = t->t2 = beat; }
         return 0;
     }
@@ -158,7 +165,7 @@ struct Host final : TFruityPlugHost
         v->params = {}; // FL uses the memory again
         v->handle = FVH_Null;
     }
-    int _stdcall Voice_ProcessEvent (intptr_t, intptr_t, intptr_t, intptr_t) override { return 0; }
+    int _stdcall Voice_ProcessEvent (intptr_t tag, intptr_t id, intptr_t, intptr_t) override { return id == FPV_GetColor ? reinterpret_cast<const Voice*> (tag)->colour : 0; }
     void _stdcall LockMix() override {}
     void _stdcall UnlockMix() override {}
     void _stdcall MIDIOut_Delayed (TPluginTag, intptr_t) override {}
@@ -197,6 +204,7 @@ struct Host final : TFruityPlugHost
 
     std::atomic<int> kills { 0 }, changes { 0 }, lastChanged { -1 }, lastValue { 0 }, resizes { 0 }, menus { 0 }, mixLocks { 0 }, latency { -1 }, dirty { 0 };
     std::atomic<bool> threadSafe { false };
+    struct { TNotesParams head {}; std::vector<TNoteParams> notes; } sent; ///< to the piano roll, the last time
     std::atomic<double> beat { 0 };
     std::mutex hintLock;
     std::string hint;
@@ -245,11 +253,12 @@ struct Channel
     Channel (const Channel&) = delete;
     Channel& operator= (const Channel&) = delete;
 
-    Host::Voice& on (float key, float velocity = 100, float pan = 0, float modX = 0, float modY = 0)
+    Host::Voice& on (float key, float velocity = 100, float pan = 0, float modX = 0, float modY = 0, int colour = 0)
     {
         voices.push_back (std::make_unique<Host::Voice>());
         auto& v = *voices.back();
         v.plugin = plugin;
+        v.colour = colour;
         v.params.InitLevels = { pan, levelOf (velocity), key * 100, modX, modY };
         v.params.FinalLevels = { pan, volume * levelOf (velocity), key * 100 - 6000, modX, modY };
         v.handle = plugin->TriggerVoice (&v.params, reinterpret_cast<intptr_t> (&v));
@@ -286,6 +295,7 @@ struct Channel
     void undo() const { plugin->Dispatcher (0x544b5402, 0, 0); }
     void redo() const { plugin->Dispatcher (0x544b5402, 1, 0); }
     bool chooseRiff (int index) const { return plugin->Dispatcher (0x544b5403, index, 0) == 1; }
+    bool sendRiff (bool bass) const { return plugin->Dispatcher (0x544b5406, bass ? 1 : 0, 0) == 1; }
     bool loadCabinet (const char* file) const { return plugin->Dispatcher (0x544b5404, 0, reinterpret_cast<intptr_t> (file)) == 1; }
     bool tie (const char* text) const { return plugin->Dispatcher (0x544b5405, 0, reinterpret_cast<intptr_t> (text)) == 1; }
     /** A controller, or pressure, as FL passes it on. */
@@ -708,6 +718,126 @@ void testRepeatable (const std::string& work)
     script::save (work + "/fl.f32", both.data(), both.size() * sizeof (float));
 }
 
+/** The chosen riff into the piano roll, and back out of it as FL plays it. */
+void testPianoRoll()
+{
+    step = "sending a riff to the piano roll";
+    Channel c;
+    check (! c.sendRiff (false) && host.sent.notes.empty(), "without a riff nothing goes to the piano roll");
+    c.chooseRiff (1);
+    const auto velocityOf = [] (const TNoteParams& n) { float v; std::memcpy (&v, &n.Vol, sizeof v); return v; };
+    const auto tell = [&] (int ppq) { TTimeSigInfo t { 16, 4, ppq }; c.plugin->Dispatcher (FPD_SetTimeSig, 0, reinterpret_cast<intptr_t> (&t)); };
+    const auto lastTick = [] { int last = 0; for (const auto& n : host.sent.notes) last = std::max (last, n.Position + n.Length); return last; };
+
+    c.plugin->Dispatcher (FPD_SetPlaying, 0, 0);
+    const bool sent = c.sendRiff (false);
+    const auto usual = host.sent.notes;
+    const auto& head = host.sent.head;
+    bool sane = sent && ! usual.empty() && head.Target == 1 && head.Flags == 0 && head.PatNum == -1 && head.ChanNum == -1 && head.Count == static_cast<int> (usual.size());
+    bool pressed = false;
+    for (const auto& n : usual)
+    {
+        sane = sane && n.Position >= 0 && n.Length > 0 && n.Note >= 25 && n.Note < 96 && n.Color >= 0 && n.Color < 10 && velocityOf (n) > 0 && velocityOf (n) <= 1 && std::abs (n.FCut) <= 1 && n.Pan == 0 && n.Pitch == 0;
+        pressed = pressed || std::abs (n.FCut) > 0.1f;
+    }
+    say (usual.size(), " notes, the last one ends at tick ", lastTick(), " of ", 8 * 4 * 96);
+    check (sane && pressed && lastTick() <= 8 * 4 * 96 && lastTick() > 7 * 4 * 96, "a riff goes to the open pattern of this channel, with velocities from 0 to 1 and palms, and adds no bar");
+
+    // The length of a tick says what FL counts by, if the time signature has not.
+    const float samples = static_cast<float> (60 * script::kRate / (script::kTempo * 192));
+    std::int32_t bits;
+    std::memcpy (&bits, &samples, sizeof bits);
+    c.plugin->Dispatcher (FPD_SetSamplesPerTick, 0, bits);
+    c.sendRiff (false);
+    const bool twice = host.sent.notes.size() == usual.size() && host.sent.notes.back().Position == 2 * usual.back().Position;
+    tell (960);
+    c.sendRiff (false);
+    check (twice && host.sent.notes.back().Position == 10 * usual.back().Position, "in the ticks of the project");
+    const auto notes = host.sent.notes;
+    const bool bass = c.sendRiff (true);
+    check (bass && ! host.sent.notes.empty() && std::ranges::all_of (host.sent.notes, [&] (const auto& n) { return velocityOf (n) > 0 && n.Color == 0; }), "and so does its bass line");
+
+    // FL plays what it was given: the same as the riff key.
+    constexpr double perTick = 60.0 * script::kRate / (script::kTempo * 960);
+    constexpr int block = 256, total = static_cast<int> (4 * 4 * 960 * perTick) / block * block;
+    c.set (c.find ("Bass"), 0); // the riff key plays the bass line too, and the roll has the guitar's notes only
+    const auto state = c.save();
+    Channel byKey, byRoll;
+    byKey.reopen (state);
+    byRoll.reopen (state);
+    auto& key = byKey.on (12, 127); // a riff key struck softer softens the riff
+    std::vector<Host::Voice*> sounding (notes.size(), nullptr);
+    // FL cuts its blocks where a note begins or ends.
+    const auto sampleOf = [] (int tick) { return static_cast<int> (std::lround (tick * perTick)); };
+    for (int at = 0; at < total;)
+    {
+        int until = std::min (total, at + block);
+        for (std::size_t i = 0; i < notes.size(); ++i)
+        {
+            const int end = sampleOf (notes[i].Position + notes[i].Length);
+            if (sounding[i] != nullptr && end == at) byRoll.off (*sounding[i]);
+            if (end > at) until = std::min (until, end);
+        }
+        for (std::size_t i = 0; i < notes.size(); ++i)
+        {
+            const auto& n = notes[i];
+            const int begin = sampleOf (n.Position);
+            if (begin == at) sounding[i] = &byRoll.on (n.Note, 128 * velocityOf (n), 0, n.FCut, n.FRes, n.Color);
+            if (begin > at) until = std::min (until, begin);
+        }
+        byKey.block (until - at);
+        byRoll.block (until - at);
+        at = until;
+    }
+    byKey.off (key);
+    double apart = 0, most = 0;
+    int parts = 0;
+    constexpr int part = static_cast<int> (240 * perTick); // a sixteenth
+    for (int at = 0; at + part <= total; at += part)
+    {
+        const double a = rms (std::span<const float> (byKey.left).subspan (static_cast<std::size_t> (at), part)), b = rms (std::span<const float> (byRoll.left).subspan (static_cast<std::size_t> (at), part));
+        if (a < 0.003 && b < 0.003) continue;
+        const double d = std::abs (db (a, b));
+        apart += d;
+        most = std::max (most, d);
+        ++parts;
+    }
+    say ("from the piano roll and from the riff key: ", apart / parts, " dB apart over ", parts, " sixteenths, ", most, " dB at the most");
+    check (parts > 30 && apart / parts < 1.5, "played from the piano roll it sounds as it does from the riff key");
+}
+
+/** The colours of notes and the names of keys, which only this host has. */
+void testColours()
+{
+    step = "playing notes in every colour";
+    const Channel names;
+    std::string said;
+    for (int i = 0; i < 16; ++i) said += (i > 0 ? ", " : "") + std::to_string (i + 1) + " " + names.name (FPN_VoiceColor, i);
+    say (said);
+    check (names.name (FPN_VoiceColor, 0) == "Plain" && names.name (FPN_VoiceColor, 8) == "Pinch harmonic" && names.name (FPN_VoiceColor, 15) == "Plain", "each colour has the name of its technique");
+    check (names.name (FPN_Semitone, 12) == "Riff" && names.name (FPN_Semitone, 9) == "Riff -3" && names.name (FPN_Semitone, 97) == "Palm mute" && names.name (FPN_Semitone, 106) == "Strum down" && names.name (FPN_Semitone, 40).empty(),
+           "keys that play no note of their own have a name");
+
+    const auto state = names.save();
+    const auto play = [&] (int colour, float bend = 0)
+    {
+        auto c = std::make_unique<Channel>();
+        c->reopen (state);
+        auto& v = c->on (33, 128, 0, 0, 0, colour);
+        c->run (0.3);
+        v.params.FinalLevels.Pitch += bend;
+        c->run (0.5);
+        return c;
+    };
+    const auto plain = play (0), mute = play (1), last = play (15);
+    const auto tail = [] (const Channel& c) { return db (rms (c.last (0.2)), rms (std::span<const float> (c.left).first (9600))); };
+    say ("the last 0.2 s against the first: plain ", tail (*plain), " dB, palm mute ", tail (*mute), " dB, the sixteenth colour ", tail (*last), " dB");
+    check (tail (*mute) < tail (*plain) - 6 && std::abs (tail (*last) - tail (*plain)) < 1, "a colour is a technique, and the last six are plain");
+    const double up = cents (play (11, 200)->last (0.3), 35);
+    say ("bent by two semitones in the twelfth colour: ", up, " cents off");
+    check (std::abs (up) < 12, "and a slide note bends a note of any colour");
+}
+
 void testAutomation()
 {
     step = "automating";
@@ -1072,6 +1202,8 @@ int main (int argc, char** argv)
     if (generator)
     {
         testNotes();
+        testPianoRoll();
+        testColours();
         testAutomation();
         testRepeatable (argv[3]);
     }

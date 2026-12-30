@@ -13,6 +13,8 @@ struct NoteTouch
     float palm = 0.0f;     ///< -1 lifts the palm, 0 leaves it to the velocity, 1 is tight
     float position = 0.0f; ///< -1 picks at the bridge, 0 where the knob says, 1 at the neck
     float cents = 0.0f;    ///< where the pitch starts, from the key's own
+    int technique = -1;    ///< an Articulation, or -1 to leave it to the articulation keys. A hammer-on, a pull-off and
+                           ///< a slide go on from the nearest note that is held, on its string
 };
 
 /** The player's hands: chooses strings, keeps to one note per string and one hand position, strums,
@@ -97,10 +99,12 @@ private:
         bool pedal = false; ///< only the sustain pedal keeps it ringing
         bool alone = false; ///< part of a power chord that a strum struck without any key
         float palm = 0, position = 0, cents = 0; ///< the note's own touch, for when it is struck again
+        int technique = -1;
     };
 
     /** `alone`: as if nothing else were held. */
     int chooseString (int note, bool alone = false) const noexcept;
+    int heldNear (int note) const noexcept; ///< the held string that has it, with the finger nearest to it, or -1
     bool nextUp (std::int64_t now) noexcept;
     void fingerPowerChord() noexcept;
     bool ringsAlone() const noexcept;

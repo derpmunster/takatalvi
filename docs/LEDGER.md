@@ -164,3 +164,13 @@ Afterwards: "a lot of the guitar presets had quite a hollow sound. Let's get som
 What the hollow sound is, in numbers: the presets called hollow have 2 to 2.5 kHz at -8.3 to -8.4 dB of the whole and a valley of -18 to -28 dB between 630 and 1600 Hz. Ensilumi, which was liked, has -15.4 and -14.7 to -20.3 dB. The closed four alone has 7 dB less at 800 Hz than at 2.5 kHz (third octaves). The new old four has 1 dB more, and the fifteens 4 dB more.
 
 Known and small: recorded as an impulse with the microphone at place 0.8 and distance 0.8, the "Boxy" cabinet comes out 1.03 dB louder than the closed four, where the test's limit is 1 dB. It was found when the cabinets got new numbers. The test holds the places it held before, and each of the five cabinets at the default place.
+
+## 2026-12-30: riffs in FL Studio's piano roll
+
+| What | Result |
+| --- | --- |
+| Murtuma sent to the piano roll and played from it by the stand-in FL Studio, against the riff key with its bass line turned down | 0.75 dB apart on average over 58 sixteenths, 2.2 dB at the most. Two performances of one riff are never the same |
+| The same notes against the riff player inside the core | 0 samples apart, palm 0, force 0.002 at the most |
+| A palm mute by colour, its last 0.2 s against the first | -13.1 dB; the plain colours 0.8 dB, both |
+| A note bent two semitones by a slide in the twelfth colour | 1.9 cents off |
+| Default render of Murtuma with its bass | the same samples as before |

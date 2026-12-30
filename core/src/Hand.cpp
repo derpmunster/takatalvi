@@ -64,6 +64,28 @@ int Hand::chooseString (int note, bool alone) const noexcept
     return best;
 }
 
+int Hand::heldNear (int note) const noexcept
+{
+    int best = -1, bestWay = 0;
+    for (int s = 0; s < tuning_.strings; ++s)
+    {
+        const int held = strings_[static_cast<std::size_t> (s)].fret, fret = note - tuning_.midi[static_cast<std::size_t> (s)];
+        if (held < 0 || fret < 0 || fret > kMaxFret)
+            continue;
+        if (const int way = std::abs (held - fret); best < 0 || way < bestWay)
+        {
+            best = s;
+            bestWay = way;
+        }
+    }
+    return best;
+}
+
+static bool isLegato (int technique) noexcept
+{
+    return technique == static_cast<int> (Articulation::HammerOn) || technique == static_cast<int> (Articulation::PullOff) || technique == static_cast<int> (Articulation::Slide);
+}
+
 /** Lets go of every fretted note that cannot be held together with this one. */
 void Hand::makeReach (int offset, int string, int fret, PerformanceSink& sink) noexcept
 {
@@ -142,7 +164,8 @@ void Hand::noteOn (int offset, int note, float velocity, PerformanceSink& sink, 
     if (chooseString (note, true) < 0)
         return; // outside the instrument
     endStrum (offset, sink); // the hand comes back from the chord that it struck by itself
-    const int string = chooseString (note);
+    const int from = ! strumMode_ && isLegato (touch.technique) ? heldNear (note) : -1;
+    const int string = from >= 0 ? from : chooseString (note);
     const int fret = note - tuning_.midi[static_cast<std::size_t> (string)];
 
     root_ = note;
@@ -155,7 +178,7 @@ void Hand::noteOn (int offset, int note, float velocity, PerformanceSink& sink, 
         if (strings_[static_cast<std::size_t> (string)].fret >= 0)
             let (offset, string, sink);
         makeReach (offset, string, fret, sink);
-        strings_[static_cast<std::size_t> (string)] = { fret, id, false, false, touch.palm, touch.position, touch.cents };
+        strings_[static_cast<std::size_t> (string)] = { fret, id, false, false, touch.palm, touch.position, touch.cents, touch.technique };
         return;
     }
 
@@ -171,9 +194,9 @@ void Hand::noteOn (int offset, int note, float velocity, PerformanceSink& sink, 
     s.palm += palmWheel_ * (1.0f - s.palm);
     s.palm = withPalm (s.palm, touch.palm);
     s.art = s.palm > 0.0f ? Articulation::PalmMute : Articulation::Open;
-    if (switch_ >= 0)
+    if (const int technique = touch.technique >= 0 ? touch.technique : switch_ - kFirstSwitch; technique >= 0)
     {
-        s.art = static_cast<Articulation> (switch_ - kFirstSwitch);
+        s.art = static_cast<Articulation> (std::min (technique, static_cast<int> (Articulation::Scrape)));
         s.palm = s.art == Articulation::PalmMute ? 1.0f : 0.0f;
     }
     s.bendCents = bend_;
@@ -181,7 +204,7 @@ void Hand::noteOn (int offset, int note, float velocity, PerformanceSink& sink, 
     s.up = nextUp (clock_ + offset);
 
     perform (s, sink);
-    strings_[static_cast<std::size_t> (string)] = { fret, id, false, false, touch.palm, touch.position, touch.cents };
+    strings_[static_cast<std::size_t> (string)] = { fret, id, false, false, touch.palm, touch.position, touch.cents, touch.technique };
     if (touch.cents != 0.0f)
         sink.bend ({ offset, s.string, touch.cents });
 }
@@ -334,6 +357,11 @@ void Hand::strum (int offset, bool up, float speed, float velocity, float positi
         s.bendCents = bend_;
         s.palm = withPalm (palm >= 0.0f ? std::min (palm, 1.0f) : palmWheel_, finger.palm);
         s.art = s.palm > 0.0f ? Articulation::PalmMute : Articulation::Open;
+        if (finger.technique >= 0 && ! isLegato (finger.technique)) // a strum picks every string
+        {
+            s.art = static_cast<Articulation> (std::min (finger.technique, static_cast<int> (Articulation::Scrape)));
+            s.palm = s.art == Articulation::PalmMute ? 1.0f : 0.0f;
+        }
         sink.stroke (s);
         if (finger.cents != 0.0f)
             sink.bend ({ s.sampleOffset, s.string, finger.cents });

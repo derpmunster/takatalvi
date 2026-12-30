@@ -25,10 +25,12 @@ public:
     void resized() override;
     void focusOfChildComponentChanged (FocusChangeType) override { repaint(); }
 
-    /** Holds the riff, or lets it go. It is let go too when the view is hidden or deleted, and when somebody else has
-        stopped the sound, or nobody plays it. */
+    /** Holds the riff, or lets it go. It goes on while the window shows another view. It is let go when the window is
+        hidden or closed, and when somebody else has stopped the sound, or nobody plays it. */
     void play (bool);
     bool isPlaying() const noexcept { return holding_; }
+    /** After each start and stop. */
+    std::function<void()> onPlaying;
     /** The guitar's part, or the bass's if the riff has one. */
     void showBass (bool);
     /** Moves everything on by this much time. The screen's own clock calls it, and a test may. */
@@ -40,6 +42,9 @@ public:
 
     /** Writes the part that is shown. */
     bool saveTo (const juce::File&);
+    /** Puts the part that is shown into the host's piano roll, where there is a way. The second half of a double click
+        does nothing, or every note would be there twice. */
+    void toPianoRoll();
     /** Starts to drag the part that is shown out of the window. False if there is none, or if it cannot be written. */
     bool startDrag();
     /** What takes the file from there: the system's own dragging, or a test. */
@@ -56,11 +61,12 @@ public:
     TextButton& guitarButton() noexcept { return guitar_; }
     TextButton& bassButton() noexcept { return bass_; }
     TextButton& saveButton() noexcept { return save_; }
+    TextButton& rollButton() noexcept { return roll_; } ///< visible where the host has a way
     juce::String message() const { return message_; }
 
 private:
     class Handle;
-    /** Tells when the view, or anything that it lies in, is hidden. */
+    /** Tells when anything that the view lies in is hidden. */
     struct Watch final : juce::ComponentMovementWatcher
     {
         explicit Watch (RiffsView& v) : ComponentMovementWatcher (&v), view (v) {}
@@ -99,7 +105,7 @@ private:
     juce::ListBox list_;
     juce::Viewport sheet_;
     TabStaff staff_;
-    TextButton play_ { "Play", TextButton::Kind::Pill }, guitar_ { "Guitar", TextButton::Kind::Pill }, bass_ { "Bass", TextButton::Kind::Pill }, save_;
+    TextButton play_ { "Play", TextButton::Kind::Pill }, guitar_ { "Guitar", TextButton::Kind::Pill }, bass_ { "Bass", TextButton::Kind::Pill }, roll_ { "To piano roll", TextButton::Kind::Pill }, save_;
     std::unique_ptr<Handle> handle_;
     std::unique_ptr<juce::FileChooser> chooser_;
     juce::Rectangle<int> listArea_, sheetArea_, head_;
@@ -111,6 +117,7 @@ private:
     double scrollTo_ = -1, scrollAt_ = 0;
     juce::String message_;
     double messageLeft_ = 0, lastTick_ = 0;
+    double rollRests_ = 0;                             ///< seconds until the piano roll takes a riff again
     Watch watch_ { *this };
     juce::VBlankAttachment clock_;
 

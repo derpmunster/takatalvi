@@ -51,7 +51,7 @@ private:
 };
 
 //==============================================================================
-RiffsView::RiffsView (RiffModel& m) : model_ (m), save_ (text ("Save MIDI…"), TextButton::Kind::Pill), handle_ (std::make_unique<Handle> (*this))
+RiffsView::RiffsView (RiffModel& m) : model_ (m), save_ (text (m.hasPianoRoll() ? "Save…" : "Save MIDI…"), TextButton::Kind::Pill), handle_ (std::make_unique<Handle> (*this))
 {
     setOpaque (true);
     setTitle ("Riffs");
@@ -85,6 +85,7 @@ RiffsView::RiffsView (RiffModel& m) : model_ (m), save_ (text ("Save MIDI…"), 
     }
 
     save_.setTitle ("Save as MIDI file");
+    roll_.onClick = [this] { toPianoRoll(); };
     play_.onClick = [this] { play (! holding_); };
     guitar_.onClick = [this] { showBass (false); };
     bass_.onClick = [this] { showBass (true); };
@@ -99,8 +100,9 @@ RiffsView::RiffsView (RiffModel& m) : model_ (m), save_ (text ("Save MIDI…"), 
     dragOut = [this] (const juce::File& f) { return juce::DragAndDropContainer::performExternalDragDropOfFiles ({ f.getFullPathName() }, false, handle_.get()); };
 
     int order = 1;
-    for (auto* c : std::initializer_list<juce::Component*> { &search_, &list_, &play_, &guitar_, &bass_, handle_.get(), &save_, &sheet_ })
+    for (auto* c : std::initializer_list<juce::Component*> { &search_, &list_, &play_, &guitar_, &bass_, &roll_, handle_.get(), &save_, &sheet_ })
     {
+        if (c == &roll_ && ! model_.hasPianoRoll()) continue;
         addAndMakeVisible (*c);
         c->setExplicitFocusOrder (order++);
     }
@@ -133,12 +135,14 @@ void RiffsView::play (bool on)
     model_.hold (on);
     play_.setToggleState (on, juce::dontSendNotification);
     play_.setButtonText (on ? "Stop" : "Play");
+    if (onPlaying) onPlaying();
 }
 
-/** Not only this view: a host may hide the window and keep it. */
+/** A host may hide the window and keep it. The view itself hides whenever the window shows another one, and that stops
+    nothing. */
 void RiffsView::letGoIfHidden()
 {
-    for (const juce::Component* c = this; c != nullptr; c = c->getParentComponent())
+    for (const juce::Component* c = getParentComponent(); c != nullptr; c = c->getParentComponent())
         if (! c->isVisible()) { play (false); return; }
 }
 
@@ -177,6 +181,7 @@ void RiffsView::advance (double seconds)
         sheet_.setViewPosition (0, juce::roundToInt (scrollAt_));
     }
 
+    rollRests_ -= seconds;
     if (messageLeft_ > 0 && (messageLeft_ -= seconds) <= 0) { message_ = {}; repaint (head_); }
 }
 
@@ -292,6 +297,7 @@ void RiffsView::refresh()
     bass_.setToggleState (bassWanted_ && hasBass, juce::dontSendNotification);
     play_.setEnabled (riff != nullptr);
     save_.setEnabled (riff != nullptr);
+    roll_.setEnabled (riff != nullptr);
     handle_->setEnabled (riff != nullptr);
     if (riff == nullptr) play (false);
 
@@ -322,6 +328,18 @@ bool RiffsView::saveTo (const juce::File& f)
     const bool ok = riff != nullptr && riffFiles::save (*riff, f);
     say (ok ? f.getFileName() + " is saved" : juce::String ("The file cannot be written there"));
     return ok;
+}
+
+void RiffsView::toPianoRoll()
+{
+    const auto* riff = part();
+    if (riff == nullptr || ! model_.hasPianoRoll() || rollRests_ > 0) return;
+    rollRests_ = 1;
+    const auto where = "In the piano roll of this pattern. " + (riff->type == "bass" ? juce::String ("For these notes, choose a bass on the Play tab")
+                                                                                     : "It was written at " + juce::String (juce::roundToInt (riff->bpm)) + " bpm");
+    const SafePointer<RiffsView> self (this);
+    model_.toPianoRoll (*riff);
+    if (self != nullptr) say (where); // the host may do anything meanwhile, also close the window
 }
 
 bool RiffsView::startDrag()
@@ -357,7 +375,8 @@ void RiffsView::resized()
     auto buttons = head_.withHeight (28);
     const auto place = [&] (juce::Component& c, int w, int space) { c.setBounds (buttons.removeFromRight (w)); buttons.removeFromRight (space); };
     place (save_, save_.idealWidth(), 8);
-    place (*handle_, Handle::idealWidth(), 22);
+    place (*handle_, Handle::idealWidth(), roll_.isVisible() ? 8 : 22);
+    if (roll_.isVisible()) place (roll_, roll_.idealWidth(), 18);
     place (bass_, bass_.idealWidth(), 8);
     place (guitar_, guitar_.idealWidth(), 22);
     place (play_, 64, 16);

@@ -1,4 +1,5 @@
 #include "ParameterOrder.h"
+#include "PianoRoll.h"
 #include "Voices.h"
 #include <tkt/BoardText.h>
 #include <array>
@@ -23,8 +24,8 @@ constexpr bool isInstrument = tkt::Engine::Mode::TKT_ENGINE_MODE == tkt::Engine:
 constexpr int kKnob = FromMIDI_Max; // a parameter goes from 0 to this in FL
 constexpr int kBlock = 512;
 /** Not messages of FL's. The stand-in host in tests/fl does with them what a hand in the window would: moves pedals,
-    chooses a riff, loads a cabinet, and ties controllers. */
-constexpr intptr_t kReorder = 0x544b5401, kUndo = 0x544b5402, kRiff = 0x544b5403, kCabinet = 0x544b5404, kControllers = 0x544b5405;
+    chooses a riff, loads a cabinet, ties controllers, and sends the chosen riff to the piano roll. */
+constexpr intptr_t kReorder = 0x544b5401, kUndo = 0x544b5402, kRiff = 0x544b5403, kCabinet = 0x544b5404, kControllers = 0x544b5405, kPianoRoll = 0x544b5406;
 constexpr char kStateMark[4] = { 'T', 'K', 'T', '1' };
 
 TFruityPlugInfo* pluginInfo()
@@ -88,6 +89,11 @@ public:
         {
             host_.Dispatcher (HostTag, FHD_WantMIDIInput, 0, 1);
             host_.Dispatcher (HostTag, FHD_SetThreadSafe, 0, 1); // each channel may play on a core of its own
+            processor_.riffs().pianoRoll = [this] (const tkt::Riff& riff)
+            {
+                tkt::fl::PianoRoll roll (riff, tkt::fl::ticksPerQuarter (ticks_, bpm_, processor_.getSampleRate(), static_cast<double> (samplesPerTick_.load())));
+                host_.Dispatcher (HostTag, FHD_AddNotesToPR, 0, reinterpret_cast<intptr_t> (roll.message()));
+            };
             active = this;
         }
         host_.Dispatcher (HostTag, FHD_WantIdle, 0, 2); // also while the window is closed
@@ -119,6 +125,15 @@ public:
                 break;
             case FPD_Flush:        voices_.flush(); break;
             case FPD_SetPlaying:   playing_ = value != 0; break;
+            case FPD_SetTimeSig:   if (value != 0) ticks_ = reinterpret_cast<const TTimeSigInfo*> (value)->PPQ; break;
+            case FPD_SetSamplesPerTick: // a float in the lower half
+            {
+                const auto bits = static_cast<juce::int32> (value);
+                float samples = 0;
+                std::memcpy (&samples, &bits, sizeof samples);
+                samplesPerTick_ = samples;
+                break;
+            }
             case FPD_UseVoiceLevels: return isInstrument && (index == 0 || index == 1) ? 2 : 0; // ours, under our own names
             case FPD_GetParamInfo:
                 if (auto* p = parameterAt (index))
@@ -144,6 +159,15 @@ public:
             case kCabinet:
                 if (value == 0) { processor_.ownCabinet().clear(); return 1; }
                 return processor_.ownCabinet().load (juce::File (juce::String::fromUTF8 (reinterpret_cast<const char*> (value)))).isEmpty() ? 1 : 0;
+            case kPianoRoll:
+            {
+                auto& riffs = processor_.riffs();
+                const int i = riffs.chosen();
+                const auto* riff = i < 0 ? nullptr : index == 0 ? &riffs.guitar (i) : riffs.bass (i);
+                if (riff == nullptr || ! riffs.hasPianoRoll()) return 0;
+                riffs.toPianoRoll (*riff);
+                return 1;
+            }
             case kControllers:
                 return value != 0 && processor_.controllers().setText (juce::String::fromUTF8 (reinterpret_cast<const char*> (value))).isEmpty() ? 1 : 0;
             default: break;
@@ -176,6 +200,8 @@ public:
             if (index == 0) write ("Palm mute: left opens the note, right mutes it");
             if (index == 1) write ("Picking position: left is the bridge, right is the neck");
         }
+        else if (section == FPN_Semitone && isInstrument) write (keyName (index));
+        else if (section == FPN_VoiceColor && isInstrument) write (tkt::fl::kTechniques[static_cast<std::size_t> (juce::jmax (0, tkt::fl::techniqueOf (index)))]);
     }
 
     int _stdcall ProcessEvent (int id, int value, int) override
@@ -273,7 +299,11 @@ public:
     }
 
     //============================================================================== notes
-    TVoiceHandle _stdcall TriggerVoice (PVoiceParams p, intptr_t tag) override { return isInstrument ? voices_.trigger (p, tag) : FVH_Null; }
+    TVoiceHandle _stdcall TriggerVoice (PVoiceParams p, intptr_t tag) override
+    {
+        if (! isInstrument || p == nullptr) return FVH_Null;
+        return voices_.trigger (p, tag, tkt::fl::techniqueOf (static_cast<int> (host_.Voice_ProcessEvent (tag, FPV_GetColor, 0, 0))));
+    }
     void _stdcall Voice_Release (TVoiceHandle h) override { voices_.release (h); }
     void _stdcall Voice_Kill (TVoiceHandle h) override { voices_.kill (h); }
     int _stdcall Voice_ProcessEvent (TVoiceHandle, int, int, int) override { return 0; }
@@ -356,6 +386,18 @@ private:
     static juce::String valueText (const juce::RangedAudioParameter& p, float normalised)
     {
         return (static_cast<const juce::AudioProcessorParameter&> (p).getText (normalised, 64) + " " + p.getLabel()).trim();
+    }
+    /** What a key does that plays no note of its own, for the piano roll. */
+    static juce::String keyName (int key)
+    {
+        using tkt::Hand;
+        if (key == Hand::kStrumDown) return "Strum down";
+        if (key == Hand::kStrumUp) return "Strum up";
+        if (const int technique = key - Hand::kFirstSwitch; technique >= 0 && technique < static_cast<int> (tkt::fl::kTechniques.size()))
+            return tkt::fl::kTechniques[static_cast<std::size_t> (technique)];
+        if (key == tkt::Engine::kRiffHome) return "Riff";
+        if (key >= 0 && key < tkt::Engine::kRiffKeys) return "Riff " + juce::String (key < tkt::Engine::kRiffHome ? "" : "+") + juce::String (key - tkt::Engine::kRiffHome);
+        return {};
     }
     /** FL can also send 0 to 2^30, to plugins that ask for it. We do not, so a number that large is one of those. */
     static int own (int value) noexcept { return value > (1 << 20) ? static_cast<int> ((static_cast<juce::int64> (value) + 8192) >> 14) : value; }
@@ -577,6 +619,8 @@ private:
 
     std::atomic<bool> busy_ { false }, playing_ { false };
     std::atomic<double> bpm_ { 120.0 };
+    std::atomic<float> samplesPerTick_ { 0.0f };
+    int ticks_ = 0; // to a quarter note, as told with the time signature. Window thread
     MidiQueue messages_;
     tkt::fl::Voices voices_;
 

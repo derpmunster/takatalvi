@@ -3,6 +3,7 @@
 #include "WindowHands.h"
 #include <Parts.h>
 #include <atomic>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -40,6 +41,11 @@ public:
 
     /** How far the riff is that a key holds, in beats of its metre, or negative. Any thread. */
     double position() const noexcept override { return position_; }
+    /** What puts a riff into the host's piano roll, where there is a way. Set it before there is a window. */
+    std::function<void (const tkt::Riff&)> pianoRoll;
+    bool hasPianoRoll() const override { return available_ && pianoRoll != nullptr; }
+    void toPianoRoll (const tkt::Riff& r) override { if (hasPianoRoll()) pianoRoll (r); }
+
     /** From the audio thread. */
     void place (double beats) noexcept { position_.store (beats, std::memory_order_relaxed); }
 

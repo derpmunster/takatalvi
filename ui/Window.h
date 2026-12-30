@@ -32,6 +32,8 @@ public:
     MixView& mix() noexcept { return mix_; }
     PresetBar* presetBar() noexcept { return presetBar_.get(); }
     PresetsView* presets() noexcept { return presets_.get(); }
+    /** Stops the riff from any other view, and is there only then. */
+    TextButton& stopButton() noexcept { return stop_; }
     /** How much larger than drawn everything is. */
     float zoom() const noexcept { return zoom_; }
 
@@ -62,6 +64,7 @@ private:
     juce::Component stage_;             ///< holds everything, in the units it was drawn in
     Bar bar_;
     std::vector<std::pair<View, std::unique_ptr<TextButton>>> tabs_;
+    TextButton stop_ { "Stop", TextButton::Kind::Pill };
     std::unique_ptr<LevelBar> output_;
     std::unique_ptr<PedalsView> pedals_;
     std::unique_ptr<PlayView> play_;    ///< these two only where there is something to play
