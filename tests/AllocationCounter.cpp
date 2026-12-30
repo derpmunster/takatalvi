@@ -13,7 +13,7 @@ AllocationCounter::AllocationCounter() noexcept { counted = 0; armed = true; }
 AllocationCounter::~AllocationCounter() { armed = false; }
 int AllocationCounter::count() const noexcept { return counted; }
 
-#if defined(__GLIBC__)
+#if defined(__GLIBC__) && ! defined(__SANITIZE_THREAD__) && ! defined(__SANITIZE_ADDRESS__) // which bring a malloc of their own
 extern "C"
 {
     void* __libc_malloc (std::size_t);

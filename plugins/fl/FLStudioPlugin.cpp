@@ -1,5 +1,6 @@
 #include "ParameterOrder.h"
 #include "Voices.h"
+#include <tkt/BoardText.h>
 #include <cstring>
 
 // The native FL Studio shell: the same PluginProcessor as the VST3, driven through Image-Line's SDK.
@@ -14,6 +15,8 @@ namespace {
 constexpr bool isInstrument = tkt::Engine::Mode::TKT_ENGINE_MODE == tkt::Engine::Mode::Instrument;
 constexpr int kKnob = FromMIDI_Max; // a parameter goes from 0 to this in FL
 constexpr int kBlock = 512;
+/** Not messages of FL's. The stand-in host in tests/fl moves pedals with them, as a hand in the window would. */
+constexpr intptr_t kReorder = 0x544b5401, kUndo = 0x544b5402;
 constexpr char kStateMark[4] = { 'T', 'K', 'T', '1' };
 
 TFruityPlugInfo* pluginInfo()
@@ -60,17 +63,13 @@ public:
         HostTag = tag;
         Info = pluginInfo();
 
-        const auto find = [this] (std::string_view id) -> juce::AudioParameterFloat*
-        {
-            for (auto* p : processor_.getParameters())
-                if (auto* f = dynamic_cast<juce::AudioParameterFloat*> (p); f != nullptr && f->paramID == juce::String (id.data(), id.size()))
-                    return f;
-            return nullptr;
-        };
+        numbers_.assign (static_cast<std::size_t> (processor_.getParameters().size()), -1);
         for (int i = 0; i < kParams; ++i)
         {
-            knobs_[i].parameter = find (order()[i]);
-            jassert (knobs_[i].parameter != nullptr);
+            auto* p = processor_.boards().parameters().getParameter (juce::String (order()[i].data(), order()[i].size()));
+            jassert (p != nullptr);
+            knobs_[i].parameter = p;
+            numbers_[static_cast<std::size_t> (p->getParameterIndex())] = i;
         }
 
         processor_.setPlayHead (this);
@@ -117,8 +116,19 @@ public:
                 if (auto* p = parameterAt (index))
                 {
                     const auto& range = p->getNormalisableRange();
-                    return juce::approximatelyEqual (range.start, -range.end) ? PI_Centered : 0;
+                    return (juce::approximatelyEqual (range.start, -range.end) ? PI_Centered : 0) | (p->isDiscrete() ? PI_CantInterpolate : 0);
                 }
+                break;
+            case kReorder:
+                if (value != 0)
+                {
+                    std::string why;
+                    const auto wanted = tkt::parseBoard (reinterpret_cast<const char*> (value), why);
+                    return wanted && processor_.boards().setOrder (index == 0 ? tkt::BoardKind::Guitar : tkt::BoardKind::Bass, *wanted) ? 1 : 0;
+                }
+                break;
+            case kUndo:
+                if (index == 0) processor_.boards().undo(); else processor_.boards().redo();
                 break;
             default: break;
         }
@@ -276,11 +286,11 @@ public:
 
 private:
     static constexpr int kParams = static_cast<int> (isInstrument ? std::size (tkt::fl::kInstrumentOrder) : std::size (tkt::fl::kEffectOrder));
-    static constexpr const std::string_view* order() { return isInstrument ? tkt::fl::kInstrumentOrder : tkt::fl::kEffectOrder; }
+    static constexpr const std::string_view* order() { return isInstrument ? tkt::fl::kInstrumentOrder.data() : tkt::fl::kEffectOrder.data(); }
 
     struct Knob
     {
-        juce::AudioParameterFloat* parameter = nullptr;
+        juce::RangedAudioParameter* parameter = nullptr;
         std::atomic<bool> moved { false }, hint { false };
     };
 
@@ -297,12 +307,13 @@ private:
         int left = 0;
     };
 
-    juce::AudioParameterFloat* parameterAt (intptr_t i) const noexcept { return i >= 0 && i < kParams ? knobs_[i].parameter : nullptr; }
-    static int numberOf (const juce::AudioParameterFloat& p) noexcept
+    juce::RangedAudioParameter* parameterAt (intptr_t i) const noexcept { return i >= 0 && i < kParams ? knobs_[i].parameter : nullptr; }
+    static int numberOf (const juce::RangedAudioParameter& p) noexcept
     {
-        return juce::roundToInt (static_cast<const juce::AudioProcessorParameter&> (p).getValue() * static_cast<float> (kKnob));
+        const float v = static_cast<const juce::AudioProcessorParameter&> (p).getValue();
+        return juce::roundToInt ((p.isDiscrete() ? p.convertTo0to1 (p.convertFrom0to1 (v)) : v) * static_cast<float> (kKnob)); // a switch knows only its steps
     }
-    static juce::String valueText (const juce::AudioParameterFloat& p, float normalised)
+    static juce::String valueText (const juce::RangedAudioParameter& p, float normalised)
     {
         return (static_cast<const juce::AudioProcessorParameter&> (p).getText (normalised, 64) + " " + p.getLabel()).trim();
     }
@@ -439,14 +450,17 @@ private:
     {
         if (hostKnows_)
             return;
-        for (int i = 0; i < kParams; ++i)
-            if (knobs_[i].parameter->getParameterIndex() == index)
-            {
-                host_.OnParamChanged (HostTag, i, numberOf (*knobs_[i].parameter));
-                hint (i);
-            }
+        const int i = numbers_[static_cast<std::size_t> (index)];
+        if (i < 0)
+            return;
+        host_.OnParamChanged (HostTag, i, numberOf (*knobs_[i].parameter));
+        hint (i);
     }
-    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
+    /** An order of pedals is no parameter, so FL has to be told that there is something to save. */
+    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& details) override
+    {
+        if (details.nonParameterStateChanged) host_.Dispatcher (HostTag, FHD_SetDirty, 0, 0);
+    }
 
     /** FL's own menu for a parameter: automation clip, link to controller and so on. The window asks for it
         the way it asks a VST3 host, with getHostContext(). */
@@ -479,10 +493,8 @@ private:
 
     std::unique_ptr<juce::HostProvidedContextMenu> getContextMenuForParameter (const juce::AudioProcessorParameter* p) const override
     {
-        for (int i = 0; i < kParams; ++i)
-            if (knobs_[i].parameter == p)
-                return std::make_unique<Menu> (host_, HostTag, i);
-        return nullptr;
+        const int i = p != nullptr ? numbers_[static_cast<std::size_t> (p->getParameterIndex())] : -1;
+        return i >= 0 ? std::make_unique<Menu> (host_, HostTag, i) : nullptr;
     }
 
     //==============================================================================
@@ -515,6 +527,7 @@ private:
     TFruityPlugHost& host_;
     PluginProcessor processor_;
     Knob knobs_[kParams];
+    std::vector<int> numbers_; // FL's number for a parameter, by the processor's
     std::unique_ptr<juce::AudioProcessorEditor> editor_;
     bool hostKnows_ = false; // window thread
 

@@ -46,6 +46,20 @@ foreach(name first second)
 endforeach()
 compare(first.nocpu.json second.nocpu.json same)
 
+# Pedals that change places while it plays: again the same bytes at every block size.
+file(READ "${DATA}/neutral.preset" preset)
+file(WRITE "${WORK}/boards.preset" "${preset}\nboard: routa.1 pakkanen.1 | kaiku.1\nbass_board: paine.2 |\nped_kaiku_1_mode: 1\n")
+foreach(block 16 128 2048)
+    render(reorder${block} --preset "${WORK}/boards.preset" --block ${block} --reorder 0.5 "pakkanen.1 kaiku.1 |" --reorder-bass 0.52 "| paine.2 usva.2" --reorder 0.55 "| usva.1" --reorder 1.3 "|")
+endforeach()
+compare(reorder128.wav reorder16.wav same)
+compare(reorder128.wav reorder2048.wav same)
+compare(reorder128.string.wav first.string.wav same)
+execute_process(COMMAND "${RENDER}" --riff "${DATA}/neutral.riff" --out "${WORK}/bad.wav" --reorder 1 "routa.1" RESULT_VARIABLE result ERROR_VARIABLE message OUTPUT_QUIET)
+if(NOT result EQUAL 2 OR NOT message MATCHES "say where")
+    message(SEND_ERROR "bad board: exit ${result}, ${message}")
+endif()
+
 # Mistakes end with an exit code and a message that says where.
 file(WRITE "${WORK}/bad.riff" "format: 1\nname: B\ntype: riff\nbpm: 120\nmeter: 4/4\nbars: 1\ntuning: standard\nroot: C#1\n\n1.1.0 12 0 d 0 1 1\n")
 execute_process(COMMAND "${RENDER}" --riff "${WORK}/bad.riff" --out "${WORK}/bad.wav" RESULT_VARIABLE result ERROR_VARIABLE message)

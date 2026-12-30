@@ -35,6 +35,10 @@ static void applyPreset (Engine& engine, const Preset& preset)
 {
     for (const auto& info : paramTable())
         engine.setParam (info.param, preset.values[static_cast<std::size_t> (info.param)]);
+    for (std::size_t i = 0; i < preset.pedals.size(); ++i)
+        engine.setPedalParam (static_cast<int> (i), preset.pedals[i]);
+    engine.setBoard (BoardKind::Guitar, preset.board);
+    engine.setBoard (BoardKind::Bass, preset.bassBoard);
 }
 
 static std::vector<float> monoOf (const Audio& a)
@@ -174,9 +178,14 @@ Rendered render (Engine& engine, const Session& session, const Preset& preset, c
 
     double busy = 0, worst = 0;
     const double bpm = session.lead().bpm;
+    auto reorder = s.reorders.begin();
+    const auto due = [&] { return static_cast<std::size_t> (std::llround (reorder->seconds * s.rate)); };
     for (std::size_t at = 0; at < total;)
     {
-        const auto n = std::min (total - at, block);
+        for (; reorder != s.reorders.end() && due() <= at; ++reorder)
+            engine.setBoard (reorder->board, reorder->order);
+        auto n = std::min (total - at, block);
+        if (reorder != s.reorders.end()) n = std::min (n, due() - at); // at the same sample whatever the block size
         feed (guitar, nextGuitar, at, n, [&] (const auto& e) { engine.perform (e); });
         feed (bass, nextBass, at, n, [&] (const auto& e) { engine.performBass (e); });
 

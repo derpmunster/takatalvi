@@ -60,6 +60,8 @@ function(tkt_add_plugin target)
         COPY_PLUGIN_AFTER_BUILD FALSE)
 
     target_sources(${target} PRIVATE
+        Boards.cpp
+        Boards.h
         PluginProcessor.cpp
         PluginProcessor.h
         "${PROJECT_SOURCE_DIR}/ui/PlaceholderEditor.h")

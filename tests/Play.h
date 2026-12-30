@@ -10,7 +10,7 @@ inline void playRandomly (tkt::Engine& e, tkt::Rng& rng, int blockSize)
     for (int i = 0; i < actions; ++i)
     {
         const int note = static_cast<int> (rng.uniform() * 128);
-        switch (static_cast<int> (rng.uniform() * 12))
+        switch (static_cast<int> (rng.uniform() * 13))
         {
             case 0: case 1: case 2: e.noteOn (offset(), note, rng.uniform()); break;
             case 3: case 4:         e.noteOff (offset(), note); break;
@@ -37,6 +37,12 @@ inline void playRandomly (tkt::Engine& e, tkt::Rng& rng, int blockSize)
             case 8:  e.sustain (offset(), rng.uniform() < 0.5f); break;
             case 9:  e.modWheel (rng.uniform()); e.pitchWheel (rng.bipolar() * 200); break;
             case 10: e.bend (offset(), note, rng.bipolar() * 3000); break;
+            case 11:
+            {
+                const auto k = static_cast<std::size_t> (rng.uniform() * static_cast<float> (tkt::pedalParams().size()));
+                e.setPedalParam (static_cast<int> (k), rng.uniform() * tkt::pedalParams()[k].max());
+                break;
+            }
             default:
             {
                 const auto& p = tkt::paramTable()[static_cast<std::size_t> (rng.uniform() * tkt::kNumParams)];

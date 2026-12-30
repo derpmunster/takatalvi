@@ -1,10 +1,13 @@
 file(GLOB_RECURSE model_sources CONFIGURE_DEPENDS src/strings/*.cpp src/tone/*.cpp src/pedals/*.cpp)
 add_library(takatalvi_core STATIC
     ${model_sources}
+    src/Board.cpp
+    src/BoardText.cpp
     src/Engine.cpp
     src/Factory.cpp
     src/Hand.cpp
     src/Params.cpp
+    src/PedalParams.cpp
     src/PlaceholderString.cpp
     src/PresetText.cpp
     src/RiffText.cpp

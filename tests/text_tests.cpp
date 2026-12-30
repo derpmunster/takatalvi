@@ -1,7 +1,9 @@
 #include "Test.h"
 #include "measure/Wav.h"
+#include <tkt/BoardText.h>
 #include <tkt/PresetText.h>
 #include <tkt/RiffText.h>
+#include <set>
 
 using namespace tkt;
 
@@ -79,6 +81,36 @@ TEST ("text", "presets read parameters and refuse unknown or wild ones")
     CHECK (p.has_value() && p->values[static_cast<std::size_t> (ParamId::OutputGain)] == -6.5f);
     CHECK (! parsePreset ("format: 1\nname: A\noutput_gain: 60\nloudness: 1\n", errors));
     CHECK (errors.size() == 2 && errors[0].line == 3 && errors[1].line == 4);
+}
+
+TEST ("text", "presets read boards and pedals")
+{
+    std::vector<TextError> errors;
+    const auto p = parsePreset ("format: 1\nname: A\nboard: routa.1 pakkanen.1 | kaiku.1\nbass_board: paine.2 |\nped_routa_1_on: 0\nped_kaiku_1_mode: 1\n", errors);
+    CHECK (p.has_value() && boardText (p->board) == "routa.1 pakkanen.1 | kaiku.1" && boardText (p->bassBoard) == "paine.2 |");
+    CHECK (p.has_value() && p->pedals[static_cast<std::size_t> (findPedalParam ("ped_routa_1_on"))] == 0 && p->pedals[static_cast<std::size_t> (findPedalParam ("ped_kaiku_1_mode"))] == 1);
+    const auto plain = parsePreset ("format: 1\nname: A\nboard:\n", errors);
+    CHECK (plain.has_value() && plain->board == BoardOrder {} && plain->pedals == Preset::pedalDefaults());
+
+    CHECK (! parsePreset ("format: 1\nname: A\nboard: routa.1\n", errors) && errors.size() == 1 && errors[0].line == 3);
+    errors.clear();
+    CHECK (! parsePreset ("format: 1\nname: A\nboard: routa.1 |\nbass_board: | routa.1\n", errors) && errors.size() == 1);
+    errors.clear();
+    CHECK (! parsePreset ("format: 1\nname: A\nped_routa_1_on: 0.5\nped_routa_3_on: 1\nped_kaiku_1_mode: 9\n", errors) && errors.size() == 3);
+    for (const auto& e : errors) std::cout << "    " << describe (e, "bad.preset") << "\n";
+}
+
+TEST ("text", "the IDs of the pedals: 180, and the first and last of them")
+{
+    const auto& all = pedalParams();
+    CHECK (all.size() == 180 && all.front().id == "ped_routa_1_on" && all[90].id == "ped_routa_2_on");
+    std::set<std::string> ids;
+    for (std::size_t i = 0; i < all.size(); ++i)
+    {
+        ids.insert (all[i].id);
+        CHECK (findPedalParam (all[i].id) == static_cast<int> (i) && all[i].def >= 0 && all[i].def <= all[i].max());
+    }
+    CHECK (ids.size() == all.size());
 }
 
 TEST ("text", "parameter IDs are unique and still the published ones")

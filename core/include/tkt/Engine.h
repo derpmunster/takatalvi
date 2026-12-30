@@ -2,9 +2,11 @@
 #include "EventQueue.h"
 #include "Hand.h"
 #include "Params.h"
+#include "PedalParams.h"
 #include "Processor.h"
 #include "StringInstrument.h"
 #include "TakeHumaniser.h"
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -23,6 +25,9 @@ public:
     virtual void released (Part, std::int64_t time, const Release&) noexcept = 0;
 };
 
+class Board;
+class PedalValues;
+
 /** The whole sound. One class serves both plugins (D1).
 
     Instrument: three parts, each with its own strings, seed, chain, level and pan, and one master.
@@ -31,8 +36,11 @@ public:
 
     Effect: one guitar chain. The audio passed to process() is the input.
 
-    Only the constructor and prepare() allocate. Everything else is safe on the audio thread, and
-    must be called from one thread at a time. Offsets count from the start of the next process(). */
+    Pedals stand on a guitar board and a bass board, before and after the amp (CONTRACTS.md, "Pedals and
+    boards"). The effect has only the guitar board.
+
+    The constructor, prepare(), setBoard() and collect() allocate or free, and are not for the audio thread.
+    Everything else is safe on it, and must be called from one thread at a time. Offsets count from the start of the next process(). */
 class Engine
 {
 public:
@@ -60,6 +68,21 @@ public:
     ~Engine();
 
     void prepare (double sampleRate, int maxBlock);
+
+    /** Puts a board in another order. The new order is built here, on the calling thread, and heard a moment
+        after the next process(). May run beside process() and the other calls of the audio thread, but not
+        beside prepare(), collect() or another setBoard(). The order has to be valid (BoardText.h). */
+    void setBoard (BoardKind, const BoardOrder&);
+    /** The order that was asked for last. For the thread that calls setBoard(). */
+    BoardOrder board (BoardKind) const;
+    /** Frees the orders that are no longer played, which setBoard() does too. Same rules as setBoard(). */
+    void collect();
+    /** Until the last order asked for is the only one heard. Audio thread. */
+    bool isChanging() const noexcept;
+    using PedalFactory = std::function<std::unique_ptr<Processor> (PedalType)>;
+    /** Other pedals than makePedal()'s, for tests. Before prepare(). */
+    void setPedalFactory (PedalFactory);
+
     /** Silence, and the start of the random sequence. */
     void reset (std::uint64_t seed) noexcept;
 
@@ -67,6 +90,8 @@ public:
     void setBassTuning (const Tuning&) noexcept;
     /** In the parameter's own unit, as in Params.cpp. Clamped to its range. */
     void setParam (ParamId, float value) noexcept;
+    /** `index` is the place in pedalParams(), and `value` in that parameter's own unit. */
+    void setPedalParam (int index, float value) noexcept;
 
     // What the player does. All of it goes to the guitars, except performBass.
     void noteOn (int offset, int note, float velocity, const NoteTouch& = {}) noexcept;
@@ -92,7 +117,7 @@ public:
     struct PartSignal
     {
         const float* strings;     ///< mono, before the chain, not delayed
-        const float *l, *r;       ///< after the chain, level and pan, before the master
+        const float *l, *r;       ///< after the chain, level and pan, before the pedals after the amp and the master
     };
     PartSignal partSignal (Part) const noexcept;
     /** How late the parts are, and the whole sound. */
@@ -132,6 +157,7 @@ private:
         std::vector<float> delay;     // makes every part as late as the latest
         std::size_t delayAt = 0;
         Ramp left, right;             // level and pan together
+        Ramp panLeft, panRight;       // pan alone, for a part that goes through pedals first
     };
 
     /** Passes what a hand does on to the parts that hear it. */
@@ -149,16 +175,22 @@ private:
     std::vector<Processor*> processors() const;
     void applyParam (ParamId) noexcept;
     void applyLevels() noexcept;
-    void renderStrings (std::size_t part, int n) noexcept;
-    void processInstrument (float* l, float* r, int n, Context) noexcept;
+    void renderStrings (std::size_t part, int offset, int n) noexcept;
+    Board& boardOf (BoardKind k) const noexcept { return *boards_[static_cast<std::size_t> (k)]; }
+    void processRig (BoardKind, std::size_t first, std::size_t last, float* l, float* r, int offset, int n, const Context&) noexcept;
+    void processInstrument (float* l, float* r, int offset, int n, Context) noexcept;
     void processEffect (float* l, float* r, int n, Context) noexcept;
 
     const Mode mode_;
     Models models_;
+    std::unique_ptr<PedalValues> pedals_;
+    std::array<std::unique_ptr<Board>, 2> boards_;
     std::vector<PartState> parts_;   // three, or none in an effect
     Hand hand_, bassHand_;
     Fan guitars_ { *this, 0, 2 }, bass_ { *this, 2, 3 };
     std::vector<float> clean_;       // the input of an effect, or all strings together
+    std::vector<float> rigL_, rigR_, rigClean_; // both takes of the guitar, or the bass
+    std::array<Ramp, 2> rigLevel_;   // of the guitars and of the bass
     Ramp inputGain_, outputGain_;
     std::array<float, kNumParams> params_ {};
     PerformanceObserver* observer_ = nullptr;
