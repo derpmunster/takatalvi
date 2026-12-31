@@ -17,6 +17,9 @@ What went wrong before, how it shows, and what to do instead. Look by symptom. T
 | CI is red without a failed test | T11 |
 | A slide clicks | T12 |
 | A strum or a riff leaves a note hanging | T13 |
+| A riff or the picture stands still in FL Studio until a note comes | T14 |
+| Validation stumbles over an empty bundle, or passes without finding any | T15 |
+| Something that was taken away is back when a project is saved again | T16 |
 
 ## Sound
 
@@ -28,13 +31,15 @@ What went wrong before, how it shows, and what to do instead. Look by symptom. T
 
 **T12. A slide clicked** when the damping of the fret moved in steps: -58.5 dBFS over 9 kHz, louder than a pick. Whatever changes under a ringing string moves smoothly. Guard: `strings` test "nothing clicks beyond the pick itself".
 
-## Parameters
+## Parameters and saved projects
 
 **T4. Not every path passes a knob.** `palm_depth` did nothing to riffs (D34), and the pick position nothing when the renderer or a macro turned it. Try a new control with keys, a riff, the mouse, a macro and `--set`.
 
 **T5. A longer list moves automation.** A host stores a choice as a fraction of the list. Two moves before the release were accepted and written down (D38, D46), then amps and cabinets got spare places (D55). [What to do](playbooks/parameters.md#an-entry-in-a-list).
 
 **T6. A new cabinet in the table alone changes three old ones,** because boxes are chosen by a fraction and counted "up to Own". A new amp that is missing in `core/src/Factory.cpp` plays Clean. [The steps](playbooks/amps-and-cabinets.md).
+
+**T16. The saved state remembers.** `PluginProcessor::getStateInformation` starts from the tree that was opened last, with all its properties. What has no value now must be removed in its `save` (`state.removeProperty`), as `plugins/Riffs.cpp` does, or the old one is saved again.
 
 ## FL Studio
 
@@ -50,7 +55,7 @@ What went wrong before, how it shows, and what to do instead. Look by symptom. T
 
 **T9. A test that fails by chance is mostly the test's fault.** Strokes differ on purpose. What went wrong: one stroke compared with one other (`6f7c284`), the real mouse pointer of the Mac in the middle of a drag (`5588fde`), a fixed wait for one of JUCE's timers, a memory limit measured in one round (`c75d285`), clicks counted in two different performances (`38f3e2b`), two programs sharing a folder. Compare several, wait for the event, use folders of your own. **Keep the limit**, and say in the ledger what was found.
 
-**T10. Checks of cost fail on a busy machine:** six-string chords in `machine` read 1.7 to 2.05 % beside other work and 0.9 to 1.4 % alone, limit 1.5. Run the test alone.
+**T10. Checks of cost fail on a busy machine:** six-string chords in `machine` read 1.7 to 2.05 % beside other work and 0.9 to 1.4 % alone, limit 1.5. In `tone` "no block of an impulse cabinet is much dearer" measures time too. Run the test alone.
 
 **T11. No Mac runner.** The job is cancelled or never starts, and the run counts as failed. Read the annotation, then "Re-run failed jobs". [How](playbooks/build-and-test.md#ci).
 

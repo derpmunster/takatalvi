@@ -29,7 +29,7 @@ If spare places come to another list: `places` in its row, `max` one less than t
 
 | List | Also to change |
 | --- | --- |
-| Pickup | `PickupKind` in `Models.h`; figures in `core/src/strings/StringSpec.h` and `.cpp`; the array in `core/src/strings/Models.cpp`; `max`, `steps` and name in `Params.cpp`; which guitar is drawn (`ui/InstrumentChoice.cpp`) and its words (`describe` in `ui/PlayView.cpp`). Loops to 3 in `tests/strings_tests.cpp` |
+| Pickup | `PickupKind` in `Models.h`; figures in `core/src/strings/StringSpec.h` and `.cpp`; the array in `core/src/strings/Models.cpp`; `max`, `steps` and name in `Params.cpp`; which guitar is drawn (`ui/InstrumentChoice.cpp`) and its words (`describe` in `ui/PlayView.cpp`). Loops to 3 in `tests/strings_tests.cpp` and `tools/bench/techniques.cpp`, which has the names too |
 | Bass hand | the same with `BassHand`; anything but the pick shows the finger bass |
 | Bass amp | `BassRigKind`, `core/src/tone/Kinds.cpp`, `Factory.cpp`; equally late as the others |
 | Takes | `Engine::applyLevels`, `Engine::setTakes`; here the numbers mean one, two, four |
@@ -38,7 +38,7 @@ New kinds of strings are as loud as the first, and change with the next stroke.
 
 ## A technique (`Articulation`)
 
-Append to the enum in `core/include/tkt/Performance.h`: riffs, key switches and FL's note colors use the number. **There is no free key after Scrape:** keys 96 to 105 are the techniques in that order, and 106 and 107 strum. `Hand` has to be told another key. FL's colors 11 to 16 are plain on purpose, to bend one string of a chord (D43), so a new color takes one of them away.
+Append to the enum in `core/include/tkt/Performance.h`: riffs, key switches and FL's note colors use the number. **There is no free key after Scrape:** keys 96 to 105 are the techniques in that order, and 106 and 107 strum. 108 to 119 are kept free and do nothing. `core/src/Hand.cpp` has to be told another key, ignores keys and cuts other numbers down to Scrape (three places name it). FL's colors 11 to 16 are plain on purpose, to bend one string of a chord (D43), so a new color takes one of them away.
 
 Then: its word in `core/src/RiffText.cpp`; the strings and the machine layer; `kTechniques` in `plugins/fl/PianoRoll.h`; `ui/TabStaff.cpp`; riffs as MIDI (`core/src/play/RiffMidi.cpp`); `tools/bench/techniques.cpp`; two tables in the guide.
 

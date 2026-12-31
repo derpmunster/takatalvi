@@ -143,7 +143,7 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 - A view draws again only what has changed, and nothing at all when nothing moves. A still window costs no CPU.
 - The look is manga ink (D35). The drawing of the body stays apart from the places of strings and frets, from the hands and from what lights up, so that another look replaces one file.
 - `offerControllers (parent, model)` gives a component and all in it the menu to learn a controller; the window calls it once.
-- `InstrumentPicture` alone is the look. `InstrumentStage` has the hands and what lights up, `Strings` the places and the swing. The instrument on screen follows the parameters that make its sound and `keys_play` (`InstrumentChoice`).
+- `InstrumentPicture` alone is the look. `InstrumentStage` has the hands and what lights up, `InstrumentStrings.h` the places and the swing. The instrument on screen follows the parameters that make its sound and `keys_play` (`InstrumentChoice`).
 
 **The mouse on the strings.** The string that the button goes down on is struck alone. Once the hand crosses another, it is a strum of the chord, once for each direction, and again after a turn or a rest of 0.15 s. A click beside the strings damps what the window struck. What is let go rings until 2 s after its stroke, or as long as it was held if that is longer, and the pedal holds it. What keys, riffs or a controller take over is theirs. A fret above 24 means "as fingered, or open". The mouse and the keys play the same instrument, the one on screen.
 

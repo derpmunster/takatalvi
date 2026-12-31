@@ -13,7 +13,7 @@ Everything is original. No tab, MIDI or recording is copied, and no text names a
 | Solo | `content/solos/NAME.riff`, its chords `content/chords/NAME.riff` (D40) | `content/chords/NAME-bass.riff`, or `content/bass/NAME.riff` if it goes over that riff |
 | Pattern | from the script below, never by hand | made by the script |
 
-CMake picks them up. The Riffs view shows all but bass lines (`type: bass`) and the two `row-` patterns, which are for comparing presets. Drums are for tools and never ship. Use no hyphen in the name of a solo or its chords: what stands before the hyphen is what the bass is looked up by.
+CMake picks them up. The Riffs view shows all but bass lines (`type: bass`) and the two `row-` patterns, which are for comparing presets. Drums are for tools and never ship. Use no hyphen in the name of a solo. In `content/chords` a hyphen means "another version": `huurre-clean` takes the bass of `huurre`, because the bass is looked up by what stands before the hyphen.
 
 **A name is an ID.** Projects keep it: `kiskot` for `content/riffs`, `solos/kiskot` for the other folders (D54). Do not rename a file.
 
@@ -34,11 +34,15 @@ Then listen, with band:
 build/tools/takatalvi-render --riff R.riff --bass B.riff --drums simple --preset content/presets/instrument/vaara.preset --out out.wav --json out.json
 ```
 
+## The format
+
+A new word or header line: `core/src/RiffText.cpp` reads it (`RiffText.h` holds it), the strings or the player do it, `core/src/play/RiffMidi.cpp` writes what MIDI can say of it, `ui/TabStaff.cpp` draws it, `tools/riffs/check_riffs.py` has a reader of its own. Old files keep their meaning. A test in `text`, and the section in CONTRACTS first. Only standard tuning passes the checker, though the parser takes drop and lists of notes.
+
 ## Patterns for a preset
 
 `tools/riffs/make_patterns.py` holds all patterns as short text; its header explains the signs. Add the preset's three to `PATTERNS`, by the name of its file, which has to exist. A line of single notes gets chords too: a fifth element.
 
-**The script has no options: any call, even with `--help`, writes all of `content/patterns/` again.** So changes made there by hand are lost. Run on an unchanged script it gives the same files (checked 2026-12-31): `git diff --stat content/patterns` must show only what you meant.
+**The script has no options: any call, even with `--help`, writes all of `content/patterns/` again.** So changes made there by hand are lost. It deletes nothing: remove the files of a pattern that you took out or renamed yourself, or they go on being compiled in. Run on an unchanged script it gives the same files (checked 2026-12-31): `git diff --stat content/patterns` must show only what you meant.
 
 **Check:** the checker on each new file; `plugin` test "the riffs that come along" (needs JUCE, so CI): every entry can be read, and all but licks have a bass.
 

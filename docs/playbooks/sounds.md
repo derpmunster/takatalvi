@@ -43,7 +43,7 @@ An approved sound that changes only a little is still changed: tell the owner.
 | `cpu` after any of the three | load in blocks of 128 |
 | `tools/bench/techniques.sh levels`, or `cost` | pickups, hands and techniques |
 
-They build into `/tmp` (the last one into `build/`), and need `g++`; `proof` also needs numpy and scipy. `tools/bench/run.sh` belongs to the first study of the strings and wants recordings that are not in the repository.
+They build into `/tmp`, the last one into a `build/` that CMake has configured, and need `g++`, `make`, CMake and Ninja; `proof` also numpy and scipy. `tools/bench/notes.sh table` gives levels, decays and brightness of single notes. `tools/bench/run.sh` belongs to the first study of the strings and wants recordings that are not in the repository.
 
 ## Load
 

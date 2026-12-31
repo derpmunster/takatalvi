@@ -13,7 +13,7 @@ Takatalvi FX is built but not collected (D53). To hand it out again would be the
 
 ## The version
 
-It is written once, in `project(takatalvi VERSION ...)` in `CMakeLists.txt`. CI reads it from there.
+It is written once, in `project(takatalvi VERSION ...)` in `CMakeLists.txt`. CI reads it from there. The product's **name** is not, though the comment there says so: `installer/windows/` (three scripts), the workflow, the guide, `LICENSE.txt` and `tests/fl/StandInHost.cpp` have it too.
 
 ## The guide
 

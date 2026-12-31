@@ -4,7 +4,7 @@ A modeled nine-string metal guitar with basses, pedals, amps, cabinets, a machin
 
 **Takatalvi FX**, the same pedals and amps as an effect, is built from the same class (`plugins/PluginProcessor.h`). It is frozen: built and tested, never extended, not handed out ([D52, D53, D57](docs/DECISIONS.md)). Poljin replaces it.
 
-The owner is GitHub `derpmunster`. What is done, what is open and which branch is current: [docs/STATUS.md](docs/STATUS.md). The owner's brief is kept outside this public repository on purpose; the owner has it.
+The owner is GitHub `derpmunster`. What is done, what is open and which branch is current: [docs/STATUS.md](docs/STATUS.md). The owner has the brief; it stays out of this public repository.
 
 ## Read this for that task
 
@@ -12,12 +12,14 @@ The owner is GitHub `derpmunster`. What is done, what is open and which branch i
 | --- | --- |
 | Find your way: parts, sound path, threads, saved state, generated files | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Change what one part promises another | [docs/CONTRACTS.md](docs/CONTRACTS.md), the section of that part |
-| Build, test, validate, read a red CI run | [docs/playbooks/build-and-test.md](docs/playbooks/build-and-test.md) |
+| Build, test, add a test, validate, read a red CI run | [docs/playbooks/build-and-test.md](docs/playbooks/build-and-test.md) |
 | Add an amp or a cabinet | [docs/playbooks/amps-and-cabinets.md](docs/playbooks/amps-and-cabinets.md) |
 | Add a pedal, or a knob or mode of one | [docs/playbooks/pedals.md](docs/playbooks/pedals.md) |
 | Add a parameter, a pickup, a bass hand, a technique or another list entry | [docs/playbooks/parameters.md](docs/playbooks/parameters.md) |
 | Add or change a preset | [docs/playbooks/presets.md](docs/playbooks/presets.md) |
-| Add a riff, lick, solo or pattern | [docs/playbooks/riffs.md](docs/playbooks/riffs.md) |
+| Add a riff, lick, solo or pattern; change the riff format | [docs/playbooks/riffs.md](docs/playbooks/riffs.md) |
+| Change the window: a control, a view, the look | [docs/playbooks/window.md](docs/playbooks/window.md) |
+| Change the shells: saved projects, MIDI, FL Studio, pins, installer, what CI packs | [docs/playbooks/shells.md](docs/playbooks/shells.md) |
 | Change how something sounds; prove that nothing changed; measure load | [docs/playbooks/sounds.md](docs/playbooks/sounds.md) |
 | Hand out a test build, prepare a release | [docs/playbooks/release.md](docs/playbooks/release.md) |
 | Something is wrong | [docs/TRAPS.md](docs/TRAPS.md), by symptom |
@@ -54,7 +56,7 @@ build/tests/tkt_tests text                               # one group, here under
 TKT_ONLY="twin" build/tests/tkt_tests board              # only tests whose name has these words
 ```
 
-If only `machine` fails, at "it costs little", the computer was busy: run that test alone. This covers all sound, texts and riffs, but nothing in `plugins/` and `ui/`. For those: [build-and-test](docs/playbooks/build-and-test.md). Every push builds and tests both systems, unless the commit message has `[skip ci]`; use it for documentation only.
+If only a test of cost fails (`machine` "it costs little"), the computer was busy: run it alone. This covers all sound, texts and riffs, but nothing in `plugins/` and `ui/`. For those: [build-and-test](docs/playbooks/build-and-test.md). Every push builds and tests both systems, unless the commit message has `[skip ci]`; use it for documentation only.
 
 ## Update with your change, in the same commit
 

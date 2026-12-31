@@ -31,7 +31,7 @@ python3 tools/presets/check_presets.py --quick <name>    # without the macros
 python3 tools/presets/check_presets.py <name>            # with them
 ```
 
-   It ends with "nothing wrong" and exit code 0, or a list of faults. Limits: -12.7 LUFS within 0.5; at most -1 dBTP; at least 3.0 unlike every other of its group; each macro moves the sound by at least 1.0 and its loudness by at most 8 LU. Set loudness last, with `guitar_level` (for a bass `bass_level`). All presets take about a minute with `--quick` on two cores, and many times that without, since each macro is played at both ends. `--bands` prints the spectrum; `--wav DIR` leaves what was played in that folder. The script changes nothing in the repository.
+   It ends with "nothing wrong" and exit code 0, or a list of faults. **A name that does not exist passes too:** the line must say "1 presets, nothing wrong", not 0. Limits: -12.7 LUFS within 0.5; at most -1 dBTP, also with a macro at either end; at least 3.0 unlike every other of its group; each macro moves the sound by at least 1.0 and its loudness by at most 8 LU. Set loudness last, with `guitar_level` (for a bass `bass_level`). All presets take about a minute with `--quick` on two cores, and many times that without, since each macro is played at both ends. `--bands` prints the spectrum; `--wav DIR` leaves what was played in that folder. The script changes nothing in the repository.
 4. Three patterns that suit it, with bass ([riffs](riffs.md#patterns-for-a-preset); D48, D51).
 5. The owner listens, best in a mix and beside the others. The verdict goes into `docs/LEDGER.md` word for word.
 
@@ -46,4 +46,4 @@ The list sorts by group, then by name; `ensilumi` comes first, since it is what 
 - A change in place alters nothing in projects made with the preset: they keep their own sound and macros. It alters what the arrow keys and the list give.
 - A pattern set is named after the preset (`name:` in the file), so a new name needs `make_patterns.py` again.
 - Load, if it has many pedals or four takes: the JSON of the renderer has `cpu`.
-- Comments in five older files (`vaara`, `palo`, `jarkale`, `mursu`, `suo`) say that nobody has heard them. The owner has.
+- The first line of fifteen files still says that nobody has listened to them. The owner has heard them all.

@@ -46,7 +46,7 @@ A cabinet is a parameter of one model: the engine makes one `GuitarCabinet` for 
 
 ## Saved state
 
-An XML tree `takatalvi` with `format="1"`: every parameter by ID, `seed`, both boards as text, the riff's id, the macros as text with the preset's id and name, controllers, the own cabinet's audio. What an old project lacks gets its default. In FL Studio the same bytes stand behind `TKT1` and an int32 size.
+An XML tree `takatalvi` with `format="1"`: every parameter by ID, `seed`, both boards as text, the riff's id, the root of the strum (`strum_root`), the macros as text with the preset's id and name, controllers, the own cabinet's audio. What an old project lacks gets its default. In FL Studio the same bytes stand behind `TKT1` and an int32 size.
 
 - A board with a pedal that this version does not know is opened **empty**, not without that pedal.
 - A preset file with an unknown ID or a choice out of range is refused as a whole, and does not show in the list.
