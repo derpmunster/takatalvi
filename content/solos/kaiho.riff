@@ -1,0 +1,48 @@
+# Kaiho, "longing". A slow, singing solo over Syvänne. The idea: a line that climbs an octave and never gets to rest on the major third. Original. Written by tools/riffs/make_library.py
+format: 1
+name: Kaiho
+type: solo
+bpm: 80
+meter: 4/4
+bars: 8
+tuning: standard
+root: C#1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1
+1.1.480    4 11 d 0    0.5   0.61
+1.2.0      3 10 d 0    2     0.73 vibrato=45
+1.4.0      3 7  d 0    0.5   0.61 pull
+1.4.480    3 6  d 0    0.5   0.56
+# Bar 2
+2.1.0      3 11 d 0    1.5   0.75 bend=200 wait=0.133 over=0.320 vibrato=45
+2.2.480    3 10 d 0    0.5   0.59
+2.3.0      3 7  d 0    2     0.61 vibrato=40
+# Bar 3
+3.1.480    3 10 d 0    0.5   0.57
+3.2.0      3 11 d 0    0.5   0.61 hammer
+3.2.480    2 9  d 0    1.5   0.68 vibrato=45
+3.4.0      2 10 d 0    0.5   0.65 hammer
+3.4.480    2 9  d 0    0.5   0.59 pull
+# Bar 4
+4.1.0      2 12 d 0    1     0.73 bend=100 wait=0.133 over=0.320 vibrato=40
+4.2.0      2 10 d 0    1     0.60
+4.3.0      2 9  d 0    1     0.59
+4.4.0      2 7  d 0    0.5   0.64 pull
+4.4.480    2 6  d 0    0.5   0.58 pull
+# Bar 5
+5.1.0      1 9  d 0    2.5   0.74 vibrato=50
+5.3.480    1 10 d 0    0.5   0.59 hammer
+5.4.0      1 9  d 0    0.5   0.61 pull
+5.4.480    2 10 d 0    0.5   0.59
+# Bar 6
+6.1.0      1 12 d 0    1.5   0.75 vibrato=50
+6.2.480    1 10 d 0    0.5   0.57 pull
+6.3.0      2 13 d 0    2     0.62 vibrato=45
+# Bar 7
+7.1.0      1 10 d 0    1     0.73 vibrato=35
+7.2.0      1 13 d 0    1     0.62 hammer vibrato=40
+7.3.0      1 17 d 0    1     0.75 vibrato=45
+7.4.0      1 16 d 0    1     0.59 pull vibrato=40
+# Bar 8
+8.1.0      1 16 d 0    3     0.75 bend=100 wait=0.133 over=0.320 vibrato=60 fall=300

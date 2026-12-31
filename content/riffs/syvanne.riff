@@ -1,0 +1,64 @@
+# Syvänne, "the deep". Slow doom. The idea: the chord stays and two notes sink from it, and it is the major third that sounds wrong. Original. Written by tools/riffs/make_library.py
+format: 1
+name: Syvänne
+type: riff
+bpm: 80
+meter: 4/4
+bars: 8
+tuning: standard
+root: C#1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1
+1.1.0      9 0  d 0    3     0.67
+1.1.0      8 2  d 0    3     0.65
+1.1.0      7 2  d 0    3     0.63
+1.4.0      9 4  d 0    0.5   0.56
+1.4.480    9 1  d 0    0.5   0.54
+# Bar 2
+2.1.0      9 0  d 0    2     0.66
+2.1.0      8 2  d 0    2     0.64
+2.1.0      7 2  d 0    2     0.62
+2.3.0      9 1  d 0    2     0.59
+2.3.0      8 3  d 0    2     0.57
+2.3.0      7 3  d 0    2     0.55
+# Bar 3
+3.1.0      9 0  d 0    3     0.65
+3.1.0      8 2  d 0    3     0.63
+3.1.0      7 2  d 0    3     0.61
+3.4.0      8 3  d 0    0.5   0.54
+3.4.480    8 2  d 0    0.5   0.54
+# Bar 4
+4.1.0      9 6  d 0    2     0.70
+4.1.0      8 8  d 0    2     0.68
+4.1.0      7 8  d 0    2     0.66
+4.3.0      9 5  d 0    1     0.56 vibrato=30
+4.4.0      9 4  d 0    1     0.53 vibrato=30
+# Bar 5
+5.1.0      9 0  d 0    3     0.68
+5.1.0      8 2  d 0    3     0.66
+5.1.0      7 2  d 0    3     0.64
+5.4.0      9 4  d 0    0.5   0.56
+5.4.480    9 1  d 0    0.5   0.53
+# Bar 6
+6.1.0      8 3  d 0    2     0.70
+6.1.0      7 5  d 0    2     0.68
+6.1.0      6 5  d 0    2     0.66
+6.3.0      8 2  d 0    2     0.54
+6.3.0      7 4  d 0    2     0.52
+6.3.0      6 4  d 0    2     0.50
+# Bar 7
+7.1.0      8 8  d 0    1     0.68 vibrato=35
+7.2.0      8 7  d 0    1     0.54
+7.3.0      8 3  d 0    1     0.57
+7.4.0      8 2  d 0    1     0.57
+# Bar 8
+8.1.0      9 4  d 0    1.5   0.66
+8.1.0      8 6  d 0    1.5   0.64
+8.1.0      7 6  d 0    1.5   0.62
+8.2.480    9 3  d 0    0.5   0.51
+8.2.480    8 5  d 0    0.5   0.49
+8.2.480    7 5  d 0    0.5   0.47
+8.3.0      9 1  d 0    2     0.55
+8.3.0      8 3  d 0    2     0.53
+8.3.0      7 3  d 0    2     0.51

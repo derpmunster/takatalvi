@@ -41,6 +41,24 @@ Ninth string, sixteenths. `-` rings on, `.` is silence, `( )` is open, and bar 7
 - **Bass:** the same pitches as the ninth string, from the two lowest strings. It leaves out one of most quick pairs and never rings into a rest.
 - **Rests:** each riff's last bar has a real silence before bar 1 comes back.
 
+## The library's first batch (2026-12-31)
+
+Kept in short form in `tools/riffs/make_library.py`, which writes the riffs, their bass lines and beats, and the solos with
+the bass under them. Change them there, not in `content/`. Original, written on paper, no tab, MIDI or recording looked up.
+
+| Riff | Feel | Idea |
+| --- | --- | --- |
+| Laukka ("gallop") | 184 bpm, gallop | The melody rides on the last two beats, and the ground under it climbs |
+| Jäänmurtaja ("icebreaker") | 84 bpm, breakdown | The same blow over and over; the silence after it is never as long as you expect |
+| Nietos ("snowdrift") | 116 bpm, groove | A low call with a dead scratch in it, answered a little differently each time |
+| Pyry ("snowstorm") | 156 bpm, tremolo | One cold melody with a raised seventh; the bass has a line of its own |
+| Vino ("skew") | 148 bpm, 7/8 | Two steps and a stumble, with the tritone where the foot misses |
+| Syvänne ("the deep") | 80 bpm, slow doom | The chord stays, two notes sink from it, and the major third sounds wrong |
+| Naulain ("nail gun") | 132 bpm, chugs | Threes over a bar of four, until the bar runs out |
+| Viima ("cold wind") | 200 bpm, straight | A melody over the open eighth string turns into wide chords. The only one at home on F# |
+
+Solos: Kaiho ("longing"), slow, over Syvänne, and Viilto ("slash"), fast, over Laukka played twice.
+
 ## Drum files
 
 `content/drums/NAME.drums` follows the renderer's pattern format (`bar.beat.tick drum velocity`), plus `crash`,

@@ -246,3 +246,12 @@ All 15 items of the round are "good", without a word: Suo, Mursu, Kelo, Rakka, P
 The stand-in FL Studio failed once on Windows: "Mod Y is the picking position" compared one stroke near the bridge with one near the neck, 18.6 and 18.2 % of the sound high up, where the run before had 22.6 and 17.2. The strokes are different every time. It compares eight of each now, with the same limit, and also says which way round they have to be.
 
 Another check of the same host failed once on Linux: the pitch of the bass's lowest note, through a driven amp. In 180 tries one reading was 26 cents off and one 19, the rest within 7. It takes the middle one of three readings now, with the same limit of 20 cents: in 240 tries one was 17 off, the rest within 6.
+
+### The library's first batch (2026-12-31)
+
+| What | Found |
+| --- | --- |
+| 8 riffs, their bass lines and beats, 2 solos: `check_riffs.py` | all pass. The first drafts did not: most did not lead back to bar 1, four had shifts too fast for the hand, and Pyry's bass had a seventh against the guitar |
+| Likeness between riffs, mean of rhythm and melody, 0 to 1 | the closest new pair is Kiskot and Laukka, 0.30. The closest pair before was Kiskot and Murtuma, 0.31 |
+| Bass check changed | it knew only basses under the ninth string. Under a higher string the bass has to play the same note octaves lower, and a bass with a line of its own must not grate (no second, seventh or tritone) against the guitar's lowest note. On the ninth string it is as strict as before |
+| Heard by a person | no. On round five of the listening page |

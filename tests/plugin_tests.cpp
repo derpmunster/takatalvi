@@ -725,25 +725,27 @@ TEST ("plugin", "the riffs that come along, chosen, played by a key below the gu
     }
     const auto many = [] (const char* kind) { return std::count_if (Riffs::all().begin(), Riffs::all().end(), [&] (const auto& e) { return e.kind == kind; }); };
     CHECK (many ("") >= 3 && many ("pattern") >= 24 && many ("chords") >= 7 && many ("lick") >= 4 && many ("solo") >= 4);
-    CHECK (Riffs::all()[0].id == "kiskot" && Riffs::all()[1].id == "murtuma"); // whole riffs first, and named as in saved projects
+    const auto at = [] (const char* id) { return static_cast<int> (std::find_if (Riffs::all().begin(), Riffs::all().end(), [&] (const auto& e) { return e.id == id; }) - Riffs::all().begin()); };
+    const auto wholes = static_cast<int> (many ("")), murtuma = at ("murtuma");
+    CHECK (at ("kiskot") < wholes && murtuma < wholes && at ("routanousu") < wholes); // whole riffs first, and named as in saved projects
     Player a, b;
     auto& riffs = a.p.riffs();
     CHECK (riffs.available() == isInstrument && riffs.chosen() == -1);
-    riffs.choose (1);
+    riffs.choose (murtuma);
     if (! isInstrument) { CHECK (riffs.chosen() == -1); return; }
-    CHECK (riffs.chosen() == 1);
+    CHECK (riffs.chosen() == murtuma);
     riffs.choose (static_cast<int> (Riffs::all().size()));
-    CHECK (riffs.chosen() == 1);
+    CHECK (riffs.chosen() == murtuma);
     Strokes strokes;
     a.p.engine().setObserver (&strokes);
     a.run (400, { juce::MidiMessage::noteOn (1, tkt::Engine::kRiffHome, 1.0f) });
-    std::cout << "    strokes in 2 s of " << Riffs::all()[1].id << ": " << strokes.guitar << " of the guitar, " << strokes.bass << " of the bass\n";
+    std::cout << "    strokes in 2 s of " << "murtuma" << ": " << strokes.guitar << " of the guitar, " << strokes.bass << " of the bass\n";
     CHECK ((strokes.guitar > 0) == (riffs.position() >= 0) && (strokes.guitar > 0) == (strokes.bass > 0)); // none from a riff player that is a stand-in
     a.run (20, { juce::MidiMessage::noteOff (1, tkt::Engine::kRiffHome) });
     CHECK (riffs.position() < 0);
 
     open (b.p, stateOf (a.p));
-    CHECK (b.p.riffs().chosen() == 1);
+    CHECK (b.p.riffs().chosen() == murtuma);
     riffs.choose (-1);
     open (b.p, stateOf (a.p));
     CHECK (b.p.riffs().chosen() == -1);
@@ -761,7 +763,7 @@ TEST ("plugin", "the riffs that come along, chosen, played by a key below the gu
     CHECK (level (a.run (300), 60000) < -80);
 
     // The window's button. The key is let go also when the audio thread has stood still and there was no room for it.
-    riffs.choose (1);
+    riffs.choose (murtuma);
     riffs.hold (true);
     a.run (20);
     CHECK (riffs.position() >= 0);

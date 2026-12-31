@@ -299,13 +299,25 @@ def check_bass(riff, bass):
     out = []
     if (riff.head['bpm'], riff.head['meter'], riff.bars) != (bass.head['bpm'], bass.head['meter'], bass.bars):
         out.append('tempo, metre or bars differ from the riff')
-    ninth = {round(n.start, 4): n for n in riff.notes if n.string == 9}
+    # The ninth string is in the bass's own octave; under a higher string the bass plays the same note octaves lower.
+    # A bass with "a line of its own" (its first line says so) may choose another note of the chord.
+    own_line = 'a line of its own' in bass.path.read_text(encoding='utf-8').split('\n', 1)[0]
+    lowest = {}
+    for n in riff.notes:
+        at = round(n.start, 4)
+        if at not in lowest or riff.pitch(n) < riff.pitch(lowest[at]):
+            lowest[at] = n
     for n in bass.notes:
-        g = ninth.get(round(n.start, 4))
+        g = lowest.get(round(n.start, 4))
         if g is None:
-            out.append(f'line {n.line}: the ninth string has no stroke here')
-        elif riff.pitch(g) != bass.pitch(n):
-            out.append(f'line {n.line}: {bass.pitch(n) - riff.pitch(g):+d} semitones from the ninth string')
+            out.append(f'line {n.line}: the guitar has no stroke here')
+            continue
+        apart = bass.pitch(n) - riff.pitch(g)
+        if own_line:
+            if apart > 0 or -apart % 12 in (1, 2, 6, 10, 11):
+                out.append(f'line {n.line}: {apart:+d} semitones from the guitar grates')
+        elif apart if g.string == 9 and riff.pitch(g) <= 36 else apart > 0 or apart % 12:
+            out.append(f'line {n.line}: {apart:+d} semitones from the lowest note of the guitar')
     # Where the guitar stops, the bass must not fill the hole.
     ends = [(n.start, n.start + n.length) for n in riff.notes]
     for n in bass.notes:
@@ -315,7 +327,7 @@ def check_bass(riff, bass):
                 out.append(f'line {n.line}: rings on into a rest of the guitar')
                 break
             t += 0.25 * bass.unit / 16
-    return out, 1 - len(bass.notes) / len(ninth)
+    return out, 1 - len(bass.notes) / len(lowest)
 
 
 def check_drums(riff, path):
@@ -429,7 +441,7 @@ def main():
         ok &= report(bass)
         faults, fewer = check_bass(riff, bass)
         ok &= not faults
-        print(f'  {"ok  " if not faults else "FAIL"} unison with the ninth string, {fewer:.0%} fewer notes' + ''.join(f'\n         {f}' for f in faults))
+        print(f'  {"ok  " if not faults else "FAIL"} in step with the lowest note of the guitar, {fewer:.0%} fewer notes' + ''.join(f'\n         {f}' for f in faults))
         if a.render:
             ok &= render(a.render, bass)
         faults, together = check_drums(riff, ROOT / 'content/drums' / f'{path.stem}.drums')
