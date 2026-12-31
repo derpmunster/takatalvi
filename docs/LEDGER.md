@@ -1,6 +1,21 @@
 # Sound ledger
 
-One entry per change of sound: what should move, what must not, before, after, kept or dropped. The owner's words are copied exactly.
+One entry per change of sound: what should move, what must not, before, after, kept or dropped. The owner's words are copied exactly. New entries go at the end.
+
+History, never required reading. Each entry holds for its day: "nobody has heard it yet" in an older one was overtaken by the listening rounds below it. What was decided is in [DECISIONS.md](DECISIONS.md).
+
+| Looking for | Entry |
+| --- | --- |
+| First levels, tuning, load, the two takes | 2026-12-29: first real chain |
+| Pedals: levels, latency, load, known limits, what to listen for | 14 pedals and the two boards |
+| Ticks on hard strokes | a digital tick on hard strokes |
+| Amps, cabinets, machine layer; an amp changed under a ringing note | phase 3, the first parts joined |
+| Cost of drawing, random mouse and key events | phase 3 in the window |
+| Presets in numbers; tests that failed by chance; faults only a Mac has | presets and the keys of the bass; the first batch of presets |
+| The owner on the look | Listening point 2 |
+| The owner on sounds, preset by preset | the first round, then rounds two, three and four |
+| Bends, slides, vibratos of real players; mud | round three |
+| Riffs sent to the piano roll | riffs in FL Studio's piano roll |
 
 ## 2026-12-29: first real chain (seed 1, 48 kHz, defaults), measured only
 
