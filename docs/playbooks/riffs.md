@@ -1,0 +1,52 @@
+# Add a riff, lick, solo or pattern
+
+Read this for anything in `content/` that is played. The text format is in [CONTRACTS](../CONTRACTS.md), "Riff text files" and "The finger"; why the first riffs are as they are, and the rules for palms and accents, in [RIFF-NOTES](../RIFF-NOTES.md).
+
+Everything is original. No tab, MIDI or recording is copied, and no text names an artist or a song.
+
+## What needs what
+
+| Kind | Files | Bass |
+| --- | --- | --- |
+| Whole riff | `content/riffs/NAME.riff`, and a beat `content/drums/NAME.drums` | `content/bass/NAME.riff`, required |
+| Lick | `content/licks/NAME.riff` | none: a lick has none |
+| Solo | `content/solos/NAME.riff`, its chords `content/chords/NAME.riff` (D40) | `content/chords/NAME-bass.riff`, or `content/bass/NAME.riff` if it goes over that riff |
+| Pattern | from the script below, never by hand | made by the script |
+
+CMake picks them up. The Riffs view shows all but bass lines (`type: bass`) and the two `row-` patterns, which are for comparing presets. Drums are for tools and never ship. Use no hyphen in the name of a solo or its chords: what stands before the hyphen is what the bass is looked up by.
+
+**A name is an ID.** Projects keep it: `kiskot` for `content/riffs`, `solos/kiskot` for the other folders (D54). Do not rename a file.
+
+## Check that hands can play it
+
+```sh
+python3 tools/riffs/check_riffs.py content/solos/kiskot.riff  # these files; ends with ALL PASS
+python3 tools/riffs/check_riffs.py                            # all whole riffs, each with its bass and beat
+python3 tools/riffs/check_riffs.py --render build/tools/takatalvi-render FILE    # also parses and renders it
+python3 tools/riffs/check_riffs.py --self-test                # does the checker still catch faults?
+```
+
+Under a second without `--render`; it writes nothing. Without file names it looks at `content/riffs`, `content/bass` and `content/drums` only, so licks, solos, chords and patterns have to be named. It takes no `.drums` file by name. The limits for hands are at the top of the script. The renderer accepts riffs that no hand can play, so this script is the only guard against them.
+
+Then listen, with band:
+
+```sh
+build/tools/takatalvi-render --riff R.riff --bass B.riff --drums simple --preset content/presets/instrument/vaara.preset --out out.wav --json out.json
+```
+
+## Patterns for a preset
+
+`tools/riffs/make_patterns.py` holds all patterns as short text; its header explains the signs. Add the preset's three to `PATTERNS`, by the name of its file, which has to exist. A line of single notes gets chords too: a fifth element.
+
+**The script has no options: any call, even with `--help`, writes all of `content/patterns/` again.** So changes made there by hand are lost. Run on an unchanged script it gives the same files (checked 2026-12-31): `git diff --stat content/patterns` must show only what you meant.
+
+**Check:** the checker on each new file; `plugin` test "the riffs that come along" (needs JUCE, so CI): every entry can be read, and all but licks have a bass.
+
+## A complete answer or change also covers
+
+- That same test expects `kiskot` and `murtuma` to be the first two entries, and whole riffs are sorted by name. A new one that sorts before them breaks the test, not projects.
+- The lists `kRiffs` in `tests/riffmidi_tests.cpp` and `tests/riffplayer_tests.cpp` name the riffs tested as MIDI and in every key: add a whole riff there.
+- As MIDI and in FL Studio's piano roll a riff loses waits, slow bends, vibrato widths and falls, and in the piano roll the bend.
+- Long notes: a finger does something. Bends, slides and vibratos follow players, not smooth curves (D45, D49).
+- `tests/data/` and `tools/presets/riffs/` are for measuring: never change them for a sound you like.
+- The owner's ears, and the words into the [ledger](../LEDGER.md).
