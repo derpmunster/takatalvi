@@ -28,6 +28,8 @@ The owner is GitHub `derpmunster`. What is done, what is open and which branch i
 
 ## Rules that must hold
 
+**A request against one of these rules,** the owner's too: say what would be lost, offer a safe way, and go on only after a second yes. (Owner, 2026-12-31.)
+
 Until the first public release, the IDs, numbers and order in rules 1 to 3 may still move if there is a good reason, and **every move is written in `docs/DECISIONS.md`** with what it does to projects from test builds; from that release on they are frozen (owner, 2026-12-31, D58). "No test" means that only you can catch the mistake.
 
 1. **Text IDs of parameters, knobs and pedals are never changed or reused.** Projects, presets and controller files name them, also with old spelling (`ped_revontuli_1_colour`). Guards: `text` test "parameter IDs are unique", `plugin` test "every parameter has its permanent number".
@@ -70,13 +72,13 @@ If only a test of cost fails (`machine` "it costs little"), the computer was bus
 | A mistake that cost time | `docs/TRAPS.md` |
 | Something finished, opened or answered | `docs/STATUS.md` |
 
-Then run `python3 tools/check_docs.py`: it finds dead paths, missing symbols and tests, and files over their limit, in a second.
+Then run `python3 tools/check_docs.py`.
 
 ## Relatives
 
 Code is shared by copying, and fixes are carried over by hand (owner, 2026-12-31, D60). Name in your report to the owner what a fix here may concern there. Work in the other repository only if your task says so.
 
-- **Poljin** (repository `derpmunster/afax`, folder `poljin/`, on a branch of its own) took 46 files of `core/`, unedited: all pedals, amps, cabinets and what they include. It may take a newer commit until its first release and never pushes here. Its IDs and first modes are meant to be the same as ours.
+- **Poljin** (repository `derpmunster/afax`, folder `poljin/`) took 46 files of `core/`, unedited: all pedals, amps, cabinets and what they include. Its 1.0.0 froze that copy. Its first modes sound the same as ours.
 - **TapparSAW**: laws of the string model came from it, and have gone their own way. The Windows installer did too and is still nearly the same: a fix to one may fit the other.
 
 Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#shared-code).
