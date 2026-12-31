@@ -42,7 +42,7 @@ Image-Line's SDK for them, which is not open source, into `third_party/flsdk/`, 
 | Windows | `C:\Program Files\Image-Line\FL Studio <version>\Plugins\Fruity\Generators\` |
 | macOS | `FL Studio <version>.app/Contents/Resources/FL/Plugins/Fruity/Generators/` |
 
-Close FL Studio first. Afterwards choose Options > Manage plugins > Find installed plugins in it. macOS may refuse
+Close FL Studio first. Then choose Options > Manage plugins > Find installed plugins in it. macOS may refuse
 to let anything change FL Studio (System Settings > Privacy & Security > App Management). In the piano roll, slide notes slide the string, Mod X is the
 palm (left opens, right mutes) and Mod Y is the picking position (left is the bridge, right is the neck).
 

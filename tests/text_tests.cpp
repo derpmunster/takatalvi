@@ -266,6 +266,33 @@ TEST ("text", "the IDs of the pedals: 180, and the first and last of them")
     CHECK (ids.size() == all.size());
 }
 
+TEST ("text", "names and hints are in US English, and the IDs keep the spelling they were saved with")
+{
+    std::vector<std::string> shown;
+    for (const auto& p : paramTable())
+    {
+        shown.emplace_back (p.name);
+        for (const auto c : p.choices) shown.emplace_back (c);
+    }
+    for (const auto& p : pedalParams())
+    {
+        shown.emplace_back (p.name);
+        shown.emplace_back (pedalInfo (p.pedal.type).job);
+        for (const auto m : pedalInfo (p.pedal.type).modes) shown.emplace_back (m);
+    }
+    for (const auto& s : shown)
+        for (const auto* british : { "olour", "qualis", "etre", "entre", "avour", "ehaviour", "Grey", "grey", "odelled", "icence" })
+        {
+            if (s.find (british) != std::string::npos) std::cout << "    '" << s << "' has '" << british << "' in it\n";
+            CHECK (s.find (british) == std::string::npos);
+        }
+    for (const auto* id : { "ped_revontuli_1_colour", "ped_revontuli_2_colour" }) // PERMANENT
+    {
+        const int i = findPedalParam (id);
+        CHECK (i >= 0 && std::string (pedalParams()[static_cast<std::size_t> (std::max (i, 0))].name).ends_with ("Color"));
+    }
+}
+
 TEST ("text", "parameter IDs are unique and still the published ones")
 {
     std::string all;
