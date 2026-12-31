@@ -159,7 +159,8 @@ void MixView::add (int row, const juce::String& name, std::initializer_list<cons
         const auto full = parameter->getName (64), brief = shortName (full, name), spoken = brief == name ? name : name + " " + brief;
         if (dynamic_cast<juce::AudioParameterChoice*> (parameter) != nullptr)
         {
-            group.choices.push_back (std::make_unique<Choice> (*parameter, brief == name ? juce::String() : brief, spoken));
+            const auto* info = tkt::findParam (id);
+            group.choices.push_back (std::make_unique<Choice> (*parameter, brief == name ? juce::String() : brief, spoken, info != nullptr ? info->steps : parameter->getAllValueStrings().size()));
             show (*group.choices.back());
         }
         else

@@ -4,7 +4,7 @@
 #include <memory>
 #include <mutex>
 
-/** The user's own recording of a cabinet, which `cab_model` has as its last choice. The project keeps the audio
+/** The user's own recording of a cabinet, which `cab_model` has at kOwnCabinet. The project keeps the audio
     itself, so that it opens on another computer, in 24 bits, and what is heard is made from what is kept.
 
     Not for the audio thread. Sends a change message when there is another one. */

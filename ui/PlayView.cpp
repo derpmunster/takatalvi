@@ -125,7 +125,7 @@ PlayView::PlayView (juce::AudioProcessor& p, PlayModel& m, PresetModel* presets)
     }
 
     lightning_ = std::make_unique<Switch> ("Lightning", juce::String(), nullptr);
-    lightning_->setDescription ("Lightning and lines of speed round the instrument while it plays");
+    lightning_->setDescription ("Lightning and lines of speed around the instrument while it plays");
     lightning_->setToggleState (lightningWanted(), juce::dontSendNotification);
     lightning_->onClick = [this] { stage_.setLightning (lightningWanted() = lightning_->getToggleState()); };
     stage_.setLightning (lightningWanted());

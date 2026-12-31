@@ -117,7 +117,7 @@ public:
     void setBoard (BoardKind, const BoardOrder&);
     /** The order that was asked for last. For the thread that calls setBoard(). */
     BoardOrder board (BoardKind) const;
-    /** The user's own cabinet, which `cab_model` has as its last choice. Heard a moment after the next process().
+    /** The user's own cabinet, which plays while `cab_model` is kOwnCabinet. Heard a moment after the next process().
         Without one, or with an empty one, the closed four stands in. Same rules as setBoard(). */
     void setOwnCabinet (const Impulse&);
 

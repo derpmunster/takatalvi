@@ -21,7 +21,7 @@ OTHER LIABILITY ARISING FROM THE USE OF THIS SOFTWARE.
 
 Third-party components
 ----------------------
-  * JUCE (https://juce.com) - used under the JUCE 9 Starter licence.
+  * JUCE (https://juce.com) - used under the JUCE 9 Starter license.
   * VST is a registered trademark of Steinberg Media Technologies GmbH.
     The VST 3 SDK is licensed under the MIT license.
   * The string model (core/src/strings) and the Windows installer

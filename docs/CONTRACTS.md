@@ -95,8 +95,8 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 | `guitar_pickup` | tight, thick, clear | 0 |
 | `guitar_takes` | one, two, four | 1 |
 | `guitar_touch` | 0 to 1 | 0 |
-| `amp_model` | clean, crunch, modern, industrial | 3 |
-| `cab_model` | closed four, open two, boxy, old four, fifteens, own | 0 |
+| `amp_model` | clean 0, crunch 1, modern 2, industrial 3; 4 to 15 spare | 3 |
+| `cab_model` | closed four 0, open two 1, boxy 2, old four 3, fifteens 4, own 5; 6 to 15 spare | 0 |
 | `strum_mode` | off, on | 0 |
 | `bass_hand` | pick, finger, slap | 0 |
 | `bass_amp` | clean, driven | 1 |
@@ -106,6 +106,11 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 | `machine_level`, `_sine`, `_saw`, `_noise`, `_octave`, `_decay`, `_tone` | 0 to 1; `_octave` down, as played, up | 0, 0.5, 0.5, 0.2, 0, 0.5, 0.5 |
 
 `amp_model` and `cab_model` are in the effect too. `ParamInfo` gets `steps` (0 for a knob) and the names of the choices.
+
+**Spare places** (D55). `amp_model` and `cab_model` have 16 places in a host (`ParamInfo::places`), so that a new amp or cabinet moves no automation. `steps` is how many there are now.
+- A new one takes the first spare place, after "Own" too: "Own" stays 5. `steps` goes up by one, `places` and the range never change.
+- A spare place sounds like the parameter's default (`settled()`). The window does not offer it and lights the default instead. A controller's way ends at the last real choice, and a preset that names a spare place is an error.
+- Only the host's own lists show them, as "Spare 5" and so on.
 
 **One take.** A single player in the middle, as loud as two. The second take plays on unheard.
 

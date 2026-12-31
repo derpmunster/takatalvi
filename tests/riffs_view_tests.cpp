@@ -218,7 +218,9 @@ TEST ("views", "the Mix view has every choice and knob that is on no pedal, in t
         if (choice != nullptr)
         {
             ++choices;
-            CHECK (choice->names() == p->getAllValueStrings() && choice->names().size() >= 2 && choice->names().size() <= tkt::kMaxChoices);
+            auto offered = p->getAllValueStrings(); // without the spare places
+            offered.removeRange (tkt::findParam (p->paramID.toStdString())->steps, offered.size());
+            CHECK (choice->names() == offered && choice->names().size() >= 2 && choice->names().size() <= tkt::kMaxChoices);
         }
         knobs += knob != nullptr;
         const auto& title = knob != nullptr ? knob->getTitle() : choice != nullptr ? choice->getTitle() : juce::String();
@@ -267,6 +269,9 @@ TEST ("views", "a choice: a click, the keys, reset, and what a screen reader hea
     CHECK (cab.chosen() == 2);
     cab.mouseDown (mouse (cab, { cab.getWidth() - 1, 3 }, { cab.getWidth() - 1, 3 }));
     CHECK (cab.chosen() == cab.names().size() - 1);
+    r.set ("cab_model", 12); // a spare place, which only a host can choose: what is heard is lit
+    CHECK (cab.chosen() == 0 && r.p.presets().now().values[static_cast<std::size_t> (tkt::ParamId::CabModel)] == 0.0f);
+    CHECK (cab.keyPressed (right) && juce::exactlyEqual (r.value ("cab_model"), 1.0f));
     cab.reset();
     CHECK (cab.chosen() == 0);
     r.p.removeListener (&host);

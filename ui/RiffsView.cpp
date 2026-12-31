@@ -58,7 +58,7 @@ RiffsView::RiffsView (RiffModel& m) : model_ (m), save_ (text (m.hasPianoRoll() 
 
     search_.setTitle ("Search riffs");
     search_.setFont (font (14.0f));
-    search_.setTextToShowWhenEmpty ("Name, kind, tempo or metre", colours::faint);
+    search_.setTextToShowWhenEmpty ("Name, kind, tempo or meter", colours::faint);
     search_.setIndents (10, 0);
     search_.setJustification (juce::Justification::centredLeft);
     search_.setColour (juce::TextEditor::textColourId, colours::frost);

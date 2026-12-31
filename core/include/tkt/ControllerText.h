@@ -28,7 +28,8 @@ struct ControllerTie
 /** Above are the channel's own messages: all notes off and the like. */
 inline constexpr int kLastController = 119;
 
-/** What the parameter can be, and what it is if nobody touches it. `steps` 0 is a knob. Nothing if there is no such ID. */
+/** What the parameter can be, and what it is if nobody touches it. `steps` 0 is a knob. A choice ends at the
+    last one that there is, so that a controller spends none of its way on spare places. Nothing if there is no such ID. */
 struct ParameterRange { float min = 0, max = 1, def = 0; int steps = 0; };
 std::optional<ParameterRange> parameterRange (std::string_view id);
 /** Over the whole range. The ID has to exist. */
