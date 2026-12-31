@@ -75,6 +75,6 @@ Then run `python3 tools/check_docs.py`: it finds dead paths, missing symbols and
 Code is shared by copying, and fixes are carried over by hand (owner, 2026-12-31, D60). Name in your report to the owner what a fix here may concern there. Work in the other repository only if your task says so.
 
 - **Poljin** (repository `derpmunster/afax`, folder `poljin/`, on a branch of its own) took 46 files of `core/`, unedited: all pedals, amps, cabinets and what they include. It may take a newer commit until its first release and never pushes here. Its IDs and first modes are meant to be the same as ours.
-- **TapparSAW**: laws of the string model and the Windows installer came from it. Both have gone their own ways since.
+- **TapparSAW**: laws of the string model came from it, and have gone their own way. The Windows installer did too and is still nearly the same: a fix to one may fit the other.
 
 Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#shared-code).

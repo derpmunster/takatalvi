@@ -66,6 +66,7 @@ An XML tree `takatalvi` with `format="1"`: every parameter by ID, `seed`, both b
 | --- | --- | --- |
 | Poljin, its folder `poljin/takatalvi/` | 46 files of `core/`, unedited, from commit `38f3e2b`: pedals, amps, cabinets, bass rigs, gate and the headers they include. Its script `poljin/tools/sync-takatalvi.sh` copies them; a test there compares hashes | Changed here since: `Models.h`, `Performance.h`, `StringInstrument.h` in `core/include/tkt/`, `core/src/tone/GuitarCabinet.cpp` (two more cabinets) and `core/src/pedals/Table.cpp` (names in US English). No pedal's and no amp's sound |
 | Poljin, its own folders | Board, parts of the shell and the window, copied and then changed | Fixes are carried by hand, both ways |
-| TapparSAW | Laws of the palm, the pickup and the scrape in `core/src/strings/ModelledStrings.cpp`; the Windows installer (D44) | Nothing has to stay the same. Its license notice stays in the file and in `LICENSE.txt` |
+| TapparSAW | Laws of the palm, the pickup and the scrape in `core/src/strings/ModelledStrings.cpp`, from its commit `238310f`; the idea of the clean bottom in `core/src/tone/DrivenBassRig.cpp` | Nothing has to stay the same. Its license notice stays in the file and in `LICENSE.txt` |
+| TapparSAW, `installer/windows/` | `setup.iss`, `test.ps1`, and `screenshots.ps1` (pictures.ps1 there), copied on 2026-12-30 (D44) | Nine in ten longer lines of `setup.iss` are the same: look there after a fix here, and the other way round. NiilBongo has these files too |
 
 To see what has changed in a file since Poljin's copy: `git diff 38f3e2b HEAD -- core/src/pedals core/src/tone core/include/tkt`.
