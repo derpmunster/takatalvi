@@ -1,5 +1,7 @@
 # The string engine: what TapparSAW teaches, and what to build
 
+> History, 2026-12-29. Its recommendation was followed: the strings are built as a bank of partials (D16). Read it only before you change how strings are modeled.
+
 Written for the engineer who builds the Takatalvi strings. Nobody has listened to anything here. Every number is marked:
 **[M]** measured in this study, **[E]** estimated or calculated, **[Q]** quoted from TapparSAW's own notes and not checked again.
 

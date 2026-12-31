@@ -1,7 +1,10 @@
 # Takatalvi
 
-A 9-string metal guitar plugin. Start with
-`docs/STATUS.md`. In development: nothing has been released yet. Freeware, see `LICENSE.txt`.
+A 9-string metal guitar plugin. In development: nothing has been released yet. Freeware, see `LICENSE.txt`.
+The owner's projects are at https://eetusalin.fi. This file is for those who build it from source. Agents start with
+`CLAUDE.md`, and what is done and open stands in `docs/STATUS.md`.
+
+The effects version, Takatalvi FX, is no longer developed. It is built and tested, but not handed out.
 
 ## Build and run
 
@@ -24,7 +27,7 @@ A listening package (the riff alone, with bass, and with drums, equally loud):
 | Option | Use |
 | --- | --- |
 | `-DFETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE` | A JUCE clone you already have, at the pinned commit |
-| `-DTKT_BUILD_PLUGINS=OFF` | Sound engine, renderer and tests only. No JUCE, builds in seconds |
+| `-DTKT_BUILD_PLUGINS=OFF` | Sound engine, renderer and tests only. No JUCE, builds in a few minutes |
 
 The plugins are in `build/plugins/*_artefacts/Release/`. Validate them with
 [pluginval](https://github.com/Tracktion/pluginval) 1.0.4:
