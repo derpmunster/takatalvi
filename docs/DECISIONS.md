@@ -16,6 +16,7 @@ D1 to D11 are in the owner's brief, which is not in this repository (see [STATUS
 | IDs, numbers, order, language | D38, D46, D54, D55, D56, D58 |
 | Takatalvi FX and the other products | D52, D53, D57, D60 |
 | Release and website | D59, D61 |
+| Over | D30 |
 
 | ID | Date | Decision | Why |
 | --- | --- | --- | --- |

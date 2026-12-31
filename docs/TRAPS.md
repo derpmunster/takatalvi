@@ -50,7 +50,7 @@ What went wrong before, how it shows, and what to do instead. Look by symptom. T
 
 **T9. A test that fails by chance is mostly the test's fault.** Strokes differ on purpose. What went wrong: one stroke compared with one other (`6f7c284`), the real mouse pointer of the Mac in the middle of a drag (`5588fde`), a fixed wait for one of JUCE's timers, a memory limit measured in one round (`c75d285`), clicks counted in two different performances (`38f3e2b`), two programs sharing a folder. Compare several, wait for the event, use folders of your own. **Keep the limit**, and say in the ledger what was found.
 
-**T10. Checks of cost fail on a busy machine:** six-string chords in `machine` read 1.75 to 2.05 % beside other work and 0.9 to 1.4 % alone, limit 1.5. Run the test alone.
+**T10. Checks of cost fail on a busy machine:** six-string chords in `machine` read 1.7 to 2.05 % beside other work and 0.9 to 1.4 % alone, limit 1.5. Run the test alone.
 
 **T11. No Mac runner.** The job is cancelled or never starts, and the run counts as failed. Read the annotation, then "Re-run failed jobs". [How](playbooks/build-and-test.md#ci).
 
