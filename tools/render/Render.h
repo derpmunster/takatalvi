@@ -44,7 +44,7 @@ struct RenderSettings
     double drumLevel = -3.0;     ///< loudness of the drums against everything else, in LU
     std::vector<Reorder> reorders {}; ///< in the order of their times
     std::vector<Turn> turns {};       ///< so are these
-    std::optional<Impulse> cabinet {}; ///< the user's own, which cab_model has as its last choice
+    std::optional<Impulse> cabinet {}; ///< the user's own, which cab_model has at kOwnCabinet
 };
 
 struct PlayedEvent { std::int64_t time = 0; bool isRelease = false; Stroke stroke; };

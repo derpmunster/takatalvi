@@ -30,6 +30,7 @@ static std::unique_ptr<juce::RangedAudioParameter> createParameter (const tkt::P
     {
         juce::StringArray names;
         for (int i = 0; i < p.steps; ++i) names.add (text (p.choices[static_cast<std::size_t> (i)]));
+        for (int i = p.steps; i < p.places; ++i) names.add ("Spare " + juce::String (i + 1)); // only in the host's own lists
         return std::make_unique<juce::AudioParameterChoice> (id, text (p.name), names, static_cast<int> (p.def));
     }
     return std::make_unique<juce::AudioParameterFloat> (id, text (p.name), juce::NormalisableRange<float> (p.min, p.max), p.def,

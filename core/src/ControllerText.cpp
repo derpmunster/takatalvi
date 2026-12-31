@@ -11,7 +11,7 @@ namespace tkt {
 std::optional<ParameterRange> parameterRange (std::string_view id)
 {
     if (const auto* info = findParam (id))
-        return ParameterRange { info->min, info->max, info->def, info->steps };
+        return ParameterRange { info->min, info->steps > 0 ? static_cast<float> (info->steps - 1) : info->max, info->def, info->steps }; // no spare places
     if (const int i = findPedalParam (id); i >= 0)
     {
         const auto& p = pedalParams()[static_cast<std::size_t> (i)];

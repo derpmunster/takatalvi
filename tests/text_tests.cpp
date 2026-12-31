@@ -8,6 +8,7 @@
 #include <tkt/Rng.h>
 #include <algorithm>
 #include <set>
+#include <tuple>
 
 using namespace tkt;
 
@@ -205,10 +206,30 @@ TEST ("text", "every choice has as many names as steps, and its default is one o
     {
         if (p.steps == 0) { CHECK (p.choices[0].empty()); continue; }
         ++choices;
-        CHECK (p.steps <= kMaxChoices && p.min == 0.0f && p.max == static_cast<float> (p.steps - 1) && p.def <= p.max);
+        CHECK (p.steps <= kMaxChoices && p.min == 0.0f && p.max == static_cast<float> (std::max (p.steps, p.places) - 1) && p.def < static_cast<float> (p.steps));
         for (int i = 0; i < kMaxChoices; ++i) CHECK (p.choices[static_cast<std::size_t> (i)].empty() == (i >= p.steps));
     }
     CHECK_NEAR ("choices", choices, 10, 0);
+}
+
+TEST ("text", "amps and cabinets have 16 places in a host, and each one keeps its own")
+{
+    // PERMANENT from the first public release: only ever add a name at the end of a list.
+    const std::vector<std::string> amps { "Clean", "Crunch", "Modern", "Industrial" };
+    const std::vector<std::string> cabinets { "Closed four", "Open two", "Boxy", "Old four", "Fifteens", "Own" };
+    for (const auto& [param, names, usual] : { std::tuple { ParamId::AmpModel, amps, 3.0f }, std::tuple { ParamId::CabModel, cabinets, 0.0f } })
+    {
+        const auto& p = paramInfo (param);
+        CHECK (p.places == 16 && p.min == 0.0f && p.max == 15.0f && p.def == usual && p.instrument && p.effect);
+        CHECK (p.steps == static_cast<int> (names.size()));
+        for (int i = 0; i < p.steps && i < static_cast<int> (names.size()); ++i) CHECK (p.choices[static_cast<std::size_t> (i)] == names[static_cast<std::size_t> (i)]);
+        for (int i = 0; i < 16; ++i) CHECK (settled (p, static_cast<float> (i)) == (i < p.steps ? static_cast<float> (i) : p.def)); // a spare one is the usual one
+        // No preset names a spare place, and no controller goes there.
+        std::vector<TextError> errors;
+        CHECK (! parsePreset ("format: 1\nname: A\n" + std::string (p.id) + ": " + std::to_string (p.steps) + "\n", errors) && errors.size() == 1);
+        CHECK (tieFor (21, p.id).from == 0.0f && tieFor (21, p.id).to == static_cast<float> (p.steps - 1));
+    }
+    CHECK (paramInfo (ParamId::CabModel).choices[kOwnCabinet] == "Own");
 }
 
 TEST ("text", "what a controller does is a small text that reads back the same")

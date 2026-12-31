@@ -20,7 +20,10 @@ enum class ParamId
 
 inline constexpr int kNumParams = static_cast<int> (ParamId::Count);
 inline constexpr int kMaxChoices = 6;
-/** The place of the user's own recording in `cab_model`, after the modelled ones. */
+/** The amps and the cabinets have this many places in a host, used or not. A host keeps a choice as 0 to 1, so
+    without spare places a new amp would move the others in every recorded automation. */
+inline constexpr int kChoicePlaces = 16;
+/** The place of the user's own recording in `cab_model`. It stays there: later cabinets come after it. */
 inline constexpr int kOwnCabinet = 5;
 
 struct ParamInfo
@@ -34,7 +37,11 @@ struct ParamInfo
     int steps = 0;           ///< how many choices there are, or 0 for a knob
     std::array<std::string_view, kMaxChoices> choices {}; ///< their names, free to change; their order is not
     int since = 1;           ///< goes up with every group of parameters that is added. AU hosts sort by it
+    int places = 0;          ///< of a choice with spare places: how many there are in all. `max` is the last of them
 };
+
+/** What the engine makes of any number for a parameter: in its range, a choice whole. A spare place is the default. */
+float settled (const ParamInfo&, float value) noexcept;
 
 const std::array<ParamInfo, kNumParams>& paramTable() noexcept;
 const ParamInfo& paramInfo (ParamId) noexcept;

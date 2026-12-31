@@ -352,9 +352,7 @@ void Engine::setBassTuning (const Tuning& t) noexcept
 //==============================================================================
 void Engine::setParam (ParamId p, float value) noexcept
 {
-    const auto& info = paramInfo (p);
-    value = std::clamp (value, info.min, info.max);
-    if (info.steps > 0) value = std::round (value);
+    value = settled (paramInfo (p), value);
     auto& stored = params_[static_cast<std::size_t> (p)];
     if (stored == value)
         return;

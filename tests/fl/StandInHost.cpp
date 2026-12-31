@@ -387,6 +387,11 @@ void testBasics()
     check ((info.Flags & FPF_NewVoiceParams) != 0 && ((info.Flags & FPF_Generator) != 0) == generator && host.latency >= 0, "it says what it is and how late it plays");
     if (generator) check (host.threadSafe && (info.Flags & FPF_CantSmartDisable) != 0, "it may play on a core of its own, and FL never puts it to sleep");
 
+    // PERMANENT from the first public release: FL keeps an amp and a cabinet as one of sixteen places.
+    const auto placed = [&] (const char* parameter, int place) { return c.name (FPN_ParamValue, c.find (parameter), (65536 * place + 7) / 15); };
+    check (placed ("Amp", 0) == "Clean" && placed ("Amp", 3) == "Industrial" && placed ("Amp", 4) == "Spare 5" && placed ("Cabinet", 4) == "Fifteens" && placed ("Cabinet", 5) == "Own"
+           && placed ("Cabinet", 15) == "Spare 16", "amps and cabinets have sixteen places, and the spare ones are at the end");
+
     std::set<std::string> names;
     bool all = true;
     int switches = 0;
@@ -401,7 +406,7 @@ void testBasics()
         all &= isSwitch || std::abs (c.get (i) - 32768) <= 1;
     }
     all &= c.name (FPN_Param, 999).empty() && c.get (-1) == 0 && switches == 44 + (generator ? 10 : 2) && c.name (FPN_ParamValue, c.find ("Avanto 1 Mode"), 65536) == "In time"
-           && c.name (FPN_ParamValue, c.find ("Amp"), 65536) == "Industrial" && c.name (FPN_ParamValue, c.find ("Cabinet"), 0) == "Closed four";
+           && c.name (FPN_ParamValue, c.find ("Amp"), 65536) == "Spare 16" && c.name (FPN_ParamValue, c.find ("Cabinet"), 0) == "Closed four";
     check (all, "every parameter has its name, shows its value, and can be moved and read back");
     say (c.name (FPN_Param, 0), " at half: ", c.name (FPN_ParamValue, 0, 32768));
     c.plugin->ProcessParam (0, 65536, REC_UpdateValue | REC_ShowHint);
