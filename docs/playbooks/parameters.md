@@ -1,6 +1,6 @@
 # Add a parameter or a list entry
 
-Read this for everything a host can automate that is on no pedal ([pedals](pedals.md)) and is no amp or cabinet ([amps-and-cabinets](amps-and-cabinets.md)).
+Read this for everything a host can automate that is on no pedal ([pedals](pedals.md)) and is no amp or cabinet ([amps-and-cabinets](amps-and-cabinets.md)). To change a default or an ID that exists: [defaults-and-ids](defaults-and-ids.md).
 
 Three memories hold a parameter: projects and presets by its **text ID** with the real value; FL Studio by its **number** in `plugins/fl/ParameterOrder.h`; every host's automation by a **fraction of its range**. Audio Unit hosts sort by the hint `since` (from the comment in `Params.h`; not tried in Logic).
 

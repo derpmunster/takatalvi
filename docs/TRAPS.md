@@ -25,7 +25,7 @@ What went wrong before, how it shows, and what to do instead. Look by symptom. T
 
 **T1. Steady tones hide ticks.** Paine and Isku worked out a ceiling anew for each sample, which squared the wave where it crosses zero: a step up to -15 dBFS over 12 kHz, on hard strokes only (`35877d0`, `0bbaa3b`). Test on real strokes, behind the cabinet. Guard: `pedals_a` test "Paine and Isku do not tick".
 
-**T2. What begins under a ringing note is too loud.** A model that starts from silence takes the ringing note for a new stroke. `KindSwitch` lets it run unheard for 8 ms with `hurry (true)`: every follower of the level has to answer `hurry`. Letting it run for 40 ms did not help (`10459f5`). Pedals are copied instead, and play unheard for 50 ms (D27). Guard: `engine` test "an amp that is chosen under a ringing note".
+**T2. What begins under a ringing note is too loud.** A model that starts from silence takes the ringing note for a new stroke. `KindSwitch` lets it run unheard for 8 ms with `hurry (true)`: every follower of the level has to answer `hurry`. Letting it run for 40 ms did not help (`10459f5`). `kUnheard` has to stay shorter than `kSeconds` in `core/src/KindSwitch.h`, since the fade is what is left of the 20 ms; no assertion guards it. Pedals are copied instead, and play unheard for 50 ms (D27). Guard: `engine` test "an amp that is chosen under a ringing note".
 
 **T3. Memory of the wrong pedal.** After many quick reorders a pedal was handed the memory of another type, and crashed: the place of an echo that still rang had been given away. Changes to `core/src/Board.cpp` need `board` test "a thousand random reorders" and "random boards of the real pedals". A new pedal with a tail has to be in `hasTail` there.
 

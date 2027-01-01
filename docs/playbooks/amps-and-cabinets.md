@@ -31,8 +31,9 @@ Whether a new amp or cabinet is wanted is the owner's to say; one that nobody as
 | --- | --- |
 | `text` "amps and cabinets have 16 places" | the list of names |
 | `text` "choices in a preset are whole numbers" | uses amp 4 as a wrong value, and its message |
-| `tone` "the cabinets differ in sound" | chooses models by quarters: with six rows it takes fifths |
-| `tone`, `kRigs`, `kAmps`, `everything()` and the lists of cases | a new amp is tested only if it is in them |
+| `tone` "the cabinets differ in sound", "another cabinet model while the riff plays", "an impulse cabinet is as loud" | choose models by quarters: with six rows they take fifths. **The last two can pass when forgotten**, and then leave out Boxy |
+| `tone`, `kRigs`, `kAmps`, `everything()` and the lists of cases | a new amp is tested only if it is in them: **forgotten, they pass** |
+| `engine` "an amp that is chosen under a ringing note" | `kAmps` is 4: **forgotten, it passes**, and nobody has tried the new amp's `hurry` |
 | `views` "a choice: a click, the keys, reset" | counts six cabinets, and expects End to reach Own |
 | `views` "a control is dim if it changes nothing now" | loops over four amps |
 | `testBasics` in `tests/fl/StandInHost.cpp` | expects amp place 4 to be "Spare 5" |
