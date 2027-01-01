@@ -985,8 +985,13 @@ TEST ("views", "a riff that plays draws only what moves, and the same as if it d
     Room r (ui::Window::View::Riffs);
     r.p.riffs().choose (1);
     auto& view = *r.window.riffs();
-    Shelf shelf (1);
-    shelf.guitars[0] = r.p.riffs().guitar (1);
+    // Slurs; bends and vibratos; a slide and dead notes: whatever lights up beside the number has to be drawn again too.
+    const std::vector<std::string> names { "Halla", "Lohkare", "Nietos" };
+    Shelf shelf (static_cast<int> (names.size()));
+    for (int i = 0; i < r.p.riffs().count(); ++i)
+        for (std::size_t n = 0; n < names.size(); ++n)
+            if (const auto& riff = r.p.riffs().guitar (i); riff.name == names[n]) shelf.guitars[n] = riff;
+    for (std::size_t n = 0; n < names.size(); ++n) CHECK (shelf.guitars[n].name == names[n]);
     juce::RectangleList<int> dirty;
     ui::RiffsView own (shelf); // moved by hand
     own.setLookAndFeel (&r.window.getLookAndFeel());
@@ -995,8 +1000,10 @@ TEST ("views", "a riff that plays draws only what moves, and the same as if it d
     shelf.choose (0);
     own.play (true);
     own.setCachedComponentImage (new Dirt (dirty, own));
+    for (int which = 0; which < shelf.count(); ++which)
     for (const float scale : { 1.0f, 2.0f })
     {
+        shelf.choose (which);
         const auto blank = [&] { return juce::Image (juce::Image::ARGB, juce::roundToInt (scale * static_cast<float> (own.getWidth())), juce::roundToInt (scale * static_cast<float> (own.getHeight())), true, juce::SoftwareImageType()); };
         const auto draw = [&] (juce::Image& image, const juce::RectangleList<int>& where)
         {
@@ -1017,21 +1024,21 @@ TEST ("views", "a riff that plays draws only what moves, and the same as if it d
         dirty.clear();
         double sum = 0, most = 0;
         int frames = 0, different = 0;
-        for (shelf.at = 0.03; shelf.at < 24; shelf.at += 0.03, ++frames) // 108 beats a minute, 60 pictures a second
+        for (shelf.at = 0.03; shelf.at < 24; shelf.at += 0.03, ++frames) // 108 beats a minute, 60 pictures a second; one in 23 is compared
         {
             own.advance (1.0 / 60);
             const double cost = dirty.isEmpty() ? 0 : draw (shown, dirty);
             dirty.clear();
             sum += cost;
             most = juce::jmax (most, cost);
-            if (frames % 97 != 0) continue;
+            if (frames % 23 != 0) continue;
             auto again = blank();
             draw (again, own.getLocalBounds());
             const juce::Image::BitmapData a (shown, juce::Image::BitmapData::readOnly), b (again, juce::Image::BitmapData::readOnly);
             for (int y = 0; y < a.height; ++y)
                 for (int x = 0; x < a.width * a.pixelStride; ++x) different = juce::jmax (different, std::abs (a.getLinePointer (y)[x] - b.getLinePointer (y)[x]));
         }
-        std::cout << "    at " << 100 * scale << " %: the whole view " << whole << " ms, a picture while it plays " << sum / frames << " ms, at the most " << most << " ms\n";
+        std::cout << "    " << names[static_cast<std::size_t> (which)] << " at " << 100 * scale << " %: the whole view " << whole << " ms, a picture while it plays " << sum / frames << " ms, at the most " << most << " ms\n";
         CHECK_NEAR ("steps of 255 by which a pixel differs from a whole picture", different, 0, 4); // the edges of clipped shapes are rounded
         CHECK (sum / frames < 0.25 * whole);
     }

@@ -232,6 +232,17 @@ void TabStaff::repaintNote (int event)
     const auto& n = notes_[static_cast<std::size_t> (event)];
     repaint (n.number.withRight (juce::jmax (n.number.getRight(), n.end + 1)).expanded (1.5f).getSmallestIntegerContainer());
     for (const auto& r : { n.carried, n.palm }) if (! r.isEmpty()) repaint (r.expanded (1).getSmallestIntegerContainer());
+
+    // What paintNote() draws beside the number lights up with it: the slur or slide into the note, the arrow of a bend and its words.
+    const auto& e = riff_->events[static_cast<std::size_t> (event)];
+    if (isLegato (e))
+    {
+        const bool here = n.from >= 0 && notes_[static_cast<std::size_t> (n.from)].system == n.system;
+        const float from = here ? notes_[static_cast<std::size_t> (n.from)].number.getX() : n.number.getX() - 14;
+        repaint (juce::Rectangle<float>::leftTopRightBottom (from, n.number.getCentreY() - spacing_ * 0.5f - 7, n.number.getRight(), n.number.getCentreY() + 5).getSmallestIntegerContainer());
+    }
+    if (! juce::exactlyEqual (e.bendCents, 0.0f))
+        repaint (n.number.withWidth (n.number.getWidth() + 16 + juce::GlyphArrangement::getStringWidth (font (11.5f, true), bendText (e.bendCents))).expanded (0, spacing_ * 1.3f + 2).getSmallestIntegerContainer());
 }
 
 void TabStaff::setPlace (double beats)
