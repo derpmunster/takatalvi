@@ -24,6 +24,7 @@ public:
     {
         double at = 0;          ///< quarter notes from the riff's first beat
         bool isRelease = false, isBass = false;
+        enum : std::uint8_t { Plays, Kills, Revives } kind = Plays; ///< the last two move the kill switch and have no string
         float accent = 0;
         Stroke stroke;          ///< its string counts for a release too
     };
@@ -208,6 +209,16 @@ RiffPlayer::ProgramPtr RiffPlayer::compile (const Riff& guitar, const Riff* bass
             made.push_back (m);
         }
     }
+    for (const auto& k : guitar.kills)
+        for (const bool down : { true, false })
+        {
+            Made m;
+            m.event.at = moment (std::min ((k.start + (down ? 0 : k.length)) / p.beatsPerQuarter, p.length));
+            m.event.isRelease = ! down; // at one moment it comes up before it goes down again
+            m.event.kind = down ? Program::Event::Kills : Program::Event::Revives;
+            if (! down && m.event.at >= p.length && guitar.kills.front().start <= 0) continue; // it goes on into the next round
+            made.push_back (m);
+        }
     std::stable_sort (made.begin(), made.end(), [] (const Made& a, const Made& b)
     {
         return a.event.at != b.event.at ? a.event.at < b.event.at : a.event.isRelease && ! b.event.isRelease;
@@ -222,7 +233,7 @@ RiffPlayer::ProgramPtr RiffPlayer::compile (const Riff& guitar, const Riff* bass
         const int octave = transpose (parts[0], key - guitar.root, 0, frets[0]);
         transpose (parts[1], key - guitar.root, octave, frets[1]);
         for (const auto& m : made)
-            p.frets.push_back (static_cast<std::uint8_t> (frets[m.event.isBass ? 1 : 0][m.note]));
+            p.frets.push_back (m.event.kind != Program::Event::Plays ? std::uint8_t { 0 } : static_cast<std::uint8_t> (frets[m.event.isBass ? 1 : 0][m.note]));
     }
     return ProgramPtr (owned.release());
 }
@@ -254,6 +265,7 @@ struct RiffPlayer::State
     double origin = 0;                              ///< and where this time round began
     std::size_t next = 0;                           ///< the event to come
     std::uint32_t sounding[2] {};                   ///< strings of the guitar and of the bass, a bit each
+    bool killed = false;                            ///< it holds the kill switch down
 
     double bpm = 120, step = 0;                     ///< and quarter notes a sample
     double clock = 0;                               ///< at the first sample of this block
@@ -296,6 +308,14 @@ struct RiffPlayer::State
                 if (sounding[part] & (1u << s)) sinks[part]->release ({ offset, static_cast<std::uint8_t> (s) });
             sounding[part] = 0;
         }
+        kill (offset, false);
+    }
+
+    void kill (int offset, bool down) noexcept
+    {
+        if (down == killed) return;
+        killed = down;
+        sinks[0]->kill ({ offset, down });
     }
 
     void start (int offset, Key k) noexcept
@@ -350,6 +370,12 @@ struct RiffPlayer::State
             if (due >= end) break;
             now = std::max (now, static_cast<int> (std::max (due, 0.0)));
 
+            if (e.kind != Program::Event::Plays)
+            {
+                kill (now, e.kind == Program::Event::Kills);
+                ++next;
+                continue;
+            }
             const int part = e.isBass ? 1 : 0;
             const auto bit = 1u << e.stroke.string;
             if (! e.isRelease)
@@ -433,7 +459,7 @@ void RiffPlayer::reset() noexcept
 {
     auto& s = *state_;
     s.queued = s.holds = 0;
-    s.running = s.changed = s.withSong = false;
+    s.running = s.changed = s.withSong = s.killed = false;
     s.sounding[0] = s.sounding[1] = 0;
     s.expected = s.free = 0;
     s.count = 0;

@@ -34,6 +34,8 @@ public:
     virtual void released (Part, std::int64_t time, const Release&) noexcept = 0;
     /** A ringing string moves to `cents` from its fret. The vibrato of pressure() is not told. */
     virtual void bent (Part, std::int64_t, const Bend&) noexcept {}
+    /** The guitar's kill switch goes down or comes up, whoever moves it. */
+    virtual void killed (std::int64_t, bool /*down*/) noexcept {}
     /** Everything is silent at once, without releases: a reset. On the thread that asked for it. */
     virtual void silenced() noexcept {}
 };
@@ -176,6 +178,8 @@ public:
     void pickPosition (int offset, float position) noexcept;
     /** How loud the instruments go into their pedals and amps, 0 to 1. */
     void expression (int offset, float amount) noexcept;
+    /** Holds the guitar's kill switch down, or lets it go: what the key Hand::kKill does. Whoever plays the bass hears nothing of it. */
+    void kill (const Kill&) noexcept;
     void perform (const Stroke&) noexcept;
     void perform (const Release&) noexcept;
     void performBass (const Stroke&) noexcept;
@@ -264,6 +268,7 @@ private:
         Ramp left, right;             // level and pan together
         Ramp panLeft, panRight;       // pan alone, for a part that goes through pedals first
         Ramp volume;                  // of the playing, before the pedals
+        Ramp live;                    // 0 while the kill switch is down
         Vibrato vibrato;
         std::array<bool, kMaxStrings> rings {};
         std::array<float, kMaxStrings> bent {}; // where vibrato starts from, in cents from the fret
@@ -287,6 +292,7 @@ private:
         void stroke (const Stroke&) noexcept override;
         void release (const Release&) noexcept override;
         void bend (const Bend&) noexcept override;
+        void kill (const Kill&) noexcept override;
         Engine& engine;
         const bool bass;
         int offset = 0;               // of the riff player's block in ours
@@ -296,7 +302,7 @@ private:
     struct Action
     {
         enum class What : std::uint8_t { NoteOn, NoteOff, Bend, AllOff, Sustain, PitchWheel, ModWheel, PickPosition, Strum, StrumWheel, EndStrum,
-                                         Stroke, Release, BassStroke, BassRelease };
+                                         Stroke, Release, BassStroke, BassRelease, Kill };
         What what = What::AllOff;
         bool on = false;              // the pedal is down, or the strum goes up
         int key = 0;                  // a note, or the id of one
@@ -312,7 +318,9 @@ private:
     struct RiffSet { RiffPlayer::ProgramPtr program; int root = 0; bool hasBass = false; };
     struct RiffKey { int key = 0, id = 0; float velocity = 0; };
     struct OwnCabinets { std::vector<std::unique_ptr<Processor>> takes; };
-    struct Change { std::int64_t time = 0; bool isPressure = false; float value = 0; };
+    /** The kill switch is down while anybody holds it: the knob, a key, or a riff. */
+    enum KillBy : unsigned { KilledByKnob = 1, KilledByKey = 2, KilledByRiff = 4 };
+    struct Change { std::int64_t time = 0; enum Kind : std::uint8_t { Pressure, Volume, KeyKills, RiffKills } kind = Pressure; float value = 0; };
 
     /** Lock to guitar: which note of the guitars the bass plays. */
     struct Lock
@@ -352,7 +360,8 @@ private:
     void riffKeyDown (int key, int id, float velocity, std::int64_t time) noexcept;
     void riffKeyUp (int id, std::int64_t time) noexcept;
     void turnStrumWheel (float place, std::int64_t time) noexcept;
-    void changes (bool isPressure, int offset, float value) noexcept;
+    void changes (Change::Kind, int offset, float value) noexcept;
+    void setKill (KillBy, bool down) noexcept;
     void playHands (std::int64_t until, const Transport&, std::int64_t blockStart) noexcept;
     template <typename Function> void everyListener (bool bass, Function&& f) noexcept;
     void push (PartState&, const EventQueue::Event&) noexcept;
@@ -409,6 +418,8 @@ private:
     std::int64_t joinAt_ = kNever, leaveAt_ = kNever;
 
     float pressure_ = 0;
+    unsigned killed_ = 0;                      // who holds the kill switch down, KillBy
+    int killId_ = -1, killSteps_ = 48;         // the key that does, and how long a contact takes
     int vibratoStep_ = 192;
     std::array<Change, 64> changes_ {};        // by time
     int changeCount_ = 0;

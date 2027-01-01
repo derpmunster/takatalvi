@@ -16,7 +16,8 @@ History, never required reading. Each entry holds for its day: "nobody has heard
 | The owner on sounds, preset by preset | the first round, then rounds two, three and four |
 | Bends, slides, vibratos of real players; mud | round three |
 | Riffs sent to the piano roll | riffs in FL Studio's piano roll |
-| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, batches two to four, how solos move, and rounds five to nine |
+| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, batches two to five, how solos move, and rounds five to nine |
+| The kill switch, measured | the fifth batch |
 
 ## 2026-12-29: first real chain (seed 1, 48 kHz, defaults), measured only
 
@@ -366,3 +367,25 @@ Why Liekki was cacophonic, by `tools/riffs/solo_reach.py`. It was not the harmon
 | Kynsi, new, over Ruoska | 66 | 30 | 11% | 0.28 | 36% | not heard yet |
 
 Riffs: Puuska (Jääsaha), Kohva (Vaara), Kide (Kuura), Valkea (Hautakivi), Ruoska (Pakkasyö), Sohjo (Suo), Kajo (Tunturi), Kuilu (Sulatto). Puuska, Kide and Sohjo are at home on F#, Valkea on E, Kajo on B: until now all but Viima and Naulain were on C#. Guitar alone against the mix: -2.1 to -3.3 LU. Most alike: Ahtojää and Sohjo, 0.36, for their shared swing; in melody 0.10. **Not heard yet.**
+
+### Listening page, round nine (2027-01-02)
+
+Good, without words: Puuska, Kohva, Kide, Valkea, Ruoska, Sohjo, Kajo, Kuilu, and the new Liekki. Still no mark: Nuoska. Two need tuning (names replaced, see rule 13 in `CLAUDE.md`):
+
+- Utu: "Let's have some solos that stutter and use a custom on/off switch in a guitar, want major [a game composer] vibes"
+- Kynsi: "take inspiration from [an industrial band], other industrial iconic solos for this one"
+
+### The fifth batch (2027-01-02), round ten of the page
+
+**The kill switch** (D65). Measured on a held note: with a dry preset the gap is silent, more than 100 dB down within a few ms; in Utu, with its echo, it is 12 dB down and the echo fills it. The default sound is the same, sample for sample (`15620e9fc716`).
+
+| Solo | Strokes | Reach | Leaps a second | Slurs | What changed |
+| --- | --- | --- | --- | --- | --- |
+| Utu, again, over Kajo | 43 | 39 | 0.22 | 40% | The hand holds long notes, the switch makes the rhythm: first at the ends of phrases, then denser up to 32nds |
+| Kynsi, again, over Ruoska | 66 | 36 | 0.20 | 18% | Four notes that come back, each time with another mistake in them, over a machine that tears at the end |
+| Katko, new, over Virta | 37 | 25 | 0.00 | 27% | One rhythm on the switch is the tune, and the notes under it change |
+| Särö, new, over Romu | 30 | 29 | 0.07 | 20% | Few notes, bent until they break off |
+
+A long note had died away before the densest stutter came: in Utu and Katko such a note is struck again at the half bar.
+
+Riffs: Virta (Sulatto), Romu (Vika), Tahko (Mursu), Haka (Ensilumi), Loimu (Rakka), Louhi (Tunturi), Uurre (Kelo), Hile (Kuura). Virta and Romu use the switch. Guitar alone against the mix: -2.3 to -3.5 LU. **Not heard yet.**

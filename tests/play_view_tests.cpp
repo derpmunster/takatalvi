@@ -35,6 +35,7 @@ struct Listener final : tkt::PerformanceObserver
     }
     void released (Part p, std::int64_t t, const tkt::Release& r) noexcept override { next.released (p, t, r); rings (p, r.string) = false; }
     void bent (Part p, std::int64_t t, const tkt::Bend& b) noexcept override { next.bent (p, t, b); }
+    void killed (std::int64_t t, bool down) noexcept override { next.killed (t, down); }
     void silenced() noexcept override { next.silenced(); ringing = {}; now = 0; }
 
     bool& rings (Part p, int s) noexcept { return ringing[static_cast<std::size_t> (p)][static_cast<std::size_t> (s)]; }
@@ -734,6 +735,53 @@ TEST ("playview", "whoever strums over a string of the window's, it ends in its 
 }
 
 //============================================================================== without a mouse
+TEST ("playview", "the kill switch on the body: held it cuts the guitar off, the host sees it move, and a bass has none")
+{
+    Room r;
+    const auto button = [&] { return r.stage().toScreen (r.stage().instrument().kill.place); };
+    const auto level = [&] (double seconds) { r.loudest = 0; r.run (seconds); return juce::Decibels::gainToDecibels (r.loudest); };
+    for (int guitar = 0; guitar < 4; ++guitar)
+    {
+        r.set ("guitar_pickup", static_cast<float> (guitar));
+        r.run (0.1);
+        if (r.stage().instrument().kill.radius <= 0) { CHECK (false); continue; }
+        r.click (r.beside (true, r.pick()));
+        r.send (juce::MidiMessage::noteOn (1, 25, static_cast<juce::uint8> (110)));
+        CHECK (level (0.3) > -30);
+        (void) r.struck();
+        History seen (r.p);
+        r.press (button());
+        CHECK (juce::exactlyEqual (r.valueOf ("guitar_kill"), 1.0f) && seen.gestures == 1 && seen.open == 1);
+        level (0.1);
+        CHECK (level (0.2) < -60 && r.p.playing().isKilled());
+        r.move (button().translated (200, 60), 0.1); // a thumb that slips plays no string
+        CHECK (juce::exactlyEqual (r.valueOf ("guitar_kill"), 1.0f) && r.struck().empty());
+        r.release();
+        CHECK (juce::exactlyEqual (r.valueOf ("guitar_kill"), 0.0f) && seen.gestures == 1 && seen.open == 0 && seen.outside == 0);
+        level (0.1);
+        CHECK (level (0.2) > -40 && ! r.p.playing().isKilled());
+        r.send (juce::MidiMessage::noteOff (1, 25));
+        r.run (0.2);
+    }
+    // A key moves the button in the picture, and no parameter.
+    r.run (1.0);
+    r.send (juce::MidiMessage::noteOn (1, tkt::Hand::kKill, static_cast<juce::uint8> (100)));
+    r.run (0.05);
+    CHECK (r.p.playing().isKilled() && juce::exactlyEqual (r.valueOf ("guitar_kill"), 0.0f));
+    r.send (juce::MidiMessage::noteOff (1, tkt::Hand::kKill));
+    r.run (0.05);
+    CHECK (! r.p.playing().isKilled());
+    // The window goes while the button is held: it comes up.
+    r.press (button());
+    r.view.reset();
+    CHECK (juce::exactlyEqual (r.valueOf ("guitar_kill"), 0.0f));
+    r.down = false;
+    r.openWindow();
+    r.set ("keys_play", 1);
+    r.run (0.1);
+    CHECK (r.stage().instrument().kill.radius <= 0);
+}
+
 TEST ("playview", "the keys strum, choose the chord and the instrument, mute and damp, and leave the rest to the host")
 {
     Room r;
@@ -1484,6 +1532,12 @@ TEST ("playview", "pictures of all six instruments, still and sounding")
     r.hand = r.stage().placeOf (5, 9);
     r.stage().mouseMove (r.event (r.hand, {}));
     picture (*r.view, "play-muted", 2);
+
+    // The thumb on the kill switch.
+    r.press (r.stage().toScreen (r.stage().instrument().kill.place));
+    r.run (0.05);
+    picture (*r.view, "play-cut", 2);
+    r.release();
 }
 
 TEST ("playview", "in the window, also at a size where nothing lies on whole pixels")

@@ -42,7 +42,8 @@ Riff textRiff (const std::string& header, const std::string& events)
 const char* const kRiffs[] = { "murtuma", "kiskot", "routanousu", "laukka", "jaanmurtaja", "nietos", "pyry", "vino", "syvanne", "naulain", "viima",
                                "railo", "ahtojaa", "tuisku", "halla", "lohkare", "hyrsky", "jannite", "tykky",
                                "hanki", "uhku", "jyry", "kaiku", "nuoska", "ukkonen", "viiru", "pohja",
-                               "puuska", "kohva", "kide", "valkea", "ruoska", "sohjo", "kajo", "kuilu" };
+                               "puuska", "kohva", "kide", "valkea", "ruoska", "sohjo", "kajo", "kuilu",
+                               "virta", "romu", "tahko", "haka", "loimu", "louhi", "uurre", "hile" };
 
 struct Got
 {
@@ -60,6 +61,8 @@ struct Got
 /** Writes down what comes, and checks what must always be true. */
 struct Sink final : PerformanceSink
 {
+    std::vector<TimedKill> kills;
+    void kill (const Kill& k) noexcept override { at (k.sampleOffset); if (keep) kills.push_back ({ clock + k.sampleOffset, k.down }); }
     std::vector<Got> got;
     std::int64_t clock = 0;
     int block = 0, last = 0, wrong = 0;
@@ -191,6 +194,38 @@ TEST ("riffplayer", "it plays what the renderer plays: same strokes, same sample
     }
     std::cout << "    " << compared << " strokes and releases compared\n";
     CHECK_NEAR ("furthest from scheduleRiff, samples", worst, 0, 1);
+}
+
+TEST ("riffplayer", "the kill switch goes with the riff, every time round, and comes up when the riff is let go")
+{
+    int compared = 0;
+    for (const std::string name : { "romu", "virta" })
+    {
+        const auto riff = riffOf ("riffs/" + name);
+        CHECK (! riff.kills.empty());
+        const auto want = scheduleKills (repeated (riff, 3), 48000);
+        for (const int size : { 1, 128, 1000 })
+        {
+            Rig r (riff);
+            r.bpm = riff.bpm;
+            r.player.keyDown (777, riff.root, 1);
+            r.run (777 + static_cast<std::int64_t> (2.5 * riff.seconds() * 48000), size);
+            const auto& got = r.guitar.kills;
+            CHECK (got.size() > 2 * riff.kills.size() && got.size() <= want.size() && r.bass.kills.empty() && r.wrong() == 0);
+            for (std::size_t i = 0; i < std::min (got.size(), want.size()); ++i, ++compared)
+                CHECK (got[i].down == want[i].down && std::abs (got[i].time - 777 - want[i].time) <= 1);
+        }
+        // Let go in the middle of a cut.
+        Rig r (riff);
+        r.bpm = riff.bpm;
+        r.player.keyDown (0, riff.root, 1);
+        r.run (scheduleKills (riff, 48000).front().time + 200, 100);
+        CHECK (r.guitar.kills.size() == 1 && r.guitar.kills.back().down);
+        r.player.keyUp (0, riff.root);
+        r.run (1000, 100);
+        CHECK (r.guitar.kills.size() == 2 && ! r.guitar.kills.back().down && r.silent());
+    }
+    std::cout << "    " << compared << " moves compared\n";
 }
 
 TEST ("riffplayer", "a hundred times round without drift, and every time the same")

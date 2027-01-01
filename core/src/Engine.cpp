@@ -98,6 +98,7 @@ void Engine::prepare (double sampleRate, int maxBlock)
     sampleRate_ = sampleRate;
     maxBlock_ = std::max (1, maxBlock);
     rampSteps_ = std::max (1, static_cast<int> (0.02 * sampleRate));
+    killSteps_ = std::max (1, static_cast<int> (0.001 * sampleRate));
     vibratoStep_ = std::max (1, static_cast<int> (std::lround (0.004 * sampleRate)));
     const auto size = static_cast<std::size_t> (maxBlock_);
     for (auto* v : { &clean_, &rigL_, &rigR_, &rigClean_, &spareL_, &spareR_ }) v->assign (size, 0.0f);
@@ -279,6 +280,8 @@ void Engine::reset (std::uint64_t seed) noexcept
     dropped_ = joins_ = 0;
     changeCount_ = waitingCount_ = riffKeyCount_ = 0;
     pressure_ = 0;
+    killed_ &= KilledByKnob;
+    killId_ = -1;
     lock_ = {};
     strumWheel_ = {};
     hand_.reset();
@@ -302,8 +305,10 @@ void Engine::reset (std::uint64_t seed) noexcept
         p.take.reset (ofTake);
         p.queue.clear();
         if (p.strings != nullptr) silence (p, ofStrings);
+        p.live = {};
         for (auto* ramp : { &p.left, &p.right, &p.panLeft, &p.panRight }) ramp->snap();
     }
+    everyGuitar ([this] (PartState& p, std::size_t) { p.live.aim (killed_ != 0 ? 0.0f : 1.0f, 1); p.live.snap(); });
     for (auto& ramp : rigLevel_) ramp.snap();
     for (auto& b : boards_) b->reset();
     if (innerBoard_ != nullptr) innerBoard_->reset();
@@ -315,7 +320,11 @@ void Engine::reset (std::uint64_t seed) noexcept
     if (master_ != nullptr) master_->reset();
     inputGain_.snap();
     outputGain_.snap();
-    if (observer_ != nullptr) observer_->silenced();
+    if (observer_ != nullptr)
+    {
+        observer_->silenced();
+        observer_->killed (0, killed_ != 0);
+    }
 }
 
 /** Nothing rings. What waits to be played stays. */
@@ -426,6 +435,7 @@ void Engine::applyParam (ParamId p) noexcept
         case ParamId::CabModel:
         case ParamId::BassAmp:       chooseKinds (false); break;
         case ParamId::GuitarTakes:   setTakes (choice (p) == 2); break;
+        case ParamId::GuitarKill:    setKill (KilledByKnob, choice (p) == 1); break;
         case ParamId::GuitarTouch:   everyGuitar ([&] (PartState& g, std::size_t) { g.strings->setTouch (value); }); break;
         case ParamId::StrumMode:     hand().setStrumMode (choice (p) == 1); break;
         case ParamId::KeysPlay:      takeUp (choice (p) == 1); break;
@@ -521,6 +531,7 @@ void Engine::startInner() noexcept
         auto& p = part (kGuitars[take]);
         silence (p, derive (seedOfJoin (take), 0));
         p.volume = part (Part::GuitarLeft).volume;
+        p.live = part (Part::GuitarLeft).live;
         p.chain.amp->reset();
         p.chain.cabinet->reset();
         if (p.chain.models.gate != nullptr) p.chain.models.gate->reset();
@@ -713,6 +724,8 @@ void Engine::processRig (BoardKind kind, float* l, float* r, int offset, int n, 
             for (int i = 0; i < n; ++i) partL[i] += p.layer[static_cast<std::size_t> (offset + i)];
         if (p.volume.left > 0 || p.volume.value != 1.0f)
             for (int i = 0; i < n; ++i) partL[i] *= p.volume.next();
+        if (p.live.left > 0 || p.live.value != 1.0f)
+            for (int i = 0; i < n; ++i) partL[i] *= p.live.next();
         std::copy_n (partL, n, partR);
 
         own.clean = clean;

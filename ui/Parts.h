@@ -41,6 +41,8 @@ public:
     /** What sounds now, of the guitar or the bass. Reads what the audio thread has left, without waiting. */
     virtual Sounding sounding (tkt::Part, int string) const = 0;
     virtual tkt::Tuning tuning (tkt::Part) const = 0;
+    /** Somebody holds the guitar's kill switch down: the knob, a key or a riff. */
+    virtual bool isKilled() const { return false; }
 };
 
 /** The riffs that come with the plugin. Sends a change message when another one is chosen. */

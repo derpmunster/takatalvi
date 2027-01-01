@@ -91,6 +91,7 @@ def load(path):
     if head['tuning'] != 'standard':
         raise ValueError('only standard tuning is known here')
     beats, unit = map(int, head['meter'].split('/'))
+    events = [(no, w) for no, w in events if w[1] != 'kill']  # the kill switch has no hand
     notes = [Note(no, position(w[0], beats), int(w[1]), int(w[2]), w[3] == 'u', float(w[4]), float(w[5]),
                   float(w[6]), next((a for a in w[7:] if a.split('=')[0] not in ('over', 'wait', 'back', 'vibrato', 'fall')), 'vibrato' if any(a.startswith('vibrato=') for a in w[7:]) else '')) for no, w in events]
     notes.sort(key=lambda n: n.start)

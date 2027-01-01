@@ -393,6 +393,7 @@ private:
         using tkt::Hand;
         if (key == Hand::kStrumDown) return "Strum down";
         if (key == Hand::kStrumUp) return "Strum up";
+        if (key == Hand::kKill) return "Kill switch";
         if (const int technique = key - Hand::kFirstSwitch; technique >= 0 && technique < static_cast<int> (tkt::fl::kTechniques.size()))
             return tkt::fl::kTechniques[static_cast<std::size_t> (technique)];
         if (key == tkt::Engine::kRiffHome) return "Riff";

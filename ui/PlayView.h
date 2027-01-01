@@ -79,7 +79,7 @@ private:
     std::unique_ptr<Switch> palm_, strumMode_, lightning_;
     std::array<std::vector<std::unique_ptr<Knob>>, 3> knobs_; ///< of a guitar, of a bass, and the macros
     TextButton macros_ { "Macros", TextButton::Kind::Pill }, hands_ { "Guitar", TextButton::Kind::Pill };
-    juce::RangedAudioParameter *palmDepth_ = nullptr, *pickup_ = nullptr, *hand_ = nullptr, *amp_ = nullptr;
+    juce::RangedAudioParameter *kill_ = nullptr, *palmDepth_ = nullptr, *pickup_ = nullptr, *hand_ = nullptr, *amp_ = nullptr;
     juce::String description_, chord_, preset_, message_, pointed_, shownHint_;
     double messageLeft_ = 0, due_ = 0, last_ = 0, unheld_ = 0;
     int root_ = -1, pictures_ = 0;

@@ -52,6 +52,7 @@ struct Instrument
     std::vector<Tuner> tuners;
     std::vector<Pickup> pickups;
     std::vector<Dial> dials;
+    Dial kill { {}, 0 };                           ///< the button that cuts a guitar off, which the stage draws; a bass has none
 
     /** Made once. */
     static const Instrument& of (InstrumentKind);

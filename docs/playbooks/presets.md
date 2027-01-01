@@ -21,7 +21,7 @@ macro 1: Drive 0.72 | amp_drive 0.7
 
    - `group` is `rhythm`, `lead`, `clean`, `bass`, `industrial` or `wall`. `use` has 20 to 110 letters.
    - Every parameter by its ID, choices and modes as whole numbers from 0. What is left out has its default.
-   - Never `input_gain`, `strum_mode`, riff, controllers or own cabinet: they are the player's (D33). Not `cab_model: 5` either, which is the own cabinet.
+   - Never `input_gain`, `strum_mode`, `guitar_kill`, riff, controllers or own cabinet: they are the player's (D33). Not `cab_model: 5` either, which is the own cabinet.
    - All **eight macros**: different names of at most 11 letters, where the knob rests, and what its whole way adds. The rest is the value that the first target has now, if the macro follows one knob. Knobs only, and no target may leave its range at either end.
    - Finnish names, US English texts. No names of artists, games or gear.
 3. Measure it (needs Python with numpy and scipy, and the renderer in `build/tools/`):
@@ -37,7 +37,7 @@ python3 tools/presets/check_presets.py <name>            # with them
 
 The list sorts by group, then by name; `ensilumi` comes first, since it is what a new plugin has. **Do not touch `ensilumi`:** it is the defaults themselves, and all its macros rest at 0.5, where projects from before the presets have them.
 
-**Tick off, in a plan too:** `format`, `name`, `group` and `use` are there; what is at its default is left out; `input_gain`, `strum_mode`, riff, controllers, own cabinet (`cab_model: 5`) are left alone; eight macros; "1 presets, nothing wrong"; patterns; the preset row in [STATUS](../STATUS.md) no longer says that all are heard, until the owner has heard this one.
+**Tick off, in a plan too:** `format`, `name`, `group` and `use` are there; what is at its default is left out; `input_gain`, `strum_mode`, `guitar_kill`, riff, controllers, own cabinet (`cab_model: 5`) are left alone; eight macros; "1 presets, nothing wrong"; patterns; the preset row in [STATUS](../STATUS.md) no longer says that all are heard, until the owner has heard this one.
 
 **Check:** `check_presets.py`; `presets` test "every preset of the plugin can be read" (needs JUCE, so CI): it finds a macro that leaves its range, which the script does not.
 

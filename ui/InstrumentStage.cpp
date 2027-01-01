@@ -40,6 +40,7 @@ void InstrumentStage::catchUp()
     strings_.use (*instrument_);
     lightning_.use (*instrument_);
     eyes_ = 0;
+    killed_ = instrument_->kill.radius > 0 && model_.isKilled();
     for (int s = 0; s < instrument_->strings; ++s) strings_.set (s, model_.sounding (part(), s));
     labelLit_.fill (false);
     repaint();
@@ -98,6 +99,15 @@ void InstrumentStage::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu() || held_) return;
     setShift (e.mods.isShiftDown());
     point (-1, 0);
+    if (isOnSwitch (fromScreen (e.position)))
+    {
+        held_ = Held {};
+        held_->source = e.source.getIndex();
+        held_->touch = e.source.isTouch();
+        held_->kills = held_->struck = true;
+        if (kill != nullptr) kill (true);
+        return;
+    }
     hold (e, true);
 }
 
@@ -106,7 +116,7 @@ void InstrumentStage::mouseDrag (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu()) return;
     if (! held_) hold (e, false); // it had been given up for lost
     auto& h = *held_;
-    if (h.source != e.source.getIndex()) return;
+    if (h.source != e.source.getIndex() || h.kills) return;
     setShift (e.mods.isShiftDown());
 
     const P mm = fromScreen (e.position);
@@ -143,6 +153,7 @@ void InstrumentStage::letGo()
     const auto h = *std::exchange (held_, std::nullopt);
     if (h.string >= 0) model_.letGo (h.string);
     if (h.strums) model_.endStrum();
+    if (h.kills && kill != nullptr) kill (false);
 }
 
 /** To let go of what has been let go is to damp it. */
@@ -189,6 +200,12 @@ void InstrumentStage::mouseMove (const juce::MouseEvent& e)
 {
     const P mm = fromScreen (e.position);
     setShift (e.mods.isShiftDown());
+    if (const bool over = isOnSwitch (mm); std::exchange (overSwitch_, over) != over)
+    {
+        point (-1, 0);
+        if (pointedAt != nullptr) pointedAt (over ? "Kill switch: cuts the guitar off while you hold it" : juce::String());
+    }
+    if (overSwitch_) return;
     const int string = mm.x > -6.0f && mm.x < instrument_->scale + 10.0f ? instrument_->stringAt (mm) : -1;
     point (string, string >= 0 ? instrument_->fretAt (mm.x) : 0);
 }
@@ -230,6 +247,11 @@ bool InstrumentStage::advance (double seconds)
     if (const float now = juce::jlimit (0.0f, 1.0f, eyes_ + static_cast<float> (seconds) * (sounds ? 14.0f : -2.0f)); ! juce::exactlyEqual (std::exchange (eyes_, now), now) && ! instrument_->eyes.empty())
     {
         for (const auto& e : instrument_->eyes) drawAgain (pathOf (e).getBounds().expanded (2.0f));
+        any = true;
+    }
+    if (const bool now = instrument_->kill.radius > 0 && model_.isKilled(); std::exchange (killed_, now) != now)
+    {
+        drawAgain (switchArea());
         any = true;
     }
     lightning_.advance (seconds, strings_);
@@ -290,6 +312,26 @@ void InstrumentStage::drawEyes (juce::Graphics& g) const
     }
 }
 
+/** A button under the thumb. It sinks and lights up while the guitar is cut off, whoever holds it. */
+void InstrumentStage::drawSwitch (juce::Graphics& g) const
+{
+    const auto& d = instrument_->kill;
+    if (d.radius <= 0) return;
+    const auto round = [&] (float r, juce::Colour c) { g.setColour (c); g.fillEllipse (juce::Rectangle<float> (2 * r, 2 * r).withCentre (d.place)); };
+    if (killed_)
+        for (const float glow : { 8.0f, 5.5f }) round (d.radius + glow, colours::accent.withAlpha (0.22f));
+    round (d.radius + 3.0f, colours::night);
+    round (d.radius + 1.8f, colours::frost);
+    round (d.radius + 0.4f, colours::night);
+    round (d.radius * (killed_ ? 0.66f : 0.78f), killed_ ? colours::accent : colours::frost);
+    juce::Path cross; // what it does to the sound
+    const float a = d.radius * 0.3f;
+    cross.addLineSegment ({ d.place.translated (-a, -a), d.place.translated (a, a) }, d.radius * 0.17f);
+    cross.addLineSegment ({ d.place.translated (-a, a), d.place.translated (a, -a) }, d.radius * 0.17f);
+    g.setColour (colours::night);
+    g.fillPath (cross);
+}
+
 void InstrumentStage::drawLabels (juce::Graphics& g) const
 {
     const auto tuning = model_.tuning (part());
@@ -336,6 +378,7 @@ void InstrumentStage::paint (juce::Graphics& g)
         g.addTransform (inMillimetres);
         lightning_.drawFire (g, eyes_);
         drawEyes (g);
+        drawSwitch (g);
         strings_.draw (g, juce::Rectangle<float> (fromScreen (clip.getTopLeft()), fromScreen (clip.getBottomRight())), { scale * k_, origin + P (ox_, oy_) * scale });
         if (isMuted()) // the palm waits before the bridge
         {

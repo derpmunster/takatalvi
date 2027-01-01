@@ -57,7 +57,8 @@ private:
     One rule for the mouse: what the button goes down on is struck alone, and as soon as the hand crosses another
     string with the button down it is a strum. So a click picks a string, on its open note behind the board and on a
     fret upon it, and a drag plays the chord, anywhere along the strings. Each turn of the hand strums once more. A click
-    beside the strings lays the hand on them and damps what the window has struck. */
+    beside the strings lays the hand on them and damps what the window has struck. The kill switch on a guitar's body cuts it
+    off for as long as the button is held on it. */
 class InstrumentStage final : public juce::Component
 {
 public:
@@ -87,6 +88,7 @@ public:
     std::function<float()> palmDepth;         ///< how tight the palm is, 0 to 1
     std::function<void (int)> stepRoot;       ///< from the keys, by semitones
     std::function<void (int)> chooseInstrument; ///< by number, from the keys
+    std::function<void (bool)> kill;          ///< the kill switch is pressed, or let go
     std::function<void()> refused;            ///< nobody plays what was struck
     std::function<void()> keysMoved;          ///< they come here now, or do no more
     std::function<void (const juce::String&)> pointedAt; ///< the note under the mouse, or nothing
@@ -121,6 +123,7 @@ private:
         bool touch = false;
         int string = -1;            ///< struck alone, and still held
         bool strums = false, struck = false;
+        bool kills = false;         ///< it is on the kill switch, and does nothing else
         juce::Point<float> last;    ///< in millimetres
         StrumTurn turn;
     };
@@ -136,6 +139,9 @@ private:
     juce::Rectangle<float> labelOf (const Instrument::Tuner&) const;
     void drawStill (juce::Graphics&) const;
     void drawEyes (juce::Graphics&) const;
+    bool isOnSwitch (juce::Point<float> mm) const noexcept { return instrument_->kill.radius > 0 && mm.getDistanceFrom (instrument_->kill.place) < instrument_->kill.radius + 4.0f; }
+    juce::Rectangle<float> switchArea() const { return juce::Rectangle<float> (2, 2).withCentre (instrument_->kill.place).expanded (instrument_->kill.radius + 9.0f); }
+    void drawSwitch (juce::Graphics&) const;
     void drawLabels (juce::Graphics&) const;
 
     PlayModel& model_;
@@ -149,7 +155,7 @@ private:
     float eyes_ = 0;                ///< how much they glow
     std::array<bool, tkt::kMaxStrings> labelLit_ {};
     float k_ = 1, ox_ = 0, oy_ = 0; ///< from millimetres to here
-    bool muted_ = false, shift_ = false;
+    bool muted_ = false, shift_ = false, killed_ = false, overSwitch_ = false;
     int pointedString_ = -1, pointedFret_ = 0;
     std::optional<Held> held_;
 

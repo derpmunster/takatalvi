@@ -12,7 +12,7 @@ static juce::String text (const std::string& s) { return juce::String::fromUTF8 
 static constexpr const char* ending = ".preset";
 
 /** The player's own, whatever the sound. */
-static bool staysAsItIs (tkt::ParamId p) noexcept { return p == tkt::ParamId::InputGain || p == tkt::ParamId::StrumMode; }
+static bool staysAsItIs (tkt::ParamId p) noexcept { return p == tkt::ParamId::InputGain || p == tkt::ParamId::StrumMode || p == tkt::ParamId::GuitarKill; }
 
 static int placeOfGroup (const juce::String& group)
 {

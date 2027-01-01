@@ -92,6 +92,13 @@ struct Bend
     float cents = 0.0f;          ///< from the pitch of the fret it was struck on
 };
 
+/** The guitar's kill switch goes down or comes up. Down, nothing of the guitar reaches its pedals and its amp; the strings ring on. */
+struct Kill
+{
+    int sampleOffset = 0;
+    bool down = false;
+};
+
 /** Where strokes and releases go. An offset may lie beyond the next block; the receiver keeps it. */
 class PerformanceSink
 {
@@ -100,6 +107,7 @@ public:
     virtual void stroke (const Stroke&) noexcept = 0;
     virtual void release (const Release&) noexcept = 0;
     virtual void bend (const Bend&) noexcept {}
+    virtual void kill (const Kill&) noexcept {}
 };
 
 } // namespace tkt

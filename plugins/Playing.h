@@ -35,6 +35,7 @@ public:
     void letGo (int string) override;
     Sounding sounding (tkt::Part, int string) const override;
     tkt::Tuning tuning (tkt::Part) const override;
+    bool isKilled() const override { return killed_.load (std::memory_order_relaxed); }
     ui::InstrumentChoice& instrument() override { return instrument_; }
 
     // The project. Any thread but the audio thread.
@@ -62,6 +63,7 @@ public:
     void played (tkt::Part, std::int64_t, const tkt::Stroke&) noexcept override;
     void released (tkt::Part, std::int64_t, const tkt::Release&) noexcept override;
     void bent (tkt::Part, std::int64_t, const tkt::Bend&) noexcept override;
+    void killed (std::int64_t, bool down) noexcept override { killed_.store (down, std::memory_order_relaxed); }
     void silenced() noexcept override { nothingSounds(); }
 
 private:
@@ -117,7 +119,7 @@ private:
     std::array<std::array<std::atomic<std::uint64_t>, tkt::kMaxStrings>, tkt::kNumParts> shown_ {};
     static_assert (std::atomic<std::uint64_t>::is_always_lock_free);
     std::atomic<juce::uint32> lastBlock_ { 0 };             ///< when the audio thread was here
-    std::atomic<bool> running_ { false };
+    std::atomic<bool> running_ { false }, killed_ { false };
     std::atomic<juce::uint32> projects_ { 0 }, projectSeen_ { 0 };
     std::atomic<int> wantedRoot_ { -1 };                    ///< a note, and the count of the wishes above it; -1 for none yet
     std::atomic<int> seenRoot_ { -1 }, root_ { 25 };

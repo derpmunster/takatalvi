@@ -1,0 +1,70 @@
+# Särö, "crack". A short solo over Romu. The idea: it starts as scratches, and a note breaks out of them. When the riff holds its chord, the switch cuts both guitars at once and the whole band gasps. Original. Written by tools/riffs/make_library.py
+format: 1
+name: Särö
+type: solo
+bpm: 126
+meter: 4/4
+bars: 8
+tuning: standard
+root: F#1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1
+1.1.0      5 9  d 0.9  0.271875 0.50 dead
+1.1.261    5 9  u 0.9  0.25  0.41 dead
+1.2.0      5 9  d 0.9  0.25  0.47 dead
+1.2.240    5 9  u 0.9  0.25  0.32 dead
+1.3.0      5 9  d 0    2     0.71 vibrato=45
+1.4.160 kill 0.165625
+1.4.480 kill 0.165625
+1.4.800 kill 0.165625
+# Bar 2
+2.1.0      4 11 d 0.9  0.25  0.52 dead
+2.1.240    4 11 u 0.9  0.25  0.43 dead
+2.2.0      4 11 d 0    1.003125 0.84 vibrato=45
+2.3.3      3 11 d 0.887 0.253125 0.56 dead
+2.3.246    3 11 u 0.895 0.25  0.51 dead
+2.4.24     3 11 d 0    0.990625 0.67 vibrato=45
+# Bar 3
+3.1.15     3 11 d 0.806 0.25625 0.64 dead
+3.1.261    3 11 u 0.9  0.25  0.47 dead
+3.2.15     3 11 d 0.9  0.25  0.47 dead
+3.2.255    3 11 u 0.9  0.25  0.43 dead
+3.3.9      2 13 d 0    2     0.95 bend=100 wait=0.210 over=0.504 vibrato=50
+3.3.240 kill 0.25
+3.3.720 kill 0.25
+3.4.240 kill 0.25
+3.4.720 kill 0.25
+# Bar 4
+4.1.9      2 12 d 0    1.996875 0.83 vibrato=50
+4.3.6      2 10 d 0    1     0.65 pull vibrato=40
+4.1.240 kill 0.25
+4.1.720 kill 0.25
+4.2.160 kill 0.165625
+4.2.480 kill 0.165625
+4.2.800 kill 0.165625
+# Bar 5
+5.1.0      1 9  d 0    2.528125 0.94 vibrato=50
+5.3.507    1 10 d 0    0.471875 0.59 hammer
+5.4.0      1 12 d 0    1.015625 0.58 hammer vibrato=45
+5.1.480 kill 0.25
+5.2.480 kill 0.25
+5.3.480 kill 0.25
+# Bar 6
+6.1.15     1 15 d 0    3     0.89 vibrato=55
+6.4.15     1 14 d 0    1     0.73 pull vibrato=45
+6.1.480 kill 0.25
+6.2.480 kill 0.25
+6.3.480 kill 0.25
+# Bar 7
+7.1.15     1 17 d 0    3.015625 0.95 bend=200 wait=0.210 over=0.504 vibrato=60
+7.4.30     1 14 d 0    1.00625 0.83 vibrato=45
+7.1.480 kill 0.25
+7.2.480 kill 0.25
+7.3.480 kill 0.25
+# Bar 8
+8.1.36     1 14 d 0    0.503125 0.82
+8.1.519    1 12 d 0    0.475 0.58 pull
+8.2.15     2 14 d 0    1     0.75 vibrato=45
+8.4.15     2 10 d 0    0.509375 0.59
+8.4.504    2 7  d 0    0.475 0.43 pull

@@ -43,12 +43,23 @@ void Engine::act (const Action& a) noexcept
     switch (a.what)
     {
         case What::NoteOn:
-            if (riffNow_ != nullptr && riffNow_->program != nullptr && a.key >= 0 && a.key < std::min (kRiffKeys, lowestNote()))
+            if (a.key == Hand::kKill)
+            {
+                killId_ = a.touch.id >= 0 ? a.touch.id : a.key;
+                changes (Change::KeyKills, offset, 1);
+            }
+            else if (riffNow_ != nullptr && riffNow_->program != nullptr && a.key >= 0 && a.key < std::min (kRiffKeys, lowestNote()))
                 riffKeyDown (a.key, a.touch.id >= 0 ? a.touch.id : a.key, a.amount, a.time);
             else
                 hand.noteOn (offset, a.key, a.amount, strings, a.touch);
             break;
         case What::NoteOff:
+            if (a.key == killId_)
+            {
+                killId_ = -1;
+                changes (Change::KeyKills, offset, 0);
+                break;
+            }
             riffKeyUp (a.key, a.time);
             hand.noteOff (offset, a.key, strings);
             break;
@@ -56,6 +67,8 @@ void Engine::act (const Action& a) noexcept
             // A riff player that does not run would keep this to itself, and stop the next riff with it.
             if (riffRuns_) riff_.allKeysUp (static_cast<int> (std::max (a.time, riffTo_) - riffTo_));
             riffKeyCount_ = 0;
+            killId_ = -1;
+            changes (Change::KeyKills, offset, 0);
             hand_.allNotesOff (offset, guitars_);
             bassHand_.allNotesOff (offset, bass_);
             break;
@@ -82,6 +95,7 @@ void Engine::act (const Action& a) noexcept
             bassHand_.perform (s, bass_);
             break;
         }
+        case What::Kill:         changes (Change::KeyKills, offset, a.on ? 1.0f : 0.0f); break;
         case What::BassRelease:  bassHand_.perform (Release { offset, a.stroke.string }, bass_); break;
     }
     lock_.gathers = false;
@@ -167,15 +181,16 @@ void Engine::performBass (const Release& r) noexcept
     does (striking (What::BassRelease, s), r.sampleOffset);
 }
 
-void Engine::pressure (int offset, float amount) noexcept { changes (true, offset, std::clamp (amount, 0.0f, 1.0f)); }
+void Engine::kill (const Kill& k) noexcept { does (simple (What::Kill, 0, 0, k.down), k.sampleOffset); }
+void Engine::pressure (int offset, float amount) noexcept { changes (Change::Pressure, offset, std::clamp (amount, 0.0f, 1.0f)); }
 /** A fader's middle is 12 dB down, as on a mixer. */
-void Engine::expression (int offset, float amount) noexcept { amount = std::clamp (amount, 0.0f, 1.0f); changes (false, offset, amount * amount); }
+void Engine::expression (int offset, float amount) noexcept { amount = std::clamp (amount, 0.0f, 1.0f); changes (Change::Volume, offset, amount * amount); }
 
-void Engine::changes (bool isPressure, int offset, float to) noexcept
+void Engine::changes (Change::Kind kind, int offset, float to) noexcept
 {
     if (changeCount_ == static_cast<int> (changes_.size()))
         nextChange(); // a little early
-    const Change c { clock_ + std::max (0, offset), isPressure, to };
+    const Change c { clock_ + std::max (0, offset), kind, to };
     auto at = changeCount_++;
     for (; at > 0 && changes_[static_cast<std::size_t> (at - 1)].time > c.time; --at)
         changes_[static_cast<std::size_t> (at)] = changes_[static_cast<std::size_t> (at - 1)];
@@ -187,9 +202,26 @@ void Engine::nextChange() noexcept
     const auto c = changes_[0];
     std::move (changes_.begin() + 1, changes_.begin() + changeCount_, changes_.begin());
     --changeCount_;
-    if (c.isPressure) pressure_ = c.value;
-    else
-        for (auto& p : parts_) p.volume.aim (c.value, rampSteps_);
+    switch (c.kind)
+    {
+        case Change::Pressure:  pressure_ = c.value; break;
+        case Change::Volume:    for (auto& p : parts_) p.volume.aim (c.value, rampSteps_); break;
+        case Change::KeyKills:  setKill (KilledByKey, c.value > 0); break;
+        case Change::RiffKills: setKill (KilledByRiff, c.value > 0); break;
+    }
+}
+
+/** A switch in the guitar shorts its output to ground. What the pedals and the amp still have in them rings on. All takes are cut
+    at the same moment, so that a stutter stays sharp. */
+void Engine::setKill (KillBy who, bool down) noexcept
+{
+    const auto before = killed_;
+    killed_ = down ? killed_ | who : killed_ & ~static_cast<unsigned> (who);
+    if ((before != 0) == (killed_ != 0) || mode_ == Mode::Effect)
+        return;
+    for (std::size_t i = 0; i < parts_.size(); ++i)
+        if (i != static_cast<std::size_t> (Part::Bass)) parts_[i].live.aim (killed_ != 0 ? 0.0f : 1.0f, killSteps_);
+    if (observer_ != nullptr) observer_->killed (clock_, killed_ != 0);
 }
 
 /** One way strikes down and the other way up, once for every movement. A pad that sends all or nothing strikes down
@@ -311,6 +343,8 @@ void Engine::RiffHand::bend (const Bend& b) noexcept
 {
     (bass ? engine.bass_ : engine.guitars_).bend ({ b.sampleOffset + offset, b.string, b.cents });
 }
+
+void Engine::RiffHand::kill (const Kill& k) noexcept { engine.changes (Change::RiffKills, k.sampleOffset + offset, k.down ? 1.0f : 0.0f); }
 
 //============================================================================== from the hands to the parts
 /** The takes that hear a guitar's strokes, or the bass. */

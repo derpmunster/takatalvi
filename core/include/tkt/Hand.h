@@ -67,6 +67,7 @@ public:
         PERMANENT from the first public release: saved MIDI refers to them. */
     static constexpr int kFirstSwitch = 96;   ///< then Articulation's own order: open, mute, dead, ... scrape
     static constexpr int kStrumDown = 106, kStrumUp = 107;
+    static constexpr int kKill = 108;         ///< holds the guitar's kill switch down. The Engine takes it; a hand does not know it
     static constexpr int kLastSwitch = 119;
 
     /** Strikes every string that has a held note, or a power chord on the last root if there is none: the lowest

@@ -35,6 +35,13 @@ struct RiffEvent
     Finger finger (double secondsPerBeat) const noexcept { return { static_cast<float> (over * secondsPerBeat), static_cast<float> (back * secondsPerBeat), shakeCents, fallCents, static_cast<float> (wait * secondsPerBeat) }; }
 };
 
+/** The kill switch is held down for a while. */
+struct RiffKill
+{
+    int line = 0;
+    double start = 0, length = 0;              ///< in beats of the metre
+};
+
 struct Riff
 {
     std::string name, type;
@@ -43,6 +50,7 @@ struct Riff
     Tuning tuning;
     int root = 0;          ///< MIDI note
     std::vector<RiffEvent> events; ///< by start time, then in file order
+    std::vector<RiffKill> kills;   ///< by start time, never two at once
 
     double secondsPerBeat() const noexcept { return 60.0 / bpm * 4.0 / beatUnit; }
     double seconds() const noexcept { return bars * beatsPerBar * secondsPerBeat(); }
@@ -63,5 +71,9 @@ struct TimedEvent
 /** Strokes and releases by time, releases first. A note that runs into the next one on the same
     string gets no release, because the new stroke takes the string over. */
 std::vector<TimedEvent> scheduleRiff (const Riff&, double sampleRate, float pickPosition);
+
+struct TimedKill { std::int64_t time = 0; bool down = false; }; ///< in samples
+/** When the kill switch goes down and comes up, by time. */
+std::vector<TimedKill> scheduleKills (const Riff&, double sampleRate);
 
 } // namespace tkt

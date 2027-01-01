@@ -50,7 +50,8 @@ const char* const kRiffs[] { "riffs/murtuma", "riffs/kiskot", "riffs/routanousu"
                              "riffs/laukka", "riffs/jaanmurtaja", "riffs/nietos", "riffs/pyry", "riffs/vino", "riffs/syvanne", "riffs/naulain", "riffs/viima",
                              "riffs/railo", "riffs/ahtojaa", "riffs/tuisku", "riffs/halla", "riffs/lohkare", "riffs/hyrsky", "riffs/jannite", "riffs/tykky",
                              "riffs/hanki", "riffs/uhku", "riffs/jyry", "riffs/kaiku", "riffs/nuoska", "riffs/ukkonen", "riffs/viiru", "riffs/pohja",
-                             "riffs/puuska", "riffs/kohva", "riffs/kide", "riffs/valkea", "riffs/ruoska", "riffs/sohjo", "riffs/kajo", "riffs/kuilu" };
+                             "riffs/puuska", "riffs/kohva", "riffs/kide", "riffs/valkea", "riffs/ruoska", "riffs/sohjo", "riffs/kajo", "riffs/kuilu",
+                             "riffs/virta", "riffs/romu", "riffs/tahko", "riffs/haka", "riffs/loimu", "riffs/louhi", "riffs/uurre", "riffs/hile" };
 
 /** What the strings of one take got, and when each note ended. */
 struct Take final : PerformanceObserver
@@ -244,11 +245,12 @@ void checkOrder (const RiffMidi& midi)
     for (const auto& e : midi.events)
     {
         // A host may play the wheels of one moment before or after its notes, so they have a moment of their own.
-        const bool hand = e.what == What::ModWheel || e.what == What::PitchWheel || e.key >= Hand::kFirstSwitch;
-        if (! hand && e.what == What::NoteOn) struck = e.tick;
+        // The kill switch may move together with a note: neither changes the other.
+        const bool hand = e.what == What::ModWheel || e.what == What::PitchWheel || (e.key >= Hand::kFirstSwitch && e.key != Hand::kKill);
+        if (! hand && e.key != Hand::kKill && e.what == What::NoteOn) struck = e.tick;
         wrong += hand && e.tick == struck;
         if (hand) set = e.tick;
-        wrong += ! hand && e.what == What::NoteOn && set == e.tick && e.tick > 0;
+        wrong += ! hand && e.key != Hand::kKill && e.what == What::NoteOn && set == e.tick && e.tick > 0;
         wrong += e.tick < now || e.tick > midi.length;
         now = e.tick;
         switch (e.what)
@@ -500,6 +502,19 @@ TEST ("riffmidi", "whatever is written, every note comes once, at its time, and 
     }
     std::cout << "    " << riffs << " riffs, " << notes << " notes\n";
     CHECK (riffs > 80);
+}
+
+TEST ("riffmidi", "the kill switch goes out as its key, held for as long, in every carrier")
+{
+    const auto riff = textRiff ("1.1.0 9 0 d 0 8 0.8\n1.2.0 kill 0.5\n1.3.240 kill 1.25\n");
+    for (const auto carrier : { RiffCarrier::File, RiffCarrier::Touch, RiffCarrier::Roll })
+    {
+        std::vector<std::pair<int, What>> got;
+        for (const auto& e : riffToMidi (riff, carrier).events)
+            if (e.key == Hand::kKill && (e.what == What::NoteOn || e.what == What::NoteOff)) got.emplace_back (e.tick, e.what);
+        const auto tick = [] (double beats) { return static_cast<int> (std::lround (beats * kMidiTicks)); };
+        CHECK (got == (std::vector<std::pair<int, What>> { { tick (1), What::NoteOn }, { tick (1.5), What::NoteOff }, { tick (2.25), What::NoteOn }, { tick (3.5), What::NoteOff } }));
+    }
 }
 
 TEST ("riffmidi", "a bass line goes out as plain notes")

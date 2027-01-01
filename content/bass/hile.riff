@@ -1,0 +1,30 @@
+# The bass under Hile, a line of its own. Original. Written by tools/riffs/make_library.py
+format: 1
+name: Hile bass
+type: bass
+bpm: 96
+meter: 3/4
+bars: 8
+tuning: standard
+root: B1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1
+1.1.0      3 2  d 0    3.00625 0.94 vibrato=14
+# Bar 2
+2.1.6      4 3  d 0    3.009375 0.95 vibrato=14
+# Bar 3
+3.1.15     3 5  d 0    2.984375 0.95 vibrato=14
+# Bar 4
+4.1.0      3 0  d 0    3.009375 0.94
+# Bar 5
+5.1.9      3 2  d 0    1.990625 0.88 vibrato=14
+5.3.0      3 2  d 0.401 1     0.66
+# Bar 6
+6.1.0      4 3  d 0    3     0.87 vibrato=14
+# Bar 7
+7.1.0      4 0  d 0    3     0.89
+# Bar 8
+8.1.0      4 2  d 0    1.5   0.95
+8.2.480    3 1  d 0    1.003125 0.62
+8.3.483    3 4  d 0    0.496875 0.77

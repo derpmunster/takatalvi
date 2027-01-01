@@ -113,6 +113,21 @@ Liekki was written again the same day: fewer leaps, phrases that breathe, still 
 Solos: Utu ("mist"), one rise from the middle of the neck to the top, over Kajo; and Kynsi ("claw"), in the holes of Ruoska, played twice.
 A whole riff stays at fret 13 or below, or it has no room in the highest keys: Kuilu first had fret 15, and a test turned it down.
 
+## The fifth batch (2027-01-02)
+
+| Riff | Feel | Idea |
+| --- | --- | --- |
+| Virta ("current") | 112 bpm, kill switch | The hand only holds the chord, the thumb chops it up, and the bass goes on as if nothing had happened |
+| Romu ("scrap") | 126 bpm, machine, kill switch, F# | Short stabs with holes; when a chord is held at last, the switch tears the same holes into it |
+| Tahko ("grindstone") | 12/8, 174 quarters a minute, stomp | The stone turns evenly, the blade is pressed harder every time round |
+| Häkä ("carbon monoxide") | 90 bpm, quiet, A | A half-muted line on tiptoe is easy to miss, until the same notes stand there as chords |
+| Loimu ("blaze") | 194 bpm, a fast tune on the middle strings, G# | It keeps jumping back to the note it started from, and then only its chords are left |
+| Louhi ("the mistress of the North") | 7/4, 120 bpm, slow steps | She comes a step closer in every bar, and never from where one looks |
+| Uurre ("groove") | 104 bpm, strut, F# | The dead strokes are the riff, and the notes only say where they are |
+| Hile ("hoarfrost") | 3/4, 96 bpm, clean, B | One string more opens in every bar, and the top one answers a step higher |
+
+Solos: Utu and Kynsi again, Katko ("cut") over Virta, Särö ("crack") over Romu. All four use the kill switch: it is a rhythm instrument of its own, so the notes under it are long and few.
+
 ## Drum files
 
 `content/drums/NAME.drums` follows the renderer's pattern format (`bar.beat.tick drum velocity`) with `kick`, `snare`,

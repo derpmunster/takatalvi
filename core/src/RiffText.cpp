@@ -44,6 +44,7 @@ public:
             error (0, "there are no notes after the header; a blank line must stand between the two");
         std::stable_sort (riff_.events.begin(), riff_.events.end(),
                           [] (const auto& a, const auto& b) { return a.start < b.start; });
+        std::stable_sort (riff_.kills.begin(), riff_.kills.end(), [] (const auto& a, const auto& b) { return a.start < b.start; });
         if (errors_.size() == before)
             checkPlayable();
         if (errors_.size() != before)
@@ -169,6 +170,7 @@ private:
         const int line = static_cast<int> (at_) + 1;
         const auto w = text::words (text::withoutComment (lines_[at_]));
         if (w.empty()) return;
+        if (w.size() > 1 && w[1] == "kill") { readKill (line, w); return; }
         if (w.size() < 7 || w.size() > kColumns)
         {
             error (line, "expected 7 or 8 columns (bar.beat.tick string fret stroke palm length accent [articulation]), and what the finger does after them, found " + std::to_string (w.size()));
@@ -179,23 +181,7 @@ private:
         RiffEvent e;
         e.line = line;
 
-        const auto dot1 = w[0].find ('.');
-        const auto dot2 = dot1 == std::string_view::npos ? dot1 : w[0].find ('.', dot1 + 1);
-        const auto bar = text::integer (w[0].substr (0, dot1));
-        const auto beat = dot2 == std::string_view::npos ? std::nullopt : text::integer (w[0].substr (dot1 + 1, dot2 - dot1 - 1));
-        const auto tick = dot2 == std::string_view::npos ? std::nullopt : text::integer (w[0].substr (dot2 + 1));
-        if (! bar || ! beat || ! tick)
-            error (line, "position must be bar.beat.tick such as 1.1.0, not " + quoted (w[0]));
-        else
-        {
-            if (*bar < 1 || *bar > riff_.bars)
-                error (line, "bar " + std::to_string (*bar) + " is outside the riff, which has bars 1 to " + std::to_string (riff_.bars));
-            if (*beat < 1 || *beat > riff_.beatsPerBar)
-                error (line, "beat " + std::to_string (*beat) + " is outside the bar, which has beats 1 to " + std::to_string (riff_.beatsPerBar));
-            if (*tick >= kTicks)
-                error (line, "tick " + std::to_string (*tick) + " is outside the beat, which has ticks 0 to 959");
-            e.start = (*bar - 1) * riff_.beatsPerBar + (*beat - 1) + static_cast<double> (*tick) / kTicks;
-        }
+        e.start = position (line, w[0]);
 
         const auto string = text::integer (w[1]);
         if (! string || *string < 1 || *string > riff_.tuning.strings)
@@ -236,6 +222,44 @@ private:
             error (line, "the note runs past the end of the riff");
         if (errors_.size() == before)
             riff_.events.push_back (e);
+    }
+
+    /** bar.beat.tick, in beats from the riff's first. */
+    double position (int line, std::string_view s)
+    {
+        const auto dot1 = s.find ('.');
+        const auto dot2 = dot1 == std::string_view::npos ? dot1 : s.find ('.', dot1 + 1);
+        const auto bar = text::integer (s.substr (0, dot1));
+        const auto beat = dot2 == std::string_view::npos ? std::nullopt : text::integer (s.substr (dot1 + 1, dot2 - dot1 - 1));
+        const auto tick = dot2 == std::string_view::npos ? std::nullopt : text::integer (s.substr (dot2 + 1));
+        if (! bar || ! beat || ! tick)
+        {
+            error (line, "position must be bar.beat.tick such as 1.1.0, not " + quoted (s));
+            return 0;
+        }
+        if (*bar < 1 || *bar > riff_.bars)
+            error (line, "bar " + std::to_string (*bar) + " is outside the riff, which has bars 1 to " + std::to_string (riff_.bars));
+        if (*beat < 1 || *beat > riff_.beatsPerBar)
+            error (line, "beat " + std::to_string (*beat) + " is outside the bar, which has beats 1 to " + std::to_string (riff_.beatsPerBar));
+        if (*tick >= kTicks)
+            error (line, "tick " + std::to_string (*tick) + " is outside the beat, which has ticks 0 to 959");
+        return (*bar - 1) * riff_.beatsPerBar + (*beat - 1) + static_cast<double> (*tick) / kTicks;
+    }
+
+    /** bar.beat.tick kill length */
+    void readKill (int line, const std::vector<std::string_view>& w)
+    {
+        const auto before = errors_.size();
+        RiffKill k { line, position (line, w[0]), 0 };
+        const auto length = w.size() == 3 ? text::number (w[2]) : std::nullopt;
+        if (! length || *length <= 0) error (line, "the kill switch needs how long it is down, in beats, such as 1.3.0 kill 0.25");
+        else k.length = *length;
+        if (riff_.type == "bass") error (line, "only a guitar has a kill switch");
+        if (errors_.size() == before && k.start + k.length > riff_.bars * riff_.beatsPerBar + 1e-6) error (line, "the kill switch is held past the end of the riff");
+        for (const auto& other : riff_.kills)
+            if (errors_.size() == before && k.start < other.start + other.length - 1e-6 && other.start < k.start + k.length - 1e-6)
+                error (line, "the kill switch is already down, since line " + std::to_string (other.line));
+        if (errors_.size() == before) riff_.kills.push_back (k);
     }
 
     /** What the finger does beside or after the articulation: bend, over, back, vibrato=<cents> and fall. */
@@ -365,6 +389,20 @@ std::vector<TimedEvent> scheduleRiff (const Riff& riff, double sampleRate, float
     {
         return a.time != b.time ? a.time < b.time : a.isRelease && ! b.isRelease;
     });
+    return out;
+}
+
+std::vector<TimedKill> scheduleKills (const Riff& riff, double sampleRate)
+{
+    std::vector<TimedKill> out;
+    const auto toSamples = [&] (double beats) { return static_cast<std::int64_t> (std::llround (std::round (beats * 1e9) / 1e9 * riff.secondsPerBeat() * sampleRate)); };
+    for (const auto& k : riff.kills)
+    {
+        const auto down = toSamples (k.start), up = toSamples (k.start + k.length);
+        if (! out.empty() && out.back().time >= down) out.pop_back(); // it stays down
+        else out.push_back ({ down, true });
+        out.push_back ({ up, false });
+    }
     return out;
 }
 

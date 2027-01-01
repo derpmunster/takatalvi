@@ -131,6 +131,7 @@ PlayView::PlayView (juce::AudioProcessor& p, PlayModel& m, PresetModel* presets)
     stage_.setLightning (lightningWanted());
     addAndMakeVisible (*lightning_);
 
+    kill_ = find ("guitar_kill");
     palmDepth_ = find ("palm_depth");
     pickup_ = find ("guitar_pickup");
     hand_ = find ("bass_hand");
@@ -164,6 +165,13 @@ PlayView::PlayView (juce::AudioProcessor& p, PlayModel& m, PresetModel* presets)
     }
 
     stage_.palmDepth = [this] { return palmDepth(); };
+    stage_.kill = [this] (bool down) // the host can write down what the thumb does
+    {
+        if (kill_ == nullptr) return;
+        if (down) kill_->beginChangeGesture();
+        kill_->setValueNotifyingHost (down ? 1.0f : 0.0f);
+        if (! down) kill_->endChangeGesture();
+    };
     stage_.stepRoot = [this] (int by)
     {
         const int low = model_.tuning (isBass (stage_.shown()) ? tkt::Part::Bass : tkt::Part::GuitarLeft).midi[0];

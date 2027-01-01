@@ -214,6 +214,14 @@ RiffMidi riffToMidi (const Riff& riff, RiffCarrier carrier)
     if (palmWheel > 0) events.push_back ({ What::ModWheel, last, 0, 0 });
     if (bends && pitchWheel != kRest) events.push_back ({ What::PitchWheel, last, 0, kRest });
 
+    if (guitar)
+        for (const auto& k : riff.kills)
+        {
+            const double ticks = kMidiTicks * 4.0 / riff.beatUnit;
+            events.push_back ({ What::NoteOn, static_cast<int> (std::lround (k.start * ticks)), Hand::kKill, 100 });
+            events.push_back ({ What::NoteOff, static_cast<int> (std::lround ((k.start + k.length) * ticks)), Hand::kKill });
+        }
+
     // At the same time releases come first.
     for (const auto& n : notes) events.push_back ({ What::NoteOff, n.end, n.key });
     std::stable_sort (events.begin(), events.end(), [] (const MidiEvent& a, const MidiEvent& b)

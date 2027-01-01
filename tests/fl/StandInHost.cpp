@@ -405,7 +405,7 @@ void testBasics()
         c.set (i, 1 << 29); // finer numbers than we asked for
         all &= isSwitch || std::abs (c.get (i) - 32768) <= 1;
     }
-    all &= c.name (FPN_Param, 999).empty() && c.get (-1) == 0 && switches == 44 + (generator ? 10 : 2) && c.name (FPN_ParamValue, c.find ("Avanto 1 Mode"), 65536) == "In time"
+    all &= c.name (FPN_Param, 999).empty() && c.get (-1) == 0 && switches == 44 + (generator ? 11 : 2) && c.name (FPN_ParamValue, c.find ("Avanto 1 Mode"), 65536) == "In time"
            && c.name (FPN_ParamValue, c.find ("Amp"), 65536) == "Spare 16" && c.name (FPN_ParamValue, c.find ("Cabinet"), 0) == "Closed four";
     check (all, "every parameter has its name, shows its value, and can be moved and read back");
     say (c.name (FPN_Param, 0), " at half: ", c.name (FPN_ParamValue, 0, 32768));
@@ -774,10 +774,17 @@ void testPianoRoll()
     std::memcpy (&bits, &samples, sizeof bits);
     c.plugin->Dispatcher (FPD_SetSamplesPerTick, 0, bits);
     c.sendRiff (false);
-    const bool twice = host.sent.notes.size() == usual.size() && host.sent.notes.back().Position == 2 * usual.back().Position;
+    // A hand's feel lies between FL's usual ticks, so the same place in finer ones may be half a tick beside it.
+    const auto finer = [&] (int by)
+    {
+        bool same = host.sent.notes.size() == usual.size();
+        for (std::size_t i = 0; same && i < usual.size(); ++i) same = std::abs (host.sent.notes[i].Position - by * usual[i].Position) <= by / 2;
+        return same;
+    };
+    const bool twice = finer (2);
     tell (960);
     c.sendRiff (false);
-    check (twice && host.sent.notes.back().Position == 10 * usual.back().Position, "in the ticks of the project");
+    check (twice && finer (10), "in the ticks of the project");
     const auto notes = host.sent.notes;
     const bool bass = c.sendRiff (true);
     check (bass && ! host.sent.notes.empty() && std::ranges::all_of (host.sent.notes, [&] (const auto& n) { return velocityOf (n) > 0 && n.Color == 0; }), "and so does its bass line");

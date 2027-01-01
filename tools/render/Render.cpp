@@ -104,12 +104,20 @@ Riff repeated (const Riff& riff, int times)
     auto out = riff;
     out.bars = riff.bars * times;
     out.events.clear();
+    out.kills.clear();
     for (int i = 0; i < times; ++i)
+    {
+        for (auto k : riff.kills)
+        {
+            k.start += i * riff.bars * riff.beatsPerBar;
+            out.kills.push_back (k);
+        }
         for (auto e : riff.events)
         {
             e.start += i * riff.bars * riff.beatsPerBar;
             out.events.push_back (e);
         }
+    }
     return out;
 }
 
@@ -172,6 +180,7 @@ Rendered render (Engine& engine, const Session& session, const Preset& preset, c
 
     const float place = std::clamp (knobs.now (ParamId::PickPosition), 0.0f, 1.0f);
     const auto guitar = session.guitar ? scheduleRiff (*session.guitar, s.rate, place) : std::vector<TimedEvent> {};
+    const auto kills = session.guitar ? scheduleKills (*session.guitar, s.rate) : std::vector<TimedKill> {};
     const auto bass = session.bass ? scheduleRiff (*session.bass, s.rate, place) : std::vector<TimedEvent> {};
 
     const auto length = static_cast<std::size_t> (std::llround ((session.lead().seconds() + s.tail) * s.rate));
@@ -188,7 +197,7 @@ Rendered render (Engine& engine, const Session& session, const Preset& preset, c
     for (auto& p : out.parts) p = stereo();
     for (auto& p : out.strings) p.assign (total, 0.0f);
 
-    std::size_t nextGuitar = 0, nextBass = 0;
+    std::size_t nextGuitar = 0, nextBass = 0, nextKill = 0;
     const auto feed = [&knobs] (const std::vector<TimedEvent>& events, std::size_t& next, std::size_t at, std::size_t n, auto&& perform)
     {
         for (; next < events.size() && events[next].time < static_cast<std::int64_t> (at + n); ++next)
@@ -229,6 +238,9 @@ Rendered render (Engine& engine, const Session& session, const Preset& preset, c
         if (turn != s.turns.end()) n = std::min (n, due (turn->seconds) - at);
         feed (guitar, nextGuitar, at, n, [&] (const auto& e) { engine.perform (e); });
         feed (bass, nextBass, at, n, [&] (const auto& e) { engine.performBass (e); });
+
+        for (; nextKill < kills.size() && kills[nextKill].time < static_cast<std::int64_t> (at + n); ++nextKill)
+            engine.kill ({ static_cast<int> (kills[nextKill].time - static_cast<std::int64_t> (at)), kills[nextKill].down });
 
         const Engine::Transport transport { bpm, static_cast<double> (at) / s.rate * bpm / 60.0, true };
         const double before = cpuSeconds();

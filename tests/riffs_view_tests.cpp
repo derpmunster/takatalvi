@@ -227,9 +227,9 @@ TEST ("views", "the Mix view has every choice and knob that is on no pedal, in t
         CHECK (title.endsWithIgnoreCase (p->getName (64)) || p->getName (64).startsWithIgnoreCase (title)); // "Bass low part", "Amp Drive"
     }
     std::cout << "    " << choices << " choices and " << knobs << " knobs\n";
-    CHECK (choices == (isInstrument ? 10 : 2));
+    CHECK (choices == (isInstrument ? 11 : 2));
     if (isInstrument)
-        for (const auto* id : { "keys_play", "guitar_pickup", "guitar_takes", "strum_mode", "amp_model", "cab_model", "bass_hand", "bass_amp", "bass_lock", "machine_octave" }) CHECK (mix.choice (id) != nullptr);
+        for (const auto* id : { "keys_play", "guitar_pickup", "guitar_takes", "guitar_kill", "strum_mode", "amp_model", "cab_model", "bass_hand", "bass_amp", "bass_lock", "machine_octave" }) CHECK (mix.choice (id) != nullptr);
 
     for (const auto& [w, h, name] : kSizes)
     {
@@ -686,6 +686,41 @@ TEST ("views", "a riff as tab: every note on its string and in its bar, and noth
     CHECK (signs[8].up && signs[10].stroke && ! signs[10].up);
     CHECK (ui::TabStaff::bendText (200) == "full" && ui::TabStaff::bendText (100) == ui::text ("½") && ui::TabStaff::bendText (-150) == "-" + ui::text ("¾") && ui::TabStaff::bendText (300) == "1" + ui::text ("½") && ui::TabStaff::bendText (400) == "2");
     for (int i = 1; i < 4; ++i) CHECK (notes[static_cast<std::size_t> (i - 1)].end <= notes[static_cast<std::size_t> (i)].number.getX());
+}
+
+TEST ("views", "where the kill switch is down the tab is dim, there and nowhere else, also over the end of a line")
+{
+    const juce::ScopedJuceInitialiser_GUI gui;
+    std::vector<tkt::TextError> errors;
+    const auto read = [&] (const std::string& kills)
+    {
+        std::string notes; // enough of them that eight bars need more than one line
+        for (int i = 0; i < 128; ++i) notes += std::to_string (i / 16 + 1) + "." + std::to_string (i / 4 % 4 + 1) + "." + std::to_string (i % 4 * 240) + " 9 0 d 1 0.25 0.5\n";
+        return tkt::parseRiff ("format: 1\nname: T\ntype: riff\nbpm: 120\nmeter: 4/4\nbars: 8\ntuning: standard\nroot: C#1\n\n" + notes + kills, errors).value();
+    };
+    const auto plain = read (""), cut = read ("1.2.0 kill 0.5\n2.3.0 kill 8\n");
+    ui::TabStaff a, b;
+    a.show (&plain); b.show (&cut);
+    a.fit (400, 300); b.fit (400, 300);
+    CHECK (b.numSystems() > 2);
+    const auto one = a.createComponentSnapshot (a.getLocalBounds(), false, 1.0f, juce::SoftwareImageType()), two = b.createComponentSnapshot (b.getLocalBounds(), false, 1.0f, juce::SoftwareImageType());
+    picture (b, "tab-cut", 2);
+    // Along the highest string of every line of bars, in steps of a quarter beat.
+    int wrong = 0, dim = 0;
+    const double perLine = b.barsPerSystem() * 4.0;
+    for (double beat = 0.125; beat < 32; beat += 0.25)
+    {
+        const int line = static_cast<int> (beat / perLine);
+        const auto at = b.xAt (beat);
+        const int y = juce::roundToInt (b.lineY (line, 8));
+        bool differs = false;
+        for (int d = -2; d <= 2; ++d) differs = differs || one.getPixelAt (juce::roundToInt (at), y + d) != two.getPixelAt (juce::roundToInt (at), y + d);
+        const bool down = (beat > 1 && beat < 1.5) || (beat > 6 && beat < 14);
+        wrong += differs != down;
+        dim += differs;
+    }
+    CHECK_NEAR ("wrong places", wrong, 0, 0);
+    CHECK_NEAR ("dim places", dim, 34, 0);
 }
 
 TEST ("views", "a place moves along the tab, evenly, and the view follows it before it is needed")

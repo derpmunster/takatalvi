@@ -333,6 +333,18 @@ void TabStaff::paintSystem (juce::Graphics& g, int system, juce::Rectangle<float
             g.fillRect (notes_[i].palm);
         }
 
+    // Where the kill switch cuts the guitar off, its notes are gone but for a shadow.
+    for (const auto& k : riff_->kills)
+    {
+        const double from = juce::jmax (0.0, k.start - firstBar * riff_->beatsPerBar), to = juce::jmin (static_cast<double> (bars * riff_->beatsPerBar), k.start + k.length - firstBar * riff_->beatsPerBar);
+        if (to <= from) continue;
+        const float x = left + lead - beforeBeat + static_cast<float> (from) * perBeat, w = juce::jmin (static_cast<float> (to - from) * perBeat, right - x); // as the bar lines, so that it covers whole numbers
+        g.setColour (colours::dusk.withAlpha (0.75f));
+        g.fillRect (x, first - 5, w, last - first + 10);
+        g.setColour (colours::soft);
+        g.fillRect (x, first - 5, w, 2.0f);
+    }
+
     if (place_ >= 0 && static_cast<int> (place_ / beatsPerSystem()) == system)
     {
         g.setColour (colours::accent);

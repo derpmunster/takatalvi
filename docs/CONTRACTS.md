@@ -16,6 +16,7 @@ Mouse, MIDI and riffs all become the same thing, so they sound the same.
 - String 0 is the LOWEST string. `palm` is 0 open to 1 tight. `position` is 0 at the bridge to 1 at the neck.
 - `palm_depth` scales every palm mute, whether a key, a riff or the mouse asks for it. At its default of 1 a riff sounds as it is written. `lessMuted()` does it for a riff's strokes; the others arrive scaled.
 - `struct Release { int sampleOffset; uint8_t string; }`
+- `struct Kill { int sampleOffset; bool down; }`: the guitar's kill switch, see "The kill switch" below.
 - `Hand` turns MIDI notes, chords and strums into strokes and releases, and enforces one note per string and one hand position.
 
 ## String instrument (`StringInstrument.h`)
@@ -42,6 +43,7 @@ Settled in phase 0:
 - `type` is riff, bass or solo. `tuning` is standard, drop (guitar) or a list of notes.
 - Articulations: open, mute, dead, hammer, pull, slide, vibrato, harmonic, pinch, scrape, `bend=<cents>`. What the finger does may follow, see "The finger".
 - Velocity = 0.5 + 0.5 x accent. Notes past the end and stretches over 5 frets are errors.
+- `bar.beat.tick kill <beats>` holds the kill switch down for so long. Never two at once, never past the end, and not in a bass line. `Riff::kills`, `scheduleKills()`; cuts that touch are one.
 - Preset text: `format: 1`, `name:`, then `<parameter id>: value`.
 - Each plugin copy gets a random performance seed, saved in the project.
 - Drive choices per stroke and audio-rate noise from separate generators, or the performance changes with the sample rate.
@@ -97,6 +99,7 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 | `guitar_pickup` | tight, thick, clear | 0 |
 | `guitar_takes` | one, two, four | 1 |
 | `guitar_touch` | 0 to 1 | 0 |
+| `guitar_kill` | off, on | 0 |
 | `amp_model` | clean 0, crunch 1, modern 2, industrial 3; 4 to 15 spare | 3 |
 | `cab_model` | closed four 0, open two 1, boxy 2, old four 3, fifteens 4, own 5; 6 to 15 spare | 0 |
 | `strum_mode` | off, on | 0 |
@@ -120,6 +123,12 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 **The finger** (`Finger` in `Performance.h`, part of a `Stroke`). `waitSeconds` is how long the note stands at its fret before the stroke's bend, `bendSeconds` how long the bend takes (0 is the usual 0.14 s), `backSeconds` when it goes back, `shakeCents` how wide a vibrato grows, which starts after the bend has arrived, and `fallCents` how far the pitch slides down as the note is let go. The machine layer follows the same curves. In a riff's text they stand after the articulation, timed in beats of the metre: `bend=200 wait=0.2 over=0.5 back=2 vibrato=40 fall=300`. A riff turned into MIDI loses them, except the bend itself. The curves are `bendCurve` and `vibratoPush` in the same file, from recordings of players (D49): a bend is fastest at a third of its way and creeps up to its pitch, a vibrato rises slowly and falls fast. A slide steps from fret to fret in about 25 ms each, and every fret takes a little from all partials above the lowest.
 
 **Touch** (`guitar_touch`, `StringInstrument::setTouch`). What the finger does by itself: a fretted, open-handed note lands a little under its pitch and settles, and if it rings alone, it starts to shake after about 0.4 s, 34 to 48 cents wide at 1. At 0 every sample is as before.
+
+**The kill switch** (`guitar_kill`, D65). A button in the guitar that cuts it off while it is held.
+- It lies right behind the strings and the machine layer, before pedals, gate and amp: a delay or reverb rings on through the cut. The strings ring on too, and are back in the middle of their note. A contact takes 1 ms, and all takes cut at the same sample: one thumb, one switch.
+- Three can hold it: the parameter, the key `Hand::kKill` (108), and a riff. It is down while anybody does. All-notes-off and a reset let go the key's and the riff's, and a riff that is let go lets go its own.
+- Basses have none: whoever plays the bass hears nothing of it. Off, every sample is as before.
+- `PerformanceObserver::killed` tells the window. A preset leaves `guitar_kill` alone.
 
 **Four takes.** Two more performances of the same strokes with their own seeds, panned inside the first two. As loud as two.
 
@@ -145,9 +154,9 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 - `offerControllers (parent, model)` gives a component and all in it the menu to learn a controller; the window calls it once.
 - `InstrumentPicture` alone is the look. `InstrumentStage` has the hands and what lights up, `InstrumentStrings.h` the places and the swing. The instrument on screen follows the parameters that make its sound and `keys_play` (`InstrumentChoice`).
 
-**The mouse on the strings.** The string that the button goes down on is struck alone. Once the hand crosses another, it is a strum of the chord, once for each direction, and again after a turn or a rest of 0.15 s. A click beside the strings damps what the window struck. What is let go rings until 2 s after its stroke, or as long as it was held if that is longer, and the pedal holds it. What keys, riffs or a controller take over is theirs. A fret above 24 means "as fingered, or open". The mouse and the keys play the same instrument, the one on screen.
+**The mouse on the strings.** The string that the button goes down on is struck alone. Once the hand crosses another, it is a strum of the chord, once for each direction, and again after a turn or a rest of 0.15 s. A click beside the strings damps what the window struck. What is let go rings until 2 s after its stroke, or as long as it was held if that is longer, and the pedal holds it. What keys, riffs or a controller take over is theirs. A fret above 24 means "as fingered, or open". The mouse and the keys play the same instrument, the one on screen. The kill switch on a guitar's body (`Instrument::kill`) is down while the button is held on it, as one gesture of `guitar_kill`, so that a host can record it; it lights up whoever holds it. In the tab, `TabStaff` dims what a riff cuts off.
 
-**Presets.** A preset sets all that makes the sound: every parameter, both boards and the macros. What belongs to the player stays: `input_gain`, `strum_mode`, the riff, the controllers and the own cabinet. The project keeps the sound itself; a preset's name in it is only shown.
+**Presets.** A preset sets all that makes the sound: every parameter, both boards and the macros. What belongs to the player stays: `input_gain`, `strum_mode`, `guitar_kill`, the riff, the controllers and the own cabinet. The project keeps the sound itself; a preset's name in it is only shown.
 - Text, beside what was there: `group: rhythm` (rhythm, lead, clean, bass, industrial, wall; the effect's are all in `effect`), `use:` in one sentence of 20 to 110 letters, and `macro 1: Weight 0.4 | amp_low 0.5 | ped_napa_1_mud -0.3`: a name of at most 11 letters, where the knob rests, and what its whole way adds to each parameter.
 - **Macros add, they do not move** (`Macros.h`). `PluginProcessor::passParameters` adds them on the way to the engine, so `core` and the native FL Studio shell need not know them. At rest they add exactly 0. They turn knobs only, no choice and no switch, and a factory macro stays inside every parameter's range from end to end.
 - `content/presets/instrument` and `effect` are compiled in. `ensilumi` is what a new plugin has: its own defaults, bit for bit, and all macros resting at 0.5, where a project from before the presets has them too.
@@ -156,7 +165,7 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 
 **A new factory preset** goes in `content/presets/instrument/` and has to pass `tools/presets/check_presets.py`; its limits are in [playbooks/presets.md](playbooks/presets.md). It plays the riffs in `tools/presets/riffs/`, which are for measuring only.
 
-**A riff as MIDI** (`RiffMidi.h`). Guitar and bass are two files of one track each. Played back into the instrument, pitches, techniques and places are those of the riff player. Notes cannot say: the string, where a pitch lies on several; the direction of a stroke; a palm mute together with a technique; two techniques in one chord; in a file also a hammer-on or pull-off to a pitch that lies on several strings, which is picked instead. Natural harmonics go out as plain notes at the pitch that sounds.
+**A riff as MIDI** (`RiffMidi.h`). Guitar and bass are two files of one track each. Played back into the instrument, pitches, techniques and places are those of the riff player. Notes cannot say: the string, where a pitch lies on several; the direction of a stroke; a palm mute together with a technique; two techniques in one chord; in a file also a hammer-on or pull-off to a pitch that lies on several strings, which is picked instead. Natural harmonics go out as plain notes at the pitch that sounds. The kill switch goes out as its key, held, in the file and in the piano roll.
 
 **Who plays the keys.** `keys_play` (guitars, bass; default guitars) says whom every key, wheel, pedal, strum and controller plays, in all formats and in FL Studio's piano roll. With the bass, a bass hand plays one note at a time or what the hand can hold, with the bass's own tuning and reach, and the guitars rest. A change lets go of everything that is held, and what rings dies as after a key that is let go. The riff keys play riffs as before. `bass_lock` does nothing while the bass is played. The instrument on screen follows this parameter, and picking one on screen sets it. A power chord on a bass is root and fifth, because three low notes of a bass are a rumble. The last root carries over, octaves away if the other instrument has not got it. What a riff has struck stays the riff's when the instrument changes. Riff keys are those below the lowest note of the instrument that is played, so with the bass key 23 is its low B and no riff key. CC 11 is the volume of all parts.
 
@@ -164,7 +173,7 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 
 ## FL Studio's piano roll (`plugins/fl/PianoRoll.h`)
 - **A note's colour is its technique**: 1 plain, 2 to 10 the `Articulation` order from palm mute to scrape, 11 to 16 plain. A slide note of FL's moves only the notes of its own colour, so one string of a chord is bent alone by a colour of its own. FL shows the names of the colours, and of the keys that strum, choose a technique or play a riff. Mod X is the palm, Mod Y the picking place, and fine pitch and slides bend. PERMANENT from the first public release.
-- **"To piano roll"** adds the riff, or its bass line, to the open pattern on the plugin's own channel. It never deletes a note. The carrier is `RiffCarrier::Roll`: a technique for each note, no wheels and no keys beside the notes. A bend is lost, because FL's message has no slide notes: such a note lies on the pitch where the bend ends.
+- **"To piano roll"** adds the riff, or its bass line, to the open pattern on the plugin's own channel. It never deletes a note. The carrier is `RiffCarrier::Roll`: a technique for each note, no wheels, and no keys beside the notes but the kill switch's. A bend is lost, because FL's message has no slide notes: such a note lies on the pitch where the bend ends.
 - FL reads `TNoteParams::Vol` as a float from 0 to 1, against its header. A whole number arrives as silence. A note that rings past the last bar line would make the pattern a bar longer, so it is cut there. Ticks for a quarter come with the time signature, or follow from the length of a tick.
 - `RiffModel::hasPianoRoll()` is false in every other host, and then there is no such button.
 

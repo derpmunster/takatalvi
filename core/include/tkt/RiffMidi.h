@@ -15,7 +15,7 @@ struct MidiEvent
     enum class What : std::uint8_t { NoteOn, NoteOff, ModWheel, PitchWheel };
     What what = What::NoteOn;
     int tick = 0;      ///< from the riff's first beat
-    int key = 0;       ///< of a note. From Hand::kFirstSwitch up it is an articulation key
+    int key = 0;       ///< of a note. From Hand::kFirstSwitch up it is an articulation key, and Hand::kKill is the kill switch
     int value = 0;     ///< velocity 1 to 127, mod wheel 0 to 127, pitch wheel 0 to 16383 with 8192 at rest
     float palm = 0;    ///< NoteTouch::palm, which a file cannot hold
     int technique = 0; ///< in a Roll, NoteTouch::technique: 0 is a plain note
@@ -55,6 +55,8 @@ enum class RiffCarrier
       - two techniques, bends or places of the mod wheel at the same moment. Mixed ones are plain and not bent, but end
         on their pitch;
       - two notes of one pitch at a time.
+
+    The kill switch is its key, held, in all three.
 
     A bass line becomes plain notes for any bass, because notes that are played into this instrument reach only its
     guitars. */

@@ -94,7 +94,7 @@ MixView::MixView (juce::AudioProcessor& p, const Parts& parts)
     if (findParameter (p, "guitar_level") != nullptr) // the instrument
     {
         add (0, "Playing", { "keys_play", "strum_mode", "palm_depth", "pick_position", "guitar_touch" });
-        add (0, "Strings", { "guitar_pickup", "guitar_takes" });
+        add (0, "Strings", { "guitar_pickup", "guitar_takes", "guitar_kill" });
         add (0, "Machine", { "machine_octave", "machine_level", "machine_sine", "machine_saw", "machine_noise", "machine_decay", "machine_tone" });
         add (1, "Gate", { "gate_threshold", "gate_release" });
         add (1, "Amp", { "amp_model", "amp_drive", "amp_tight", "amp_low", "amp_mid", "amp_high", "amp_level" });

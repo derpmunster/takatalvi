@@ -1350,10 +1350,112 @@ TEST ("engine", "a board that empties under four takes gives the same bytes at e
     }
 }
 
+TEST ("engine", "the kill switch cuts the guitar off, whoever holds it, and the strings ring on behind it")
+{
+    std::vector<TextError> errors;
+    const auto riff = parseRiff (riffHead + "1.1.0 9 0 d 0 4 0.8\n1.2.0 kill 1\n", errors);
+    CHECK (riff.has_value());
+    constexpr int kBlock = 480, kBeat = 24000; // the second beat is cut, at 120 to the minute
+    enum By { Nobody, Knob, Key, TheRiff, KnobAndKey, RiffAlone };
+    struct Switch : Heard
+    {
+        void killed (std::int64_t t, bool down) noexcept override { moves.push_back ({ t, down }); }
+        std::vector<std::pair<std::int64_t, bool>> moves;
+    };
+    const auto play = [&] (By by, bool bass, const char* board, Switch& seen)
+    {
+        const auto e = createEngine (Engine::Mode::Instrument);
+        e->prepare (48000, kBlock);
+        e->setObserver (&seen);
+        if (*board != 0) { std::string why; e->setBoard (BoardKind::Guitar, parseBoard (board, why).value()); }
+        if (bass) e->setParam (ParamId::KeysPlay, 1);
+        auto given = *riff;
+        if (by != TheRiff) given.kills.clear();
+        e->setRiff (&given);
+        std::vector<float> l (4 * kBeat), r (l.size());
+        for (int at = 0; at < 4 * kBeat; at += kBlock)
+        {
+            if (at == 0) e->noteOn (0, bass ? 30 : by == TheRiff || by == RiffAlone ? Engine::kRiffHome : 25, 0.8f);
+            const bool down = at == kBeat, up = at == 2 * kBeat;
+            if (by == Knob || by == KnobAndKey) { if (down || up) e->setParam (ParamId::GuitarKill, down ? 1.0f : 0.0f); }
+            if (by == Key && down) e->noteOn (0, Hand::kKill, 1.0f);
+            if (by == Key && up) e->noteOff (0, Hand::kKill);
+            if (by == KnobAndKey && at == kBeat + kBeat / 2) e->noteOn (0, Hand::kKill, 0.1f);
+            if (by == KnobAndKey && at == 2 * kBeat + kBeat / 2) e->noteOff (0, Hand::kKill);
+            e->process (l.data() + at, r.data() + at, kBlock, { 120, 0, false });
+        }
+        return std::pair { l, r };
+    };
+    const auto level = [] (const std::vector<float>& x, double fromBeat, double toBeat)
+    {
+        return measure::rmsDb (measure::Signal (x).subspan (static_cast<std::size_t> (fromBeat * kBeat), static_cast<std::size_t> ((toBeat - fromBeat) * kBeat)));
+    };
+    Switch none, seen;
+    const auto note = play (Nobody, false, "", none), played = play (RiffAlone, false, "", none);
+    CHECK (none.moves.empty() || ! none.moves.back().second);
+    for (const By by : { Knob, Key, TheRiff, KnobAndKey })
+    {
+        seen.moves.clear();
+        const auto cut = play (by, false, "", seen);
+        const auto& whole = by == TheRiff ? played : note;
+        for (const auto& [x, y] : { std::pair { &cut.first, &whole.first }, std::pair { &cut.second, &whole.second } })
+        {
+            CHECK_NEAR ("before, dB", level (*x, 0.2, 0.9) - level (*y, 0.2, 0.9), 0, 1);
+            CHECK (level (*x, 1.1, 1.95) < -80);
+            CHECK ((level (*x, 2.05, 2.45) < -80) == (by == KnobAndKey)); // the key still holds what the knob let go
+            CHECK_NEAR ("after, dB", level (*x, 2.6, 3.4) - level (*y, 2.6, 3.4), 0, 1); // no new stroke: the string rang on
+        }
+        std::erase_if (seen.moves, [] (const auto& m) { return m.first == 0; }); // where it starts from
+        CHECK (seen.moves.size() == 2 && seen.moves[0].second && ! seen.moves[1].second);
+        if (seen.moves.size() == 2)
+        {
+            CHECK_NEAR ("goes down, samples", static_cast<double> (seen.moves[0].first), kBeat, by == TheRiff ? 1 : 0);
+            CHECK_NEAR ("comes up, samples", static_cast<double> (seen.moves[1].first), by == KnobAndKey ? 2.5 * kBeat : 2 * kBeat, by == TheRiff ? 1 : 0);
+        }
+    }
+    // What the pedals still have to say comes out: the switch is in the guitar.
+    const auto echo = play (Key, false, "| kaiku.1", seen);
+    CHECK (level (echo.first, 1.1, 1.95) > -60);
+    // The bass has no such switch.
+    const auto bass = play (Nobody, true, "", none);
+    CHECK (level (bass.first, 0.2, 0.9) > -60);
+    CHECK (bass == play (Key, true, "", seen) && bass == play (Knob, true, "", seen));
+}
+
+TEST ("engine", "a reset and all-notes-off let the kill switch go, but for the knob's")
+{
+    const auto e = createEngine (Engine::Mode::Instrument);
+    e->prepare (48000, 480);
+    std::vector<float> l (480), r = l;
+    const auto sounds = [&]
+    {
+        e->noteOn (0, 25, 0.8f);
+        for (int i = 0; i < 20; ++i) e->process (l.data(), r.data(), 480, {});
+        return measure::rmsDb (l) > -60;
+    };
+    CHECK (sounds());
+    e->noteOn (0, Hand::kKill, 1.0f);
+    CHECK (! sounds());
+    e->allNotesOff (0);
+    CHECK (sounds());
+    e->noteOn (0, Hand::kKill, 1.0f);
+    CHECK (! sounds());
+    e->reset (3);
+    CHECK (sounds());
+    e->setParam (ParamId::GuitarKill, 1);
+    CHECK (! sounds());
+    e->allNotesOff (0);
+    CHECK (! sounds());
+    e->reset (3);
+    CHECK (! sounds());
+    e->setParam (ParamId::GuitarKill, 0);
+    CHECK (sounds());
+}
+
 TEST ("engine", "the whole instrument gives the same bytes at every block size")
 {
     std::vector<TextError> errors;
-    const auto riff = parseRiff (riffHead + "1.1.0 9 0 d 0.9 0.5 0.6\n1.1.480 9 0 u 0.9 0.5 0.5\n1.2.0 9 5 d 0 1 0.7\n1.2.0 8 5 d 0 1 0.7\n1.3.0 9 1 d 0.3 2 0.7\n", errors);
+    const auto riff = parseRiff (riffHead + "1.1.0 9 0 d 0.9 0.5 0.6\n1.1.480 9 0 u 0.9 0.5 0.5\n1.2.0 9 5 d 0 1 0.7\n1.2.0 8 5 d 0 1 0.7\n1.3.0 9 1 d 0.3 2 0.7\n1.2.480 kill 0.25\n", errors);
     constexpr int kEvery = 2048, kSteps = 280; // what is not a note changes between blocks, at these places
     const auto play = [&] (int blockSize)
     {
@@ -1383,6 +1485,7 @@ TEST ("engine", "the whole instrument gives the same bytes at every block size")
                 case 6: choice (ParamId::StrumMode); break;
                 case 7: e->setParam (ParamId::MachineLevel, one()); break;
                 case 9: choice (ParamId::KeysPlay); break;
+                case 10: choice (ParamId::GuitarKill); break;
                 case 8:
                 {
                     static constexpr std::array boards { "paine.1 | usva.1 kaiku.1", "| isku.1", "routa.1 |", "" };
@@ -1407,6 +1510,8 @@ TEST ("engine", "the whole instrument gives the same bytes at every block size")
             if (step % 11 == 0) add ([&, amount] (int o) { e->strum (o, amount < 0.5f, amount, 1.0f); });
             if (step % 17 == 0) add ([&, amount] (int o) { e->pickPosition (o, amount); });
             if (step % 23 == 0) add ([&] (int o) { e->allNotesOff (o); });
+            if (step % 6 == 0) add ([&] (int o) { e->noteOn (o, Hand::kKill, 1.0f); });
+            if (step % 6 == 1) add ([&] (int o) { e->noteOff (o, Hand::kKill); });
             if (step % 19 == 0) add ([&, step] (int o) { e->sustain (o, step % 2 == 0); });
             if (step % 8 == 0) add ([&, note, amount] (int o) { e->bend (o, note, 200 * amount); });
             if (step % 21 == 0) add ([&, amount] (int o) { e->pitchWheel (100 * amount, o); e->modWheel (amount, o); });

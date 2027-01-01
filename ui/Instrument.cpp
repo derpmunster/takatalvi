@@ -258,6 +258,7 @@ static Instrument make (InstrumentKind kind)
             i.tuners = inLine (i, 19, 22.4f, -0.03f);
             i.pickups = { { Pick::Bar, 664 } };
             i.dials = { { { 744, 121 }, 9 } };
+            i.kill = { { 786, 131 }, 11 };
             break;
         case K::Heavy:
             i.name = "Heavy guitar";
@@ -267,6 +268,7 @@ static Instrument make (InstrumentKind kind)
             i.tuners = onBothSides (i, 5, 30, 31, 0.06f);
             i.pickups = { { Pick::Pole, 662, 44 } };
             i.dials = { { { 778, 128 }, 13 }, { { 822, 110 }, 13 } };
+            i.kill = { { 728, 140 }, 13 };
             break;
         case K::Clean:
             i.name = "Clean guitar";
@@ -277,6 +279,7 @@ static Instrument make (InstrumentKind kind)
             i.tuners = onBothSides (i, 5, 28, 31, 0.06f);
             i.pickups = { { Pick::Slim, 570, 17, false }, { Pick::Slim, 668, 17 } };
             i.dials = { { { 728, 128 }, 9 }, { { 692, 136 }, 9 } };
+            i.kill = { { 652, 136 }, 11 };
             break;
         case K::Industrial:
             i.name = "Industrial guitar";
@@ -291,6 +294,7 @@ static Instrument make (InstrumentKind kind)
             i.tuners = onBothSides (i, 5, 30, 30, 0.06f);
             i.pickups = { { Pick::Bar, 662 } };
             i.dials = { { { 806, 112 }, 9 }, { { 838, 112 }, 9 } };
+            i.kill = { { 738, 112 }, 14 };
             break;
         case K::FingerBass:
             i.name = "Finger bass";

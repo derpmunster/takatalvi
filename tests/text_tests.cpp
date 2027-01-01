@@ -45,6 +45,29 @@ TEST ("text", "a good riff is read as written")
     CHECK (timed[1].isRelease && timed[1].time == 12000);
 }
 
+TEST ("text", "a riff holds the kill switch down for so many beats, and never twice at once")
+{
+    std::vector<TextError> errors;
+    const auto riff = parseRiff (header + "1.1.0 9 0 d 0 8 1\n2.1.0 kill 1\n1.2.480 kill 0.25 # a stutter\n1.3.0 kill 0.5\n1.3.480 kill 0.5\n", errors);
+    CHECK (riff.has_value() && errors.empty());
+    if (! riff) return;
+    CHECK (riff->events.size() == 1 && riff->kills.size() == 4);
+    CHECK (riff->kills[0].start == 1.5 && riff->kills[0].length == 0.25 && riff->kills[0].line == 12 && riff->kills[3].start == 4); // by time
+    // Two that touch are one: no click of a contact between them.
+    const auto timed = scheduleKills (*riff, 48000);
+    const std::array want { std::pair { 36000, true }, std::pair { 42000, false }, std::pair { 48000, true }, std::pair { 72000, false }, std::pair { 96000, true }, std::pair { 120000, false } };
+    CHECK (timed.size() == want.size() && std::equal (timed.begin(), timed.end(), want.begin(), [] (const TimedKill& t, const auto& w) { return t.time == w.first && t.down == w.second; }));
+
+    expect (eventError ("1.1.0 kill"), "x.riff:10: the kill switch needs how long it is down, in beats");
+    expect (eventError ("1.1.0 kill 0"), "x.riff:10: the kill switch needs how long it is down, in beats");
+    expect (eventError ("3.1.0 kill 1"), "x.riff:10: bar 3 is outside the riff");
+    expect (eventError ("2.4.0 kill 1.5"), "x.riff:10: the kill switch is held past the end of the riff");
+    expect (eventError ("1.1.0 kill 1\n1.1.480 kill 1"), "x.riff:11: the kill switch is already down, since line 10");
+    std::string bass = header;
+    bass.replace (bass.find ("type: riff"), 10, "type: bass");
+    CHECK (! parseRiff (bass + "1.1.0 kill 1\n", errors) && errors.size() == 1 && errors[0].message.starts_with ("only a guitar has a kill switch"));
+}
+
 TEST ("text", "mistakes name the file, the line and the cure")
 {
     expect (eventError ("1.1.0 9 0 d 1 0.5"), "x.riff:10: expected 7 or 8 columns");
@@ -209,7 +232,7 @@ TEST ("text", "every choice has as many names as steps, and its default is one o
         CHECK (p.steps <= kMaxChoices && p.min == 0.0f && p.max == static_cast<float> (std::max (p.steps, p.places) - 1) && p.def < static_cast<float> (p.steps));
         for (int i = 0; i < kMaxChoices; ++i) CHECK (p.choices[static_cast<std::size_t> (i)].empty() == (i >= p.steps));
     }
-    CHECK_NEAR ("choices", choices, 10, 0);
+    CHECK_NEAR ("choices", choices, 11, 0);
 }
 
 TEST ("text", "amps and cabinets have 16 places in a host, and each one keeps its own")
@@ -302,5 +325,5 @@ TEST ("text", "parameter IDs are unique and still the published ones")
                   "guitar_level guitar_width bass_level bass_drive bass_low bass_high bass_tone master_amount "
                   "guitar_pickup guitar_takes amp_model cab_model strum_mode bass_hand bass_amp bass_lock "
                   "machine_level machine_sine machine_saw machine_noise machine_octave machine_decay machine_tone "
-                  "keys_play macro_1 macro_2 macro_3 macro_4 macro_5 macro_6 macro_7 macro_8 guitar_touch "); // add at the end, never change
+                  "keys_play macro_1 macro_2 macro_3 macro_4 macro_5 macro_6 macro_7 macro_8 guitar_touch guitar_kill "); // add at the end, never change
 }
