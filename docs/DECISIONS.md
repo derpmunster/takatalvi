@@ -11,7 +11,7 @@ D1 to D11 are in the owner's brief, which is not in this repository (see [STATUS
 | Sound of strings, bends, takes | D14, D15, D16, D17, D29, D34, D45, D46, D49 |
 | Amps, cabinets, pedals, boards | D22, D23, D24, D25, D27, D28, D38, D55 |
 | Presets and macros | D32, D33, D39, D47, D50 |
-| Riffs, licks, solos, patterns | D37, D40, D41, D42, D48, D51, D54, D62 |
+| Riffs, licks, solos, patterns | D37, D40, D41, D42, D48, D51, D54, D62, D63 |
 | Playing: keys, FL Studio's piano roll | D21, D31, D43 |
 | The window's look | D35, D36 |
 | Formats, licenses, installer, public repository | D12, D13, D18, D19, D20, D26, D44, D53 |
@@ -73,3 +73,4 @@ D1 to D11 are in the owner's brief, which is not in this repository (see [STATUS
 | D60 | 2026-12-31 | Code is shared with the owner's other products by copying, and fixes are carried over by hand. `CLAUDE.md` says which products are relatives | The owner's answer, for all products. |
 | D61 | 2026-12-31 | When there is a reel, agents make it with a script and the owner approves it. Nothing is released without the owner's yes | The owner's answer, given for TapparSAW and NiilBongo. Whether 0.1.0 needs a reel is open (Q2 in `STATUS.md`). |
 | D62 | 2026-12-31 | The library's riffs are written in short form in `tools/riffs/make_library.py`, in batches of about ten, and are in the Riffs view while they wait for the owner's ears. What the owner rejects goes out before a release. (On `phase3` this was D55 until the merge of 2027-01-01) | Owner, on the plan for 60 riffs, 20 bass lines and 20 solos: "Let's go with that for now." |
+| D63 | 2027-01-01 | Library riffs are written with a hand's feel: force, palm, length and time vary by a table (`FEEL` in `tools/riffs/make_library.py`), the same way each time the script runs, and a bass shows its dynamics by palm and dead notes. Times stay on steps of three ticks. Older riffs and Viima, which the owner marked good as they are, keep their even accents | Owner, on round five: "Too robotic, increase groove and human feel with dynamics", and the like on seven more of the ten. |

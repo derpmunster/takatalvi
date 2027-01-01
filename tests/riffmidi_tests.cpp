@@ -188,11 +188,11 @@ bool legato (Articulation a) { return a == Articulation::HammerOn || a == Articu
 
 struct Apart
 {
-    int notes = 0, technique = 0, otherString = 0, forced = 0, otherWay = 0, harder = 0, picked = 0;
+    int notes = 0, technique = 0, otherString = 0, forced = 0, otherWay = 0, harder = 0, picked = 0, mixed = 0, pickedElsewhere = 0;
     double time = 0, end = 0, force = 0, forceRaised = 0, palm = 0, bend = 0; ///< at the most; the time in samples, the end in seconds
 };
 
-Apart compare (const std::vector<Take::Hit>& a, const std::vector<Take::Hit>& b)
+Apart compare (const std::vector<Take::Hit>& a, const std::vector<Take::Hit>& b, bool oneForAll = false)
 {
     Apart d;
     CHECK (a.size() == b.size() && ! a.empty());
@@ -204,11 +204,17 @@ Apart compare (const std::vector<Take::Hit>& a, const std::vector<Take::Hit>& b)
         d.time = std::max (d.time, std::abs (static_cast<double> (a[i].time - b[i].time)));
         if (a[i].end >= 0 && b[i].end >= 0) d.end = std::max (d.end, std::abs (static_cast<double> (a[i].end - b[i].end)) / kRate);
         else CHECK (a[i].end < 0 && b[i].end < 0);
-        d.technique += x.art != y.art && ! (plain (x.art) && plain (y.art));
+        // Two techniques in one chord: a file has one articulation key for all that is struck at once (CONTRACTS, "A riff as MIDI").
+        const bool mixed = oneForAll && std::any_of (a.begin(), a.end(), [&] (const auto& o) { return std::abs (o.time - a[i].time) < 240 && o.stroke.art != x.art; });
+        d.mixed += mixed && x.art != y.art;
+        d.technique += ! mixed && x.art != y.art && ! (plain (x.art) && plain (y.art));
         d.otherString += x.string != y.string;
         d.forced += x.string != y.string && placesOf (pitchOf (x)) == 1;
         d.otherWay += x.up != y.up;
-        d.picked += legato (x.art) && a[i].rang && ! b[i].rang;
+        // In a file Hand takes another string rather than one that is held, so a slur goes through only where there is no other.
+        const bool picked = legato (x.art) && a[i].rang && ! b[i].rang, elsewhere = oneForAll && placesOf (pitchOf (x)) > 1;
+        d.picked += picked && ! elsewhere;
+        d.pickedElsewhere += picked && elsewhere;
         const double more = static_cast<double> (y.velocity - x.velocity);
         if (more > 0.005) { ++d.harder; d.forceRaised = std::max (d.forceRaised, 20 * std::log10 (static_cast<double> (y.velocity / x.velocity))); }
         else d.force = std::max (d.force, std::abs (more));
@@ -221,7 +227,7 @@ Apart compare (const std::vector<Take::Hit>& a, const std::vector<Take::Hit>& b)
 void print (const std::string& name, const Apart& d)
 {
     std::cout << "    " << name << ": " << d.notes << " notes. Apart at most: time " << d.time << " samples, end " << 1000 * d.end << " ms, force " << d.force << ", palm " << d.palm
-              << "\n      struck harder for a light palm: " << d.harder << ", by " << d.forceRaised << " dB at most. On another string: " << d.otherString << ". Up instead of down or back: " << d.otherWay << "\n";
+              << "\n      struck harder for a light palm: " << d.harder << ", by " << d.forceRaised << " dB at most. On another string: " << d.otherString << ". Up instead of down or back: " << d.otherWay << ". Technique lost in a chord that has two: " << d.mixed << ". Picked instead of slurred: " << d.picked + d.pickedElsewhere << "\n";
 }
 
 /** What every host may ask of a list of events. */
@@ -264,7 +270,7 @@ TEST ("riffmidi", "every riff that comes along sounds the same as notes, but for
         for (const auto carrier : { RiffCarrier::File, RiffCarrier::Touch, RiffCarrier::Roll })
         {
             const auto midi = riffToMidi (riff, carrier);
-            const auto d = compare (wanted.hits, byMidi (midi).hits);
+            const auto d = compare (wanted.hits, byMidi (midi).hits, carrier != RiffCarrier::Roll);
             print (std::string (name) + (carrier == RiffCarrier::File ? ", file" : carrier == RiffCarrier::Touch ? ", with a touch for every note" : ", in a piano roll"), d);
             checkOrder (midi);
             CHECK (d.time == 0 && d.end < 0.012); // each release has its own small delay

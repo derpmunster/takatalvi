@@ -327,7 +327,8 @@ std::vector<TimedEvent> scheduleRiff (const Riff& riff, double sampleRate, float
 {
     std::vector<TimedEvent> out;
     const double samplesPerBeat = riff.secondsPerBeat() * sampleRate;
-    const auto toSamples = [&] (double beats) { return static_cast<std::int64_t> (std::llround (beats * samplesPerBeat)); };
+    // Without the last digits of the beats: a note that ends where the next one starts has to end on the very same sample.
+    const auto toSamples = [&] (double beats) { return static_cast<std::int64_t> (std::llround (std::round (beats * 1e9) / 1e9 * samplesPerBeat)); };
 
     for (std::size_t i = 0; i < riff.events.size(); ++i)
     {

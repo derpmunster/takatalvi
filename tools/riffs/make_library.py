@@ -2,6 +2,7 @@
 """Writes the library's riffs that are kept in short form: content/riffs, bass, drums, solos and chords. Same letters as in make_patterns.py, and
 
     o7/2:1*8    the same stroke eight times
+    o6/4:4?     a soft stroke
 
 A riff counts in sixteenths, whatever its metre. The hand never strikes twice alike, so every accent is a little off, the same way each time
 this runs. Files that were written by hand (Murtuma, Kiskot, Routanousu and the first solos) are not touched. All original.
@@ -16,34 +17,39 @@ SAY = '# position string fret stroke palm length accent [articulation]'
 # file: name, English, what it is and its idea, bpm, metre, root, bars, bass (None: under the guitar), drum bars, order of the drum bars
 RIFFS = {
 'laukka': ('Laukka', 'gallop', 'A gallop at full speed. The idea: the melody rides on the last two beats, and the ground under it climbs', 184, (4, 4), 'C#1',
-  ['m0:2! m0:1 m0:1 m0:2 m0:1 m0:1 h7/2:2 m0:1 m0:1 h7/3:2 h7/2:2', 'm0:2! m0:1 m0:1 m0:2 m0:1 m0:1 h7/5:2 m0:1 m0:1 h7/3:2 h7/2:2',
+  ['m0:2! m0:1 m0:1 m0:2 m0:1 m0:1 h7/2:2 m0:1 m0:1 h7/3:2 h7/2:2_', 'm0:2! m0:1 m0:1 m0:2 m0:1 m0:1 h7/5:2 m0:1 m0:1 h7/3:2 h7/2:2_',
    'm0:2! m0:1 m0:1 m0:2 m0:1 m0:1 h8/3:2 m0:1 m0:1 h8/2:2 h8/3:2', "Do8/5:4! Do8/3:4 m0:2 m0:1 m0:1 o8/2:4'",
-   'm3:2! m3:1 m3:1 m3:2 m3:1 m3:1 h7/5:2 m3:1 m3:1 h7/3:2 h7/2:2', 'm5:2! m5:1 m5:1 m5:2 m5:1 m5:1 h7/7:2 m5:1 m5:1 h7/5:2 h7/7:2',
-   'm8:2! m8:1 m8:1 h10:2 m8:1 m8:1 m7:2! m7:1 m7:1 h8:2 m7:1 m7:1', 'Po6:6! Po3:6 o3:2 o1:2'], None,
+   'm3:2! m3:1 m3:1 m3:2 m3:1 m3:1 h7/5:2 m3:1 m3:1 h7/3:2 h7/2:2_', 'm5:2! m5:1 m5:1 m5:2 m5:1 m5:1 h7/7:2 m5:1 m5:1 h7/5:2 h7/7:2',
+   'm8:2! m8:1 m8:1 h10:2 m8:1 m8:1 m7:2! m7:1 m7:1 h8:2 m7:1 m7:1', 'Po6:6! Po3:6~14 o3:2 o1:2_'],
+  ["o5/2:2! h5/2:1 h5/2:1 h5/2:2 h5/2:1 h5/2:1 o5/2:2 h5/2:2 o5/3:2 h5/2:2", "o5/2:2! h5/2:1 h5/2:1 h5/2:2 x5/2:2 o5/5:2 h5/2:2 o5/3:2 o5/2:2",
+   "o5/2:2! h5/2:1 h5/2:1 h5/2:2 h5/2:1 x5/2:1 o4/5:2 x5/2:2 o4/4:2 o4/5:2", "o4/7:4! o4/5:4 h5/2:2 x5/2:2 o4/4:4'",
+   "o5/5:2! h5/5:1 h5/5:1 h5/5:2 h5/5:1 x5/5:1 o5/5:2 h5/5:2 o5/3:2 o5/5:2", "o5/7:2!> h5/7:1 h5/7:1 h5/7:2 x5/7:2 o5/7:2 h5/7:2 o5/5:2 o5/7:2",
+   "o4/5:2! h4/5:1 h4/5:1 o4/7:2 h4/5:1 x4/5:1 o4/4:2! h4/4:1 h4/4:1 o4/5:2 o4/4:2", "o4/3:6!> o5/5:6 o5/5:2 o5/3:2"],
   {'a': 'K 0 2 3 4 6 7 8 10 11 | S 4 12 | H 0 4 8 12', 'b': 'K 0 4 6 7 | S 4 12 | H 0 4 8 12', 'z': 'K 0 6 | S 4 10 12 14 | C 0 6'}, 'aaabaaaz'),
 'jaanmurtaja': ('Jäänmurtaja', 'icebreaker', 'A breakdown. The idea: the same blow over and over, and the silence after it is never as long as you expect', 84, (4, 4), 'C#1',
-  ['m0:1! m0:1 r:1 m0:2 m0:1 r:2 Po0:3 r:1 m0:1 m0:1 o1:2', "m0:1! m0:1 r:1 m0:2 m0:1 r:2 Po0:3 r:3 o6:2'",
-   'm0:1! m0:1 r:1 m0:2 m0:1 r:2 Po0:3 r:1 m0:1 m0:1 o3:2', 'Po1:4! r:2 m0:1 m0:1 Po0:6 r:2',
-   'm0:3! m0:3 m0:3 m0:3 o1:2 o0:2', 'm0:3! m0:3 m0:3 m0:3 o6:2 o5:2',
-   'm0:1! r:1 m0:1 m0:1 r:2 m0:1 m0:1 o10:2 r:2 o6:2 o3:2', 'Po0:10! r:2 o2:2 o1:2'], None,
+  ['m0:1! m0:1 r:1 m0:2 m0:1 r:2 Po0:3 r:1 m0:1 m0:1 o1:2~30', "m0:1! m0:1 r:1 m0:2 m0:1 r:2 Po0:3 r:3 o6:2'",
+   'm0:1! m0:1 r:1 m0:2 m0:1 r:2 Po0:3 r:1 m0:1 m0:1 o3:2', 'Po1:4!~16 r:2 m0:1 m0:1 Po0:6 r:2',
+   'm0:3! m0:3 m0:3 m0:3 o1:2 o0:2_', 'm0:3! m0:3 m0:3 m0:3 o6:2 o5:2_~25',
+   'm0:1! r:1 m0:1 m0:1 r:2 m0:1 m0:1 o10:2~35 r:2 o6:2 o3:2', 'Po0:10!~16 r:2 o2:2 o1:2_'], None,
   {'a': 'K 0 1 3 5 12 13 | S 8 | C 0 4 12', 'b': 'K 0 6 7 | S 8 | C 0 8', 'c': 'K 0 3 6 9 14 | S 8 | C 0 4 12', 'd': 'K 0 2 3 6 7 12 | S 8 | C 0 4 8 12', 'z': 'K 0 | S 12 13 14 15 | C 0'}, 'aaabccdz'),
 'nietos': ('Nietos', 'snowdrift', 'A groove that leans back. The idea: a low call with a dead scratch in it, answered a little differently each time', 116, (4, 4), 'C#1',
-  ['o0:3! m0:1 r:1 x0:1 o3:2 m0:2 o5:1 o6:1 o5:2 o3:2', 'o0:3! m0:1 r:1 x0:1 o10:2 m0:2 o8:2 o10:2 x0:1 x0:1',
-   'o0:3! m0:1 r:1 x0:1 o3:2 m0:2 o6:1 o5:1 o3:2 o0:2', 'Do8/5:3! x0:1 Do8/3:3 x0:1 Do8/0:4 r:4',
-   'o0:3! m0:1 r:1 x0:1 o8/3:2 m0:2 o8/5:1 o8/6:1 o8/5:2 o8/3:2', 'o0:3! m0:1 r:1 x0:1 o8/3:2 m0:2 o8/1:2 o8/0:2 o3:2',
-   'o5:3! m5:1 r:1 x0:1 o8:2 m5:2 o10:1 o11:1 o10:2 o8:2', 'Po3:3! x0:1 Po5:3 x0:1 Po6:2 Po5:2 Po3:2 Po2:2'], None,
+  ['o0:3! m0:1 r:1 x0:1 o3:2 m0:2 o5:1 o6:1^ o5:2_ o3:2', 'o0:3! m0:1 r:1 x0:1 o10:2 m0:2 o8:2 o10:2> x0:1 x0:1',
+   'o0:3! m0:1 r:1 x0:1 o3:2 m0:2 o6:1 o5:1_ o3:2~30 o0:2', 'Do8/5:3! x0:1 Do8/3:3 x0:1 Do8/0:4 r:4',
+   'o0:3! m0:1 r:1 x0:1 o8/3:2 m0:2 o8/5:1 o8/6:1^ o8/5:2_ o8/3:2', 'o0:3! m0:1 r:1 x0:1 o8/3:2 m0:2 o8/1:2 o8/0:2_ o3:2~30',
+   'o5:3! m5:1 r:1 x0:1 o8:2 m5:2 o10:1 o11:1^ o10:2_ o8:2', 'Po3:3! x0:1 Po5:3 x0:1 Po6:2 Po5:2 Po3:2 Po2:2'], None,
   {'a': 'K 0 6 8 11 | S 4 12 | H 0 2 4 6 8 10 12 14', 'b': 'K 0 4 8 | S 4 12 | H 0 4 8', 'z': 'K 0 4 8 | S 4 12 14 15 | H 0 2 4 6 8 10'}, 'aaabaaaz'),
 'pyry': ('Pyry', 'snowstorm', 'A tremolo riff. The idea: one cold melody, every note a flurry, and the raised seventh pulls it round', 156, (4, 4), 'C#1',
-  ['o7/2:1!*8 o7/5:1*8', 'o7/4:1!*8 o7/1:1*8', 'o7/2:1!*8 o6/4:1*8', 'o6/5:1!*8 o6/4:1*4 o6/2:1*4',
-   'o7/5:1!*8 o6/4:1*8', 'o6/2:1!*8 o7/4:1*7 r:1', 'o6/5:1!*8 o6/8:1*6 r:2', 'o6/4:1!*7 r:1 o7/4:1*4 o7/1:1*4'],
-  ['o5/2:2*8', 'o4/4:2*8', 'o5/2:2*8', 'o4/5:2*4 o4/4:2*2 o4/2:2*2', 'o5/5:2*4 o4/4:2*4', 'o4/2:2*7 o4/2:1 r:1', 'o4/5:2*7 r:2', 'o4/4:2*3 o4/4:1 r:1 o5/4:2*2 o5/1:2*2'],
-  {'a': 'K 0 2 4 6 8 10 12 14 | S 2 6 10 14 | H 0 4 8 12', 'b': 'K 0 2 3 4 6 7 8 10 11 12 14 15 | S 4 12 | H 0 4 8 12', 'z': 'K 0 2 4 6 8 10 | S 4 8 10 12 14 | H 0 4'}, 'aaaabbbz'),
+  ['o7/2:1!*8 o7/5:1*8', 'o7/4:1!*8 o7/1:1*8', 'o7/2:1!*8 o6/4:1*8', 'o6/5:1!*8 o6/4:1*4 o6/2:4~20',
+   'o7/5:1!*8 o6/4:1*8', 'o6/2:1!*8 o7/4:1*8', 'o6/5:1!*8 o5/3:1*8', 'o6/4:1!*6 o7/4:1*2 o7/1:4~25 r:4'],
+  ['o5/2:2! h5/2:2*2 o5/2:2 h5/2:2 h5/2:2 o5/2:2 h5/2:2', 'o4/4:2! h4/4:2*2 o4/4:2 h4/4:2 h4/4:2 o4/4:2 h4/4:2', 'o5/2:2! h5/2:2*2 o5/2:2 o4/4:2! h4/4:2*2 o4/4:2', 'o4/5:2!> h4/5:2*2 o4/5:2 o4/4:2 h4/4:2 o4/2:4', 'o5/5:2! h5/5:2*2 o5/5:2 o4/4:2! h4/4:2*2 o4/4:2', 'o4/2:2! h4/2:2*2 o4/2:2 h4/2:2 h4/2:2 o4/2:2 h4/2:2', 'o4/5:2! h4/5:2*2 o4/5:2 h4/5:2 h4/5:2 o4/5:2 h4/5:2', 'o4/4:2! h4/4:2*2 o5/4:2 o5/1:4 r:4'],
+  {'a': 'K 0 2 4 6 8 10 12 14 | S 2 6 10 14 | H 0 4 8 12', 'b': 'K 0 2 3 4 6 7 8 10 11 12 14 15 | S 4 12 | H 0 4 8 12', 'z': 'K 0 2 4 6 8 | S 4 7 | C 8'}, 'aaaabbbz'),
 'vino': ('Vino', 'skew', 'Seven eighths. The idea: two steps and a stumble, with the tritone where the foot misses', 148, (7, 8), 'C#1',
-  ['m0:2! m0:2 o6:4 m0:2 o5:2 o1:2', 'm0:2! m0:2 o7:4 m0:2 o6:2 o3:2', 'm0:2! m0:2 o6:4 m0:2 o5:2 o1:2', 'Do8/1:4! Do8/2:4 m0:1 m0:1 m0:2 r:2',
-   'o8/8:2! m8/0:2 o8/7:4 m8/0:2 o8/5:2 o8/4:2', 'o8/8:2! m8/0:2 o8/10:4 m8/0:2 o8/7:2 o8/5:2', 'm0:2! m0:2 o6:2 m0:2 o9:2 m0:2 o11:2', 'Po6:6! Po5:4 Po1:4'], None,
+  ['m0:2! m0:2 o6:4~28 m0:2 o5:2 o1:2', 'm0:2! m0:2 o7:4~28 m0:2 o6:2 o3:2', 'm0:2! m0:2 o6:4~28 m0:2 o5:2 o1:2', 'Do8/1:4! Do8/2:4 m0:1 m0:1 m0:2 r:2',
+   'o8/8:2! m8/0:2 o8/7:4~28 m8/0:2 o8/5:2 o8/4:2', 'o8/8:2! m8/0:2 o8/10:4~28 m8/0:2 o8/7:2 o8/5:2', 'm0:2! m0:2 o6:2 m0:2 o9:2 m0:2 o11:2', 'Po6:6!~14 Po5:4 Po1:4'], None,
   {'a': 'K 0 2 8 12 | S 4 10 | H 0 4 8 12', 'b': 'K 0 4 8 9 10 | S 4 | C 0 4', 'z': 'K 0 6 10 | S 4 10 12 | C 0 6 10'}, 'aaabaaaz'),
 'syvanne': ('Syvänne', 'the deep', 'Slow doom. The idea: the chord stays and two notes sink from it, and it is the major third that sounds wrong', 80, (4, 4), 'C#1',
-  ['Po0:12! o4:2 o1:2', 'Po0:8! Po1:8', 'Po0:12! o8/3:2 o8/2:2', 'Po6:8! o5:4~30 o4:4~30', 'Po0:12! o4:2 o1:2', 'Po8/3:8! Po8/2:8', 'o8/8:4!~35 o8/7:4 o8/3:4 o8/2:4', 'Po4:6! Po3:2 Po1:8'], None,
+  ['Po0:12!~14 o4:2 o1:2 | r:8 o6/4:4?', 'Po0:8!~14 Po1:8~16 | r:12 o6/5:4?', 'Po0:12!~14 o8/3:2 o8/2:2 | r:6 o6/4:3? o6/2:3?_', 'Po6:8!~16 o5:4~30 o4:4~30',
+   'Po0:12!~14 o4:2 o1:2 | r:8 o6/4:2? o6/5:2?^', 'Po8/3:8!~16 Po8/2:8~16 | r:12 o5/3:4?', 'o8/8:4!~35 o8/7:4~25 o8/3:4~30 o8/2:4~25', 'Po4:6!~16 Po3:2 Po1:8~18'], None,
   {'a': 'K 0 10 | S 8 | H 0 4 8 12', 'b': 'K 0 6 10 | S 8 | C 0 | H 4 8 12', 'z': 'K 0 | S 8 12 14 | C 0'}, 'babababz'),
 'naulain': ('Naulain', 'nail gun', 'Machine chugs in threes over a bar of four. The idea: the open note comes every third stroke, until the bar runs out', 132, (4, 4), 'C#1',
   ['m0:1! m0:1 o1:1 m0:1! m0:1 o1:1 m0:1! m0:1 o3:1 m0:1! m0:1 o1:1 m0:1! m0:1 m0:1 m0:1', 'm0:1! m0:1 o1:1 m0:1! m0:1 o1:1 m0:1! m0:1 o6:1 m0:1! m0:1 o5:1 r:4',
@@ -62,41 +68,116 @@ SOLOS = {
 'kaiho': ('Kaiho', 'longing', 'A slow, singing solo over Syvänne. The idea: a line that climbs an octave and never gets to rest on the major third', 80,
   ['r:2 o4/11:2 o3/10:8!~45 o3/7:2_ o3/6:2', 'o3/11:6!+200~45 o3/10:2 o3/7:8~40', 'r:2 o3/10:2 o3/11:2^ o2/9:6!~45 o2/10:2^ o2/9:2_', 'o2/12:4!+100~40 o2/10:4 o2/9:4 o2/7:2_ o2/6:2_',
    'o1/9:10!~50 o1/10:2^ o1/9:2_ o2/10:2', 'o1/12:6!~50 o1/10:2_ o2/13:8~45', 'o1/10:4!~35 o1/13:4^~40 o1/17:4!~45 o1/16:4_~40', 'o1/16:12!+100~60% r:4']),
-'viilto': ('Viilto', 'slash', 'A fast solo over Laukka, played twice through. The idea: a short cry, then runs that fall down three strings and climb back', 184,
-  ['o1/9:6!~40 o1/11:2^ o1/12:4~35 o1/11:2_ o1/9:2_', 'o2/12:6!+200~45 o2/10:2 o2/9:4 o3/11:4', 'o3/9:1! o3/11:1^ o3/13:1^ o2/10:1 o2/12:1^ o1/9:2 o1/11:1^ o1/12:4!~40 o1/11:2_ o1/9:2_', 'o2/12:4! o2/10:4_ o2/9:6~40 r:2',
-   'o1/12:2! o1/16:2^ o1/14:2_ o1/12:2_ o2/14:2 o1/12:2 o1/16:4~35', 'o1/14:2! o1/17:2^ o1/16:2_ o1/14:2_ o2/14:2 o1/14:2 o1/17:4~35', 'o1/17:4! o1/16:2_ o1/14:2_ o1/16:4! o1/14:2_ o1/12:2_', 'o1/14:12!+100~55% r:4',
-   'o1/16:1! o1/14:1_ o1/12:1_ o2/14:1 o1/16:1! o1/14:1_ o1/12:1_ o2/14:1 o1/16:1! o1/14:1_ o1/12:1_ o2/14:1 o1/12:2 o1/14:2^', 'o1/16:1! o1/14:1_ o1/12:1_ o2/14:1 o2/16:1 o2/14:1_ o2/12:1_ o3/14:1 o3/16:1 o3/14:1_ o3/13:1_ o3/14:1^ o3/13:4_~40',
-   'o3/13:1! o3/14:1^ o3/16:1^ o2/14:1 o2/16:1^ o2/17:1^ o1/14:1 o1/16:1^ o1/17:4!~40 o1/16:2_ o1/14:2_', 'o1/16:4! o1/14:4_ o1/12:6_~40 r:2',
-   'o1/19:4!~40 o1/16:2_ o1/17:2^ o1/19:2^ o1/17:2_ o1/16:4_~35', 'o1/21:4!~40 o1/17:2_ o1/19:2^ o1/21:2^ o1/19:2_ o1/17:4_~35', 'o1/21:2! o1/19:2_ o1/17:2_ o1/19:2^ o1/21:4^~35 o1/19:2_ o1/21:2^', 'o1/19:12!+200~60% r:4']),
+'viilto': ('Viilto', 'slash', 'A fast solo over Laukka, played twice through. The idea: a short cry, a breath, and a longer cry; the runs are on their way to a note that sings', 184,
+  ['o2/9:1 o2/10:1^ o2/12:6!>~45 r:2 o2/10:2 o2/12:4!+200~45', 'o1/9:3! o1/11:1^ o1/12:4~40 o1/11:2_ o1/9:2_ o2/12:4~35', 'o2/10:2! o2/12:1^ o2/10:1_ o2/9:4~40 r:2 o3/11:2 o2/9:2 o2/10:2^', 'o2/12:6!+100~50 o2/10:2_ o2/9:6~45 r:2',
+   'o1/12:2! o1/12:1 o1/12:1 o1/14:2> o1/16:6!>~45 o1/14:2_ o1/12:2_', 'o1/14:2! o1/14:1 o1/14:1 o1/16:2> o1/17:6!>~45 o1/16:2_ o1/14:2_', 'o1/17:2! o1/16:1_ o1/17:1^ o1/19:4!~40 o1/16:2 o1/14:1_ o1/16:1^ o1/17:4~40', 'o1/15:4!~40 o1/14:2_ o1/12:6~45% r:4',
+   'r:2 o1/16:2! o1/14:1_ o1/12:1_ o2/14:2 o2/12:2 o2/14:2^ o2/12:1_ o2/10:1_ o2/9:2_', 'o2/9:2! o3/11:2 o3/13:4>~40 r:2 o3/11:1 o3/13:1^ o2/10:2 o2/12:2^', 'o1/9:4!~35 o1/11:2^ o1/12:2^ o1/14:6!+200~50 o1/12:2', 'o1/11:4!~40 o1/12:4^~40 o1/9:6_~45 r:2',
+   'o1/19:4!~40 o1/16:2_ o1/17:1^ o1/16:1_ o1/14:2_ o1/16:6!>~45', 'o1/21:4!~40 o1/17:2_ o1/19:1^ o1/17:1_ o1/16:2_ o1/17:6!>~45', 'o1/17:2! o1/19:2^ o1/21:4!~45 o1/19:2_ o1/17:2_ o1/16:2_ o1/19:2^', 'o1/19:12!+200~60% r:4']),
 }
 
+# How a hand plays them: how far its force varies, how late each sixteenth of a beat lies (ms), and how far its time wanders (ms).
+# Viima is not here: the owner marked it good as it is, so it keeps its even accents.
+FEEL = {'laukka': (1.0, (0, 0, 5, 3), 2.5), 'jaanmurtaja': (1.0, (0, 14, 6, 16), 4), 'nietos': (1.1, (0, 14, 7, 18), 4), 'pyry': (1.0, (0, 0, 1, 0), 2),
+        'vino': (1.35, (0, 4, 8, 4), 3.5), 'syvanne': (0.9, (0, 10, 12, 10), 7), 'naulain': (0.6, (0, 5, 2, 7), 2), 'kaiho': (1.0, (10, 16, 20, 16), 9), 'viilto': (1.0, (8, 12, 12, 10), 6)}
 OVER = {'kaiho': 'syvanne', 'viilto': 'laukka'}  # the riff that is played under each solo
 
 
-def bar_lines(no, text, bpm, metre, luck, louder=0.0):
-    """As in make_patterns, but in any metre, with an accent that wavers and strokes that alternate where the hand has to."""
+TOKEN = re.compile(P.TOKEN.pattern.replace("[!'", "[!?'"))  # and ? for a soft stroke
+
+
+def read(bars, metre):
+    """Every note of every bar: [bar, sixteenth, size, chord, touch, string, fret, marks, bend, vibrato, fall]."""
+    whole, out = metre[0] * 16 // metre[1], []
+    for no, text in enumerate(bars, 1):
+        for voice_no, voice in enumerate(text.split('|')):  # a second voice may stop early
+            at = 0
+            for t in voice.split():
+                t, times = (t.rsplit('*', 1) + ['1'])[:2] if re.search(r'\*\d+$', t) else (t, '1')
+                for k in range(int(times)):
+                    if t.startswith('r:'):
+                        at += int(t[2:]); continue
+                    m = TOKEN.match(t if k == 0 else t.replace('!', ''))
+                    if not m: raise SystemExit(f'cannot read {t}')
+                    chord, touch, string, fret, size, marks, bend, shake, fall = m.groups()
+                    out.append([no, at, int(size), chord, touch, int(string or 9), int(fret), marks, bend, shake, fall])
+                    at += int(size)
+            if at > whole or (at < whole and voice_no == 0): raise SystemExit(f'{at} sixteenths, not {whole}: {voice}')
+    return sorted(out, key=lambda n: n[:2])
+
+
+def lateness(notes, feel, bpm, metre, bars, luck):
+    """How many ms after its place each sixteenth of the piece is played. Picks never come closer than a hand can play them."""
+    whole = metre[0] * 16 // metre[1]
+    if not feel: return [0.0] * (whole * bars + 1)
+    _, lay, drift = feel
+    step, struck = 15000 / bpm, {(n[0] - 1) * whole + n[1] for n in notes}
+    least = 96 if step > 96 else 80.5  # a long run, a short one: a little inside the limits of check_riffs.py
+    late, wander, last = [], 0.0, None
+    for at in range(whole * bars):
+        wander = 0.8 * wander + luck.gauss(0, 0.6) * drift
+        want = max(0.0, lay[at % whole % 4] + wander) if at else 0.0
+        if at in struck:
+            if last is not None: want = max(want, late[last] + min(step * (at - last), least) - step * (at - last))
+            last = at
+        elif last is not None: want = late[last]
+        late.append(want)
+    return late + [0.0]
+
+
+def said(ticks):
+    """A length in beats as text. In steps of three ticks it is exact in six places, so a note ends just where the next one starts."""
+    return f'{round(ticks / 3) * 3 / 960:.6f}'.rstrip('0').rstrip('.')
+
+
+def bar_lines(notes, bpm, metre, luck, feel=None, late=None, kind='riff', bars=8):
+    """The lines of each bar. Without a feel: accents that waver a little. With one: a hand that leans on some strokes and not on others,
+    presses its palm less when it digs in, and lies behind the beat or wanders about it."""
     beats, unit = metre
     grid, whole = 16 // unit, beats * 16 // unit  # sixteenths to a beat, to a bar
-    out, at, ups = [], 0, 60 / bpm / 2 < 1 / 6.4   # eighths too fast for one direction
-    for token in ' '.join(' '.join([t.split('*')[0]] + [t.split('*')[0].replace('!', '')] * (int(t.split('*')[1]) - 1)) if re.search(r'\*\d+$', t) else t for t in text.split()).split():
-        if token.startswith('r:'):
-            at += int(token[2:]); continue
-        m = P.TOKEN.match(token)
-        if not m: raise SystemExit(f'cannot read {token}')
-        chord, touch, string, fret, size, marks, bend, shake, fall = m.groups()
-        string, fret, size = int(string or 9), int(fret), int(size)
-        accent = 0.53 + louder + 0.03 * (at % 4 == 0) + 0.11 * ('!' in marks) + luck.uniform(-0.03, 0.03)
-        length = size / grid * (0.6 if "'" in marks else 1)
+    ups = 60 / bpm / 2 < 1 / 6.4                  # eighths too fast for one direction
+    out, muted, run, before = [[] for _ in range(bars)], 0, 0, None
+    per_ms = bpm / 60000 * unit / 4 * 960         # ticks
+    middle = sum(P.GUITAR_OPEN[n[5]] + n[6] for n in notes) / len(notes) if kind == 'solo' else 0
+    for i, (no, at, size, chord, touch, string, fret, marks, bend, shake, fall) in enumerate(notes):
+        palm, loud = P.PALM[touch], '!' in marks
+        if feel:
+            deep = feel[0]
+            slur = any(c in marks for c in '^_')
+            arc = ((no - 1) % 4) / 3 - 0.5 + 0.3 * (at / whole - 0.5)
+            same = [n for n in (notes[i - 1] if i else None, notes[i + 1] if i + 1 < len(notes) else None) if n and n[2] == size == 1 and n[5:7] == [string, fret]]
+            run = (run + 1 if same and notes[i - 1][5:7] == [string, fret] and not loud else 1) if same and touch == 'o' else 0  # a tremolo: it leans in, draws back and swells
+            if kind == 'solo':
+                lean = 0.13 * (size >= 4) + 0.10 * loud - 0.11 * slur - 0.05 * (size == 1) + 0.008 * (P.GUITAR_OPEN[string] + fret - middle) + 0.05 * arc
+            else:
+                muted = muted + 1 if palm > 0.5 and at != before else 0 if palm <= 0.5 else muted
+                lean = (0.08 if at == 0 else 0.03 if at % 4 == 0 else -0.05 if at % 2 == 0 else -0.14) + 0.17 * loud + 0.07 * (palm < 0.5) - 0.03 * min(3, muted) + 0.10 * arc + (0.045 * (run - 4.5) if run > 1 else 0)
+            accent = min(0.95, max(0.3, 0.57 + deep * (lean - 0.28 * ('?' in marks) + luck.gauss(0, 0.045))))
+            if kind == 'bass': palm = min(0.75, max(0, (0.5 if palm else 0.06) - 0.7 * deep * (accent - 0.5) + luck.gauss(0, 0.04)))
+            elif palm > 0.5 and touch != 'x': palm = min(1, max(0.5, palm - 0.13 - 0.75 * deep * (accent - 0.52) - 0.08 * arc + luck.gauss(0, 0.04)))
+            elif palm: palm = min(0.9, max(0.15, palm - 0.5 * deep * (accent - 0.57) + luck.gauss(0, 0.03)))
+            elif kind == 'riff' and run: palm = min(0.45, max(0, 0.16 - 1.1 * deep * (accent - 0.55)))  # the amp evens out force, not the palm
+            if kind == 'riff' and palm: # in a MIDI file the force says how light the palm is, so a light one is not struck too softly
+                palm = 0 if palm < 0.08 else round(palm * 127) / 127
+                needs = 0.85 - 0.45 * palm
+                accent = max(accent, (0.5 + 0.5 * needs) / 1.11 * 2 - 1)
+                if needs - 0.02 < accent < needs + 0.005: accent = needs + 0.01
+            before = at
+        else:
+            accent = 0.53 + 0.03 * (at % 4 == 0) + 0.11 * loud + luck.uniform(-0.03, 0.03)
+        slot = (no - 1) * whole + at
+        step = 3 * unit // 4  # see said(); and a MIDI file knows only every second tick of an eighth
+        start = at * 960 // grid + round(late[slot] * per_ms / step) * step
+        end = (at + size) * 960 // grid + round(late[slot + size] * per_ms / step) * step if slot + size < len(late) - 1 else whole * 960 // grid
+        length = (end - start) * (0.6 if "'" in marks else 1)
+        if feel and palm > 0.5 and kind == 'riff': length -= luck.uniform(0, min(0.14 * length, 25 * per_ms))
         words = [P.MARK[c] for c in marks if c in P.MARK] or (['dead'] if touch == 'x' else [])
         if bend:
             place_in = min(1, size / 4 * 60 / bpm / 0.55) * bpm / 60 * (4 / grid if unit == 8 else 1)
             words += [f'bend={bend}', f'wait={0.1 * place_in:.3f}', f'over={0.24 * place_in:.3f}']
-        words += [f'vibrato={shake}'] * bool(shake) + ['fall=300'] * bool(fall)
         for up, more in [(0, 0), (-1, 2), (-2, 2)][:{'P': 3, 'D': 2}.get(chord, 1)]:
-            place = f'{no}.{at // grid + 1}.{at % grid * 960 // grid}'
-            out.append(f"{place:<10} {string + up} {fret + more:<2} {'u' if at % 2 or (ups and at % 4 == 2) else 'd'} {P.PALM[touch]:<4} {length:<5g} {accent + 0.02 * up:.2f} {' '.join(words)}".rstrip())
-        at += size
-    if at != whole: raise SystemExit(f'{at} sixteenths, not {whole}: {text}')
+            held = words + [f'vibrato={shake}'] * bool(shake and fret + more) + ['fall=300'] * bool(fall)
+            place = f'{no}.{start // 960 + 1}.{start % 960}'
+            out[no - 1].append(f"{place:<10} {string + up} {fret + more:<2} {'u' if at % 2 or (ups and at % 4 == 2) else 'd'} {round(palm, 3 if feel else 2):<4g} {said(length):<5} {accent + 0.02 * up:.2f} {' '.join(held)}".rstrip())
     return out
 
 
@@ -109,13 +190,14 @@ def lifted(bars, bpm, metre):
     for bar, lines in enumerate(words):
         for no, w in enumerate(lines):
             end = at(w) + round(float(w[5]) * 960)
-            if int(w[2]) and any(at(n) == end and n[1] != w[1] and int(n[2]) and abs(int(n[2]) - int(w[2])) > 5 for n in notes):
-                bars[bar][no] = bars[bar][no].replace(f' {w[4]:<4} {w[5]:<5} ', f' {w[4]:<4} {float(w[5]) - lift:<5.3g} ', 1)
+            if int(w[2]) and any(abs(at(n) - end) <= 1 and n[1] != w[1] and int(n[2]) and abs(int(n[2]) - int(w[2])) > 5 for n in notes):
+                bars[bar][no] = bars[bar][no].replace(f' {w[4]:<4} {w[5]:<5} ', f' {w[4]:<4} {said((float(w[5]) - lift) * 960):<5} ', 1)
     return bars
 
 
-def under(lines):
-    """The lowest note of every stroke, down where a bass lives."""
+def under(lines, feel=None, luck=None, second=1.0):
+    """The lowest note of every stroke, down where a bass lives. A bass is as loud soft as hard, because its rig evens it out: so with a
+    feel the palm and the dead notes between carry the dynamics, and a long note moves. `second` is a second in beats."""
     lowest = {}
     for line in lines:
         w = line.split(); midi = P.GUITAR_OPEN[int(w[1])] + int(w[2])
@@ -124,6 +206,13 @@ def under(lines):
     for at, (midi, w) in lowest.items():
         while midi > 36: midi -= 12
         string = min((x for x in P.BASS_OPEN if P.BASS_OPEN[x] <= midi), key=lambda x: (midi - P.BASS_OPEN[x] > 5, midi - P.BASS_OPEN[x] if x < 5 else 0, x))
+        if feel:
+            accent = min(0.95, max(0.2, float(w[6]) + luck.gauss(0, 0.05)))
+            palm = min(0.75, max(0, (0.45 if float(w[4]) > 0.3 else 0.08) - 0.7 * feel[0] * (accent - 0.5) + luck.gauss(0, 0.04)))
+            ghost = 'dead' in w or (w[3] == 'u' and float(w[4]) > 0.5 and accent < 0.5 and luck.random() < 0.3 * feel[0])
+            words = 'dead' if ghost else 'vibrato=16' if float(w[5]) > 1.2 * second and midi not in P.BASS_OPEN.values() else ''
+            out.append(f"{at:<10} {string} {midi - P.BASS_OPEN[string]:<2} {w[3]} {round(palm, 2):<4g} {w[5]:<5} {accent:.2f} {words}".rstrip())
+            continue
         out.append(f"{at:<10} {string} {midi - P.BASS_OPEN[string]:<2} {w[3]} {0.3 if float(w[4]) > 0.3 else 0.1:<4} {w[5]:<5} {w[6]} {'dead' if 'dead' in w else ''}".rstrip())
     return out
 
@@ -139,10 +228,11 @@ def main():
         return [f'# {about} Written by tools/riffs/make_library.py', 'format: 1', f'name: {name}', f'type: {kind}'] + ([f'bpm: {bpm}'] if kind != 'drums' else []) + \
                [f'meter: {metre[0]}/{metre[1]}', f'bars: {bars}'] + (['tuning: standard', f'root: {root}'] if kind != 'drums' else [])
     for file, (name, english, about, bpm, metre, root, bars, bass, beat, order) in RIFFS.items():
-        luck = random.Random(file)
-        lines = lifted([bar_lines(no, bar, bpm, metre, luck) for no, bar in enumerate(bars, 1)], bpm, metre)
+        luck, feel, notes = random.Random(file), FEEL.get(file), read(bars, metre)
+        late = lateness(notes, feel, bpm, metre, len(bars), luck)
+        lines = lifted(bar_lines(notes, bpm, metre, luck, feel, late), bpm, metre)
         write('riffs', file, head(f'{name}, "{english}". {about}. Original.', name, 'riff', bpm, metre, len(bars), root), lines)
-        low = [bar_lines(no, bar, bpm, metre, luck) for no, bar in enumerate(bass, 1)] if bass else [under(x) for x in lines]
+        low = bar_lines(read(bass, metre), bpm, metre, luck, feel, late, 'bass') if bass else [under(x, feel, luck, bpm / 60 * metre[1] / 4) for x in lines]
         write('bass', file, head(f'The bass under {name}{", a line of its own" if bass else ""}. Original.', f'{name} bass', 'bass', bpm, metre, len(bars), root), low)
         grid, drums = 16 // metre[1], []
         for no, which in enumerate(order, 1):
@@ -151,15 +241,18 @@ def main():
                 key, *at = part.split()
                 piece, level = {'K': ('kick', 0.7), 'S': ('snare', 0.9), 'H': ('hat', 0.6), 'C': ('crash', 0.7)}[key]
                 hits += [(int(a), piece, level) for a in at]
+            if feel: # a drummer: the quick second kick is softer, hats lean on the beat
+                kicks = {a for a, piece, _ in hits if piece == 'kick'}
+                hits = [(a, piece, round(min(1, level + luck.gauss(0, 0.03) - 0.12 * (piece == 'kick' and a - 1 in kicks) - 0.12 * (piece == 'hat' and a % 4 != 0) - 0.15 * (piece == 'snare' and a % 4 != 0)), 2)) for a, piece, level in hits]
             drums.append([f'{no}.{a // grid + 1}.{a % grid * 960 // grid:<6} {piece:<5} {level}' for a, piece, level in sorted(hits)])
         write('drums', file, head(f'The beat for {name}.', f'{name} drums', 'drums', bpm, metre, len(bars), root), drums)
     for file, (name, english, about, bpm, bars) in SOLOS.items():
-        luck = random.Random(file)
+        luck, feel, notes = random.Random(file), FEEL.get(file), read(bars, (4, 4))
         # The solo's own bass line is the riff's, as often as the riff goes round under the solo.
         under_it = [x.split('\n') for x in re.split(r'# Bar \d+\n', (ROOT / 'content/bass' / f'{OVER[file]}.riff').read_text())[1:]]
         long = [[re.sub(r'^\d+', str(no), x) for x in under_it[(no - 1) % len(under_it)] if x] for no in range(1, len(bars) + 1)]
         write('chords', f'{file}-bass', head(f'The bass under {name}: the one of {RIFFS[OVER[file]][0]}. Original.', f'{name} bass', 'bass', bpm, (4, 4), len(bars), 'C#1'), long)
-        write('solos', file, head(f'{name}, "{english}". {about}. Original.', name, 'solo', bpm, (4, 4), len(bars), 'C#1'), [bar_lines(no, bar, bpm, (4, 4), luck, 0.06) for no, bar in enumerate(bars, 1)])
+        write('solos', file, head(f'{name}, "{english}". {about}. Original.', name, 'solo', bpm, (4, 4), len(bars), 'C#1'), lifted(bar_lines(notes, bpm, (4, 4), luck, feel, lateness(notes, feel, bpm, (4, 4), len(bars), luck), 'solo', len(bars)), bpm, (4, 4)))
 
 
 if __name__ == '__main__': main()

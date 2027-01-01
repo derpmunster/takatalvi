@@ -68,6 +68,10 @@ int stringOffset (const Tuning& riff, const Tuning& instrument)
     return best;
 }
 
+/** Without the last digits: a note that ends where another starts has to end at the very same number, or the order of the two
+    hangs on a rounding error. */
+double moment (double quarter) noexcept { return std::round (quarter * 1e9) / 1e9; }
+
 /** The part's notes in the riff's order, played as often as it takes to fill `length` quarter notes. */
 std::vector<Note> notesOf (const Riff& riff, const Tuning& instrument, double length)
 {
@@ -78,8 +82,8 @@ std::vector<Note> notesOf (const Riff& riff, const Tuning& instrument, double le
         for (const auto& e : riff.events)
         {
             Note n;
-            n.start = i * round + e.start * quarters;
-            n.end = std::min (n.start + e.length * quarters, length);
+            n.start = moment (i * round + e.start * quarters);
+            n.end = moment (std::min (n.start + e.length * quarters, length));
             n.string = e.string + offset;
             if (n.start >= length - 1e-9 || n.string < 0 || n.string >= instrument.strings) continue;
             n.fret = e.fret + riff.tuning.midi[static_cast<std::size_t> (e.string)] - instrument.midi[static_cast<std::size_t> (n.string)];

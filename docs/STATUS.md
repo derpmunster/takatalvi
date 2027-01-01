@@ -12,7 +12,7 @@ The owner has the brief; a copy may lie at `docs/PROMPT.md`, which git ignores.
 | Playing | built. In the real FL Studio on Windows (owner, 2026-12-30) riffs over tabs, the piano roll button, bends for each note and note colors work |
 | Presets | 80 are planned; those that exist are in `content/presets/instrument`, all heard by the owner |
 | Riffs, licks, solos, patterns | in the Riffs view (D54). Round four of the owner's private listening page (2026-12-31): all good |
-| Library | planned: 60 riffs, 20 bass lines, 20 solos (D62). First 8 riffs, 2 solos: round five of the page, **not heard yet** |
+| Library | planned: 60 riffs, 20 bass lines, 20 solos (D62). First 8 riffs, 2 solos: 7 good; tuned for round six, **not heard yet** |
 | Takatalvi FX | frozen, replaced by Poljin (D52, D53, D57) |
 | Windows installer | tested with real installs on every push. Not signed. Without Takatalvi FX since test build 7 |
 | Mac | a zip without installer or guide. Not known to have been tried |
@@ -25,7 +25,7 @@ The owner has the brief; a copy may lie at `docs/PROMPT.md`, which git ignores.
 | Q1 | Spare places for the other lists too (pickups, bass hands, bass amps, takes, pedal modes)? Without them a new entry shifts automation | Yes, but not for takes, before the release | Growing those lists later |
 | Q2 | What does 0.1.0 need: all 80 presets, a Mac installer, a reel, a web page, the tag's name? | Follow the family's releases | The release |
 | Q3 | A public version of the decisions D1 to D11 that still hold | Yes, a line for each | Only a full decision log |
-| Q4 | Which of round five stay? | | The next batch, merging `phase3` |
+| Q4 | Does round six sound human? | | The next batch, merging `phase3` |
 
 ## Outside main
 

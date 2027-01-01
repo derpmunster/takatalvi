@@ -16,7 +16,7 @@ History, never required reading. Each entry holds for its day: "nobody has heard
 | The owner on sounds, preset by preset | the first round, then rounds two, three and four |
 | Bends, slides, vibratos of real players; mud | round three |
 | Riffs sent to the piano roll | riffs in FL Studio's piano roll |
-| Riffs of the library: likeness, what the checker found | the library's first batch |
+| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, and rounds five and six after it |
 
 ## 2026-12-29: first real chain (seed 1, 48 kHz, defaults), measured only
 
@@ -272,3 +272,37 @@ Another check of the same host failed once on Linux: the pitch of the bass's low
 | Bass check changed | it knew only basses under the ninth string. Under a higher string the bass has to play the same note octaves lower, and a bass with a line of its own must not grate (no second, seventh or tritone) against the guitar's lowest note. On the ninth string it is as strict as before |
 | Heard by a person | no. On round five of the listening page |
 | In every key, as the riff player plays them (2027-01-01) | in Vino, Syvänne and Viima one chord or note was held right up to a jump further than the hand reaches, so the hand let it go by force. It now lifts 50 ms before, in `make_library.py`; the listening page still has the versions before that. Viima is at home on the eighth string: keys below its root have no room there and play it an octave up |
+
+### Listening page, round five (2026-12-31): the first batch
+
+| Item | Verdict | The owner's words |
+| --- | --- | --- |
+| Laukka | needs tuning | "fast moving bass parts need more natural playing, varying dynamics to picks, maybe even a slide or two," |
+| Jäänmurtaja | good | "Fine tune dynamics to more human and we're good to go" |
+| Nietos | good | "Fine tune dynamics to more human and we're good to go" |
+| Pyry | needs tuning | "some of the pauses feel a bit abrupt, if we have those, maybe make them a bit longer and less frequent so they seem more intentional, work on dynamics" |
+| Vino | good | "Fine tune dynamics to more human and we're good to go" |
+| Syvänne | good | "good to go, myabe find a way to "liven up" the long sustains subtly" |
+| Naulain | good | "tune just a little to not sound too robotic, some subtle groove and more human dynamics, but very finely" |
+| Viima | good | |
+| Kaiho | good | "Fine tune dynamics to more human and we're good to go" |
+| Viilto | needs tuning | "Sounds a lot like a chiptune synth. Too robotic, increase groove and human feel with dynamics" |
+
+### The first batch, second version (2027-01-01), round six of the page
+
+What was robotic, measured: the accents were all within 0.8 dB of force, and the time was exact but for the take's own few milliseconds.
+
+| | Before | After |
+| --- | --- | --- |
+| A bass struck with accent 0.1 to 0.9, in the mix's master | 15.3 to 15.5 dB below full | the same: rig and master even it out. So a bass's dynamics have to come from the palm, dead notes and lengths |
+| Level of the same note, bass: Laukka, Jäänmurtaja, Nietos, Pyry, Vino | 0.8, 1.0, 1.2, 0.9, 0.8 dB apart (one deviation) | 1.7, 1.8, 1.8, 1.4, 1.4 |
+| Brightness of the same note, bass, same order | 0.30, 0.38, 0.56, 0.31, 0.33 octaves | 0.61, 0.76, 0.62, 0.54, 0.48 |
+| The same for the guitars | 0.8 to 2.5 dB | 1.0 to 2.3 dB: high gain evens force out. What changed there is the palm, the time and hammered or pulled turns |
+| Time | on the grid | up to 6 to 31 ms behind it, by riff (`FEEL` in `make_library.py`) |
+
+Laukka's bass has a part of its own with two slides. Pyry has one pause of a beat instead of three short ones. Syvänne's chords shake by 14 to 18 cents, with a soft high note over them. Viilto is written again, without the even broken chords, and played with Kaukovalo instead of Rakka. Viima is unchanged. **Not heard yet.**
+
+| Found on the way | |
+| --- | --- |
+| Riff player and renderer | a note that ends where another starts could be let go after that stroke instead of before it, by a rounding error, once lengths were no longer halves and quarters. Both round the last digits away now. Default render of Murtuma with its bass: the same samples |
+| As MIDI | a soft stroke with a light palm comes out harder in a file (up to 2 dB in the first draft of Pyry), so the script strikes those a little harder itself: under 1 dB now |

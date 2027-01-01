@@ -319,7 +319,8 @@ def check_bass(riff, bass):
         elif apart if g.string == 9 and riff.pitch(g) <= 36 else apart > 0 or apart % 12:
             out.append(f'line {n.line}: {apart:+d} semitones from the lowest note of the guitar')
     # Where the guitar stops, the bass must not fill the hole.
-    ends = [(n.start, n.start + n.length) for n in riff.notes]
+    # A finger that lifts a little early makes no hole: less than 30 ms is not a rest.
+    ends = [(n.start, n.start + n.length + 0.03 / riff.spb) for n in riff.notes]
     for n in bass.notes:
         t = n.start
         while t < n.start + n.length - EPS:
