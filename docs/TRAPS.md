@@ -53,7 +53,7 @@ What went wrong before, how it shows, and what to do instead. Look by symptom. T
 
 ## Tests
 
-**T9. A test that fails by chance is mostly the test's fault.** Strokes differ on purpose. What went wrong: one stroke compared with one other (`6f7c284`), the real mouse pointer of the Mac in the middle of a drag (`5588fde`), a fixed wait for one of JUCE's timers, a memory limit measured in one round (`c75d285`), clicks counted in two different performances (`38f3e2b`), two programs sharing a folder. Compare several, wait for the event, use folders of your own. **Keep the limit**, and say in the ledger what was found.
+**T9. A test that fails by chance is mostly the test's fault.** Strokes differ on purpose. What went wrong: one stroke compared with one other (`6f7c284`), the real mouse pointer of the Mac in the middle of a drag (`5588fde`), a fixed wait for one of JUCE's timers, a memory limit measured in one round (`c75d285`), clicks counted in two different performances (`38f3e2b`), two programs sharing a folder. Compare several, wait for the event, use folders of your own. **Keep the limit**, and say in the ledger what was found. Open: `plugin` test "the window's hand and what it sees" failed once on 2027-01-02 beside other work (the force shown for a stroke), and not in 38 runs after, 30 of them on a busy computer; the cause is not known.
 
 **T10. Checks of cost fail on a busy machine:** six-string chords in `machine` read 1.7 to 2.05 % beside other work and 0.9 to 1.4 % alone, limit 1.5. In `tone` "no block of an impulse cabinet is much dearer" measures time too. Run the test alone.
 

@@ -1,0 +1,47 @@
+# Hauras, "fragile". A quiet solo over Tykky. The idea: few notes, far apart, each one a sixth, an octave or more from the last, and the major third at the end. Original. Written by tools/riffs/make_library.py
+format: 1
+name: Hauras
+type: solo
+bpm: 76
+meter: 4/4
+bars: 8
+tuning: standard
+root: C#1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1
+1.2.0      3 9  d 0    0.51875 0.30
+1.2.498    1 12 d 0    2     0.73 vibrato=45
+# Bar 2
+2.1.27     1 9  d 0    1.009375 0.65 vibrato=40
+2.2.36     3 6  d 0    1     0.30 vibrato=40
+2.3.507    2 10 d 0    0.43125 0.45
+2.4.21     1 17 d 0    1.015625 0.85 slide vibrato=45
+# Bar 3
+3.1.36     1 14 d 0    1.490625 0.82 vibrato=45
+3.2.507    2 10 d 0    0.484375 0.48
+3.3.12     4 11 d 0    1     0.30 vibrato=40
+# Bar 4
+4.1.504    4 9  d 0    0.496875 0.30
+4.2.21     3 12 d 0    0.5   0.63
+4.2.501    2 12 d 0    0.49375 0.63
+4.3.15     1 15 d 0    1.54375 0.95 vibrato=50
+4.4.537    1 14 d 0    0.496875 0.51 pull
+# Bar 5
+5.1.54     1 16 d 0    1.95625 0.83 vibrato=50
+5.3.12     2 14 d 0    0.515625 0.53
+5.3.507    3 13 d 0    0.478125 0.47
+5.4.6      4 14 d 0    1     0.31 vibrato=40
+# Bar 6
+6.2.36     1 12 d 0    1.003125 0.40 vibrato=40
+6.3.39     1 21 d 0    1.984375 0.95 slide vibrato=50
+# Bar 7
+7.1.24     1 19 d 0    1     0.83 vibrato=45
+7.2.24     2 15 d 0    1.003125 0.83 vibrato=40
+7.3.27     3 11 d 0    0.484375 0.30
+7.3.492    4 9  d 0    0.496875 0.30
+7.4.9      2 12 d 0    0.996875 0.76 bend=200 wait=0.127 over=0.304 vibrato=45
+# Bar 8
+8.1.6      2 13 d 0    1.525 0.95 vibrato=50
+8.2.510    1 11 d 0    0.490625 0.63
+8.3.21     1 16 d 0    1.978125 0.90 slide vibrato=60 fall=300

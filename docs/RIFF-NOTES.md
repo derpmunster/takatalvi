@@ -78,7 +78,23 @@ Made the same way. Each fills a gap of the first: twelve eighths, five to the ba
 | Jännite ("voltage") | 118 bpm, machine | Only the jab on top moves, and the current cuts out |
 | Tykky ("crown snow") | 76 bpm, broken chords | One more flake on the branch in each bar. The only clean one |
 
-Solos: Kaarre ("curve"), slow, over Lohkare, and Kipinä ("spark"), fast, over Tuisku played twice.
+Solos: Kaarre ("curve"), slow, over Lohkare, and Kipinä ("spark"), fast, over Tuisku played twice. Kaarre was written again
+on 2027-01-02: one arc over three octaves, because the owner wanted solos that reach further (D64).
+
+## The third batch (2027-01-02)
+
+| Riff | Feel | Idea |
+| --- | --- | --- |
+| Hanki ("snow crust") | 3/4, 126 bpm | The crust carries two steps and gives way under the third |
+| Uhku ("water on the ice") | 98 bpm, strut | The third is major at the bottom, and everything around it denies that |
+| Jyry ("rumble") | 168 bpm, thrash | Creeps up a half step at a time, and comes down in chords the same way |
+| Kaiku ("echo") | 108 bpm, stabs | The hand plays its own echo, each time more muffled |
+| Nuoska ("packing snow") | 9/8, 108 quarters a minute | Three even steps and a heavy one |
+| Ukkonen ("thunder") | 120 bpm, proud | The melody climbs a step higher on every chord |
+| Viiru ("streak") | 140 bpm, slurs | A turn of three notes moves about over a still low string |
+| Pohja ("the bottom") | 56 bpm, the slowest | The chord lies there, and one note above it looks up and sinks back |
+
+Solos: Liekki ("flame"), through the chords in wide steps, over Ukkonen played twice; and Hauras ("fragile"), few notes far apart, over Tykky.
 
 ## Drum files
 

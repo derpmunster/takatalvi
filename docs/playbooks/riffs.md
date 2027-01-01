@@ -46,7 +46,7 @@ A new word or header line: `core/src/RiffText.cpp` reads it (`RiffText.h` holds 
 
 A slur from a pitch that is also an open string fails as MIDI: hammer up to it first. Bend the bass with the guitar; no test hears it.
 
-Batches of about ten, whole riffs first, and no new batch before the owner has heard the last (D62). Table of ideas: [RIFF-NOTES](../RIFF-NOTES.md).
+Solos reach wide (D64): see `tools/riffs/solo_reach.py`. Batches of about ten, whole riffs first, and no new batch before the owner has heard the last (D62). Ideas: [RIFF-NOTES](../RIFF-NOTES.md).
 
 ## Patterns for a preset
 

@@ -6,17 +6,20 @@
 #include <tkt/RiffMidi.h>
 #include <tkt/Rng.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <complex>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <future>
 #include <iostream>
 #include <iterator>
 #include <map>
 #include <memory>
 #include <numbers>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -45,7 +48,8 @@ Riff textRiff (const std::string& events, const std::string& header = "meter: 4/
 
 const char* const kRiffs[] { "riffs/murtuma", "riffs/kiskot", "riffs/routanousu",
                              "riffs/laukka", "riffs/jaanmurtaja", "riffs/nietos", "riffs/pyry", "riffs/vino", "riffs/syvanne", "riffs/naulain", "riffs/viima",
-                             "riffs/railo", "riffs/ahtojaa", "riffs/tuisku", "riffs/halla", "riffs/lohkare", "riffs/hyrsky", "riffs/jannite", "riffs/tykky" };
+                             "riffs/railo", "riffs/ahtojaa", "riffs/tuisku", "riffs/halla", "riffs/lohkare", "riffs/hyrsky", "riffs/jannite", "riffs/tykky",
+                             "riffs/hanki", "riffs/uhku", "riffs/jyry", "riffs/kaiku", "riffs/nuoska", "riffs/ukkonen", "riffs/viiru", "riffs/pohja" };
 
 /** What the strings of one take got, and when each note ended. */
 struct Take final : PerformanceObserver
@@ -264,14 +268,33 @@ int noteOns (const RiffMidi& m) { return static_cast<int> (std::count_if (m.even
 
 TEST ("riffmidi", "every riff that comes along sounds the same as notes, but for what notes cannot say")
 {
-    for (const auto* name : kRiffs)
-    {
-        const auto riff = riffOf (name);
-        const auto wanted = byKey (riff);
-        for (const auto carrier : { RiffCarrier::File, RiffCarrier::Touch, RiffCarrier::Roll })
+    // Each riff is played four times through the whole instrument, so several riffs are played side by side.
+    constexpr RiffCarrier carriers[] { RiffCarrier::File, RiffCarrier::Touch, RiffCarrier::Roll };
+    struct Played { std::vector<Take::Hit> wanted, got[3]; };
+    std::vector<Played> all (std::size (kRiffs));
+    std::atomic<std::size_t> next { 0 };
+    std::vector<std::future<void>> hands;
+    for (unsigned i = 0; i < std::clamp (std::thread::hardware_concurrency(), 1u, 8u); ++i)
+        hands.push_back (std::async (std::launch::async, [&]
         {
+            for (std::size_t n = next++; n < all.size(); n = next++)
+            {
+                const auto riff = riffOf (kRiffs[n]);
+                all[n].wanted = byKey (riff).hits;
+                for (std::size_t c = 0; c < 3; ++c) all[n].got[c] = byMidi (riffToMidi (riff, carriers[c])).hits;
+            }
+        }));
+    for (auto& h : hands) h.get();
+
+    for (std::size_t n = 0; n < all.size(); ++n)
+    {
+        const auto* name = kRiffs[n];
+        const auto riff = riffOf (name);
+        for (std::size_t c = 0; c < 3; ++c)
+        {
+            const auto carrier = carriers[c];
             const auto midi = riffToMidi (riff, carrier);
-            const auto d = compare (wanted.hits, byMidi (midi).hits, carrier != RiffCarrier::Roll);
+            const auto d = compare (all[n].wanted, all[n].got[c], carrier != RiffCarrier::Roll);
             print (std::string (name) + (carrier == RiffCarrier::File ? ", file" : carrier == RiffCarrier::Touch ? ", with a touch for every note" : ", in a piano roll"), d);
             checkOrder (midi);
             CHECK (d.time == 0 && d.end < 0.012); // each release has its own small delay

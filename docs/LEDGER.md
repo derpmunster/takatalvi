@@ -16,7 +16,7 @@ History, never required reading. Each entry holds for its day: "nobody has heard
 | The owner on sounds, preset by preset | the first round, then rounds two, three and four |
 | Bends, slides, vibratos of real players; mud | round three |
 | Riffs sent to the piano roll | riffs in FL Studio's piano roll |
-| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, the second batch, and rounds five to seven |
+| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, the second and third batch, how far solos reach, and rounds five to eight |
 
 ## 2026-12-29: first real chain (seed 1, 48 kHz, defaults), measured only
 
@@ -327,3 +327,23 @@ Naulain is read as two semitones higher: home on D#1, chugs at fret 2 of the nin
 | Tykky | Kuura | -2.2 |
 
 For comparison: Pyry -2.2, Vino -2.6, Naulain now -2.8. Most alike of all pairs with a new one (`check_riffs.py`, 0 to 1): Naulain and Railo, 0.32; Kiskot and Murtuma have 0.31. No likeness to known music was noticed while writing, and none was looked up. **Not heard yet.**
+
+### Listening page, round seven (2027-01-02)
+
+Good, without words: Naulain, Railo, Ahtojää, Tuisku, Halla, Lohkare, Hyrsky, Jännite, Tykky, Kipinä. Needs tuning: Kaarre, "Let's change the melodic reach here, the musical variance in our solos needs to be wider".
+
+### The third batch (2027-01-02), round eight of the page
+
+How far the solos reach, by `tools/riffs/solo_reach.py`. Reach: semitones between the lowest and the highest note. 80%: the same without the outer tenths. Leaps: steps of a fifth or more.
+
+| Solo | Reach | 80% | Leaps | Widest |
+| --- | --- | --- | --- | --- |
+| The seven before, without Kaarre | 14 to 25 | 8 to 19 | 0 to 7% | 5 to 11 |
+| Kaarre, before | 17 | 13 | 3% | 7 |
+| Kaarre, now | 36 | 27 | 22% | 27 |
+| Liekki, new, over Ukkonen | 37 | 27 | 35% | 29 |
+| Hauras, new, over Tykky | 26 | 20 | 56% | 12 |
+
+So the owner heard right: every solo lay within about an octave and moved by steps. New solos are measured with the script first. The older ones were marked good and stay.
+
+Riffs: Hanki (Tunturi), Uhku (Kelo), Jyry (Jääsaha), Kaiku (Rakka), Nuoska (Mursu), Ukkonen (Palo), Viiru (Vaara), Pohja (Järkäle). Guitar alone against the mix: -2.2 to -3.6 LU, as in the batches before. Most alike: Jännite and Jyry, 0.33, for their even eighths; in melody 0.04. **Not heard yet.**
