@@ -25,11 +25,11 @@ The owner has the brief; a copy may lie at `docs/PROMPT.md`, which git ignores.
 | Q1 | Spare places for the other lists too (pickups, bass hands, bass amps, takes, pedal modes)? Without them a new entry shifts automation | Yes, but not for takes, before the release | Growing those lists later |
 | Q2 | What does 0.1.0 need: all 80 presets, a Mac installer, a reel, a web page, the tag's name? | Follow the family's releases | The release |
 | Q3 | A public version of the decisions D1 to D11 that still hold | Yes, a line for each | Only a full decision log |
-| Q4 | Which of round nine stay, and Nuoska? | | The next batch, merging `phase3` |
+| Q4 | Which of round nine stay, and Nuoska? | | The next batch |
 
 ## Outside main
 
-`phase3` is the library session's: leave it alone. It has four batches; the owner has heard three. What holds now:
+`phase3` is the library session's: leave it alone. It joins `main` when the library is done (owner, 2027-01-02). What holds now:
 
 ```sh
 git fetch && git branch -r --no-merged origin/main       # all others are merged
