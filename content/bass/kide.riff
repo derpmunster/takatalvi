@@ -1,0 +1,29 @@
+# The bass under Kide, a line of its own. Original. Written by tools/riffs/make_library.py
+format: 1
+name: Kide bass
+type: bass
+bpm: 120
+meter: 6/8
+bars: 8
+tuning: standard
+root: F#1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1
+1.1.0      4 2  d 0    6.0125 0.90 vibrato=14
+# Bar 2
+2.1.12     5 3  d 0    6.06875 0.86
+# Bar 3
+3.1.78     4 5  d 0    5.96875 0.91 vibrato=14
+# Bar 4
+4.1.48     5 5  d 0    5.9625 0.95
+# Bar 5
+5.1.12     4 2  d 0    5.9875 0.89 vibrato=14
+# Bar 6
+6.1.0      5 3  d 0    6     0.82
+# Bar 7
+7.1.0      4 7  d 0    6     0.95 vibrato=14
+# Bar 8
+8.1.0      5 2  d 0    2.04375 0.95
+8.3.42     4 1  d 0    3     0.62
+8.6.42     4 4  d 0    0.95625 0.80

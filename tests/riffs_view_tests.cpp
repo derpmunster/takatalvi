@@ -662,7 +662,9 @@ TEST ("views", "a riff as tab: every note on its string and in its bar, and noth
             CHECK (staff.signs().size() == moments);
             for (const auto& s : staff.signs())
                 if (s.word.isNotEmpty()) { words.push_back (s.wordArea); wrong += s.wordArea.getRight() > static_cast<float> (w); }
-            CHECK (wrong == 0 && overlapsOf (numbers) == 0 && overlapsOf (words) == 0);
+            const bool clear = wrong == 0 && overlapsOf (numbers) == 0 && overlapsOf (words) == 0;
+            if (! clear) std::cout << "    " << r.name << ", " << w << " x " << h << ": " << wrong << " wrong, on top of each other: " << overlapsOf (numbers) << " numbers, " << overlapsOf (words) << " words\n";
+            CHECK (clear);
         }
     std::cout << "    " << riffs.size() << " riffs in four sizes, " << lines << " lines of bars, " << carried << " notes held over the end of one\n";
     CHECK (carried > 0);

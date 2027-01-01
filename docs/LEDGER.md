@@ -16,7 +16,7 @@ History, never required reading. Each entry holds for its day: "nobody has heard
 | The owner on sounds, preset by preset | the first round, then rounds two, three and four |
 | Bends, slides, vibratos of real players; mud | round three |
 | Riffs sent to the piano roll | riffs in FL Studio's piano roll |
-| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, the second and third batch, how far solos reach, and rounds five to eight |
+| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, batches two to four, how solos move, and rounds five to nine |
 
 ## 2026-12-29: first real chain (seed 1, 48 kHz, defaults), measured only
 
@@ -347,3 +347,22 @@ How far the solos reach, by `tools/riffs/solo_reach.py`. Reach: semitones betwee
 So the owner heard right: every solo lay within about an octave and moved by steps. New solos are measured with the script first. The older ones were marked good and stay.
 
 Riffs: Hanki (Tunturi), Uhku (Kelo), Jyry (Jääsaha), Kaiku (Rakka), Nuoska (Mursu), Ukkonen (Palo), Viiru (Vaara), Pohja (Järkäle). Guitar alone against the mix: -2.2 to -3.6 LU, as in the batches before. Most alike: Jännite and Jyry, 0.33, for their even eighths; in melody 0.04. **Not heard yet.**
+
+### Listening page, round eight (2027-01-02)
+
+Good, without words: Kaarre (the new one), Hauras, Ukkonen, Uhku, Jyry, Kaiku, Viiru, Hanki, Pohja. No mark: Nuoska. Needs tuning: Liekki, "sounds too cacophonic and machine-like".
+
+### The fourth batch (2027-01-02), round nine of the page
+
+Why Liekki was cacophonic, by `tools/riffs/solo_reach.py`. It was not the harmony: only 6% of its time lay a semitone, a major seventh or a tritone from the riff, less than in Kaarre (11%) and Kipinä (18%), both good. It jumped too often for its tempo, and four bars repeated one rhythm.
+
+| Solo | Strokes | Reach | Leaps | Leaps a second | Slurs | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| Liekki, before | 93 | 37 | 35% | 0.99 | 26% | too cacophonic |
+| Hauras | 28 | 26 | 56% | 0.59 | 14% | good |
+| Kaarre | 37 | 36 | 22% | 0.28 | 30% | good |
+| Liekki, now | 56 | 34 | 5% | 0.09 | 52% | not heard yet |
+| Utu, new, over Kajo | 27 | 27 | 19% | 0.27 | 37% | not heard yet |
+| Kynsi, new, over Ruoska | 66 | 30 | 11% | 0.28 | 36% | not heard yet |
+
+Riffs: Puuska (Jääsaha), Kohva (Vaara), Kide (Kuura), Valkea (Hautakivi), Ruoska (Pakkasyö), Sohjo (Suo), Kajo (Tunturi), Kuilu (Sulatto). Puuska, Kide and Sohjo are at home on F#, Valkea on E, Kajo on B: until now all but Viima and Naulain were on C#. Guitar alone against the mix: -2.1 to -3.3 LU. Most alike: Ahtojää and Sohjo, 0.36, for their shared swing; in melody 0.10. **Not heard yet.**

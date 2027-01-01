@@ -140,6 +140,42 @@ RIFFS = {
    'Po0:8!~14 Po6:8~14', 'Po5:8!~14 Po3:8~14', 'Po0:8!~14 Po8:8~14', 'Po7:6! r:4 o3:2 o1:4_~25'],
   ['o5/2:12! h5/2:4', 'o5/2:16!', 'o4/5:16!~16', 'o4/3:16!~16', 'o5/2:8! o5/8:8~16', 'o5/7:8!~16 o5/5:8~16', 'o5/2:8! o4/5:8~16', 'o4/4:6! r:4 o5/5:2 o5/3:4_'],
   {'a': 'K 0 10 | S 8 | C 0 | H 4 12', 'b': 'K 0 6 8 | S 4 12 | C 0 8', 'z': 'K 0 | S 8 10 12 | C 0'}, 'aaaabbbz'),
+# The fourth batch: half of it is at home on other notes than C#
+'puuska': ('Puuska', 'gust', 'The fastest beat there is, and chords that hardly move. The idea: each chord is blown full for a whole bar and stops for a breath, and then the tune rises out of it', 200, (4, 4), 'F#1',
+  ['Do8/0:2!*7 r:2', 'Do8/8:2!*7 r:2', 'Do8/3:2!*7 r:2', 'Do8/7:2!*4 Do8/5:2*3 r:2', 'o6/2:2!*4 o6/5:2*3 r:2', 'o6/10:2!*4 o6/9:2*3 r:2', 'o6/7:2!*4 o6/5:2*3 r:2', 'o6/4:2!*4 Do8/3:4 Do8/1:4'], None,
+  {'a': 'K 0 4 8 12 | S 2 6 10 14 | H 0 4 8 12', 'b': 'K 0 2 4 6 8 10 12 14 | S 4 12 | C 0 8', 'z': 'K 0 2 4 6 8 12 | S 4 10 14 | C 0 8'}, 'aaaabbbz'),
+'kohva': ('Kohva', 'rotten ice', 'Eleven eighths. The idea: two bars of walking that look safe, and the last step is always half a foot too long', 138, (11, 8), 'C#1',
+  ['m0:2!*2 o3:4 m0:2*2 o1:4 Do8/3:6', 'm0:2!*2 o3:4 m0:2*2 o5:4 Do8/2:6', 'm0:2!*2 o3:4 m0:2*2 o1:4 Do8/5:6', 'Po1:8!~14 Po3:8~14 Po0:6~14',
+   'o8/2:4! o8/3:4 o8/5:4 o8/7:4^ o8/3:6~20', 'o8/2:4! o8/3:4 o8/7:4 o8/8:4^ o8/7:6_~20', 'Po8/2:8!~14 Po8/3:8~14 Po8/5:6', 'm0:2!*2 r:4 m0:2*2 r:4 o3:4 o1:2_'], None,
+  {'a': 'K 0 2 8 10 16 | S 4 12 | H 0 4 8 12 16 20', 'b': 'K 0 8 | S 4 12 16 | C 0 8', 'z': 'K 0 2 8 10 | S 4 12 16 20 | C 0'}, 'aaabbbbz'),
+'kide': ('Kide', 'crystal', 'Broken chords in six eighths, for a clean guitar. The idea: open strings ring through every chord, and the top note walks down a stair', 120, (6, 8), 'F#1',
+  ['o8/0:12! | r:2 o6/2:10 | r:4 o5/4:8 | r:6 o3/2:6 | r:8 o4/4:4 | r:10 o2/2:2', 'o7/3:12! | r:2 o6/2:10 | r:4 o5/0:8 | r:6 o3/2:6 | r:8 o4/0:4 | r:10 o2/3:2',
+   'o8/3:12! | r:2 o6/0:10 | r:4 o5/4:8 | r:6 o3/2:6 | r:8 o4/2:4 | r:10 o2/5:2', 'o6/0:12! | r:2 o5/2:10 | r:4 o4/2:8 | r:6 o2/0:6 | r:8 o3/1:4 | r:10 o1/0:2',
+   'o8/0:12! | r:2 o5/4:10 | r:4 o4/4:8 | r:6 o1/5:6~20 | r:8 o3/2:4 | r:10 o2/2:2', 'o7/3:12! | r:2 o5/0:10 | r:4 o4/0:8 | r:6 o1/2:6~20 | r:8 o3/2:4 | r:10 o2/3:2',
+   'o7/0:12! | r:2 o5/2:10 | r:4 o4/4:8 | r:6 o1/2:6 | r:8 o2/3:4 | r:10 o3/4:2', 'o7/2:10! o8/2:2 | r:2 o5/4:8 | r:4 o4/3:6 | r:6 o3/1:4'],
+  ['o4/2:12!~14', 'o5/3:12!', 'o4/5:12!~14', 'o5/5:12!', 'o4/2:12!~14', 'o5/3:12!', 'o4/7:12!~14', 'o5/2:4! o4/1:6 o4/4:2'],
+  {'a': 'K 0 | S 6 | H 0 2 4 6 8 10', 'b': 'K 0 10 | S 6 | H 0 2 4 6 8', 'z': 'K 0 | S 6 10 | H 0 2 4'}, 'aaabaabz'),
+'valkea': ('Valkea', 'white fire', 'Old-school metal on the middle strings. The idea: a pedal that never stops and a chord that always comes one stroke too early', 132, (4, 4), 'E2',
+  ['m6/0:2!*3 Do6/3:2 m6/0:2*2 Do6/5:4', 'm6/0:2!*3 Do6/3:2 m6/0:2*2 Do6/2:4', 'm6/0:2!*3 Do6/3:2 m6/0:2*2 Do6/7:4', 'Do6/8:4! Do6/7:4 Do6/5:4 Do6/2:4',
+   'Do6/0:6! Do6/8:6 Do6/7:4', 'Do6/5:6! Do6/3:6 Do6/2:4', 'Do6/0:6! Do6/8:6 Do6/10:4', 'o5/2:2! o5/0:2_ o6/3:2 o6/2:2_ Do6/3:4 Do6/2:4'], None,
+  {'a': 'K 0 6 8 | S 4 12 | H 0 2 4 6 8 10 12 14', 'b': 'K 0 6 8 10 | S 4 12 | C 0 6 | H 8 12', 'z': 'K 0 8 | S 4 12 14 | C 8'}, 'aaazbbbz'),
+'ruoska': ('Ruoska', 'whip', 'Short runs on the lowest string and a crack at the end of each. The idea: the run is always the same, the crack never lands on the same chord, and then the arm has to come back', 152, (4, 4), 'C#1',
+  ['m0:1!*6 Do8/3:3 r:1 m0:1*4 o1:2', 'm0:1!*6 Do8/5:3 r:1 m0:1*4 o3:2', 'm0:1!*6 Do8/3:3 r:1 m0:1*4 o6:2', 'o8/8:2! o8/7:2_ o8/3:2 o8/2:2_ Po0:4 r:4',
+   'Po0:2! r:2 m0:1*4 Po1:2 r:2 m0:1*4', 'Po3:2! r:2 m0:1*4 Po6:2 r:2 m0:1*4', 'Po5:2! r:2 m0:1*4 Po3:2 r:2 m0:1*4', 'm0:1!*8 r:4 o3:2 o1:2_'], None,
+  {'a': 'K 0 1 2 3 4 5 10 11 12 13 | S 6 14 | H 0 4 8 12', 'b': 'K 0 4 5 6 7 8 12 13 14 15 | S 2 10 | C 0 8', 'y': 'K 0 2 4 6 8 | S 4 12 14 | C 0 8', 'z': 'K 0 1 2 3 4 5 6 7 | S 8 12 14 | C 0'}, 'aaaybbbz'),
+'sohjo': ('Sohjo', 'slush', 'Fuzz that wades in twelve eighths. The idea: every step sinks in and has to be pulled out again, and halfway the line climbs out and looks around', 96, (12, 8), 'F#1',
+  ['Po8/0:6! o8/3:4 o8/0:2 o8/5:4 o8/6:2^ o8/5:4_ o8/3:2', 'Po8/0:6! o8/3:4 o8/0:2 Po8/1:8~14 r:4', 'Po8/0:6! o8/3:4 o8/0:2 o8/7:4 o8/8:2^ o8/7:4_ o8/5:2', 'Po8/3:6! Po8/5:6 Po8/6:8~14 r:4',
+   'Po8/0:12!~14 o6/5:4~30 o6/4:2 o6/2:6~25', 'Po8/1:12!~14 o6/3:4~30 o6/5:2 o6/7:6~25', 'Po8/0:12!~14 o6/9:4~30 o6/7:2_ o6/5:6~25', 'Po8/6:6! Po8/5:6 Po8/3:6 r:2 o8/3:2 o8/1:2_'], None,
+  {'a': 'K 0 10 12 | S 6 18 | H 0 4 6 10 12 16 18 22', 'b': 'K 0 12 16 | S 6 18 | C 0 | H 6 10 12 18 22', 'z': 'K 0 6 12 | S 6 18 20 22 | C 0 6'}, 'aaazbbbz'),
+'kajo': ('Kajo', 'glimmer', 'Wide chords with a light in them. The idea: the same two high notes shine through four chords, until the riff starts to walk towards them', 104, (4, 4), 'B1',
+  ['Po7/0:16!~14 | r:6 o4/4:4~20 | r:10 o3/4:6~25', 'Do7/3:16!~14 | r:6 o4/4:4~20 | r:10 o3/2:6~25', 'Po8/1:16!~14 | r:6 o4/5:4~20 | r:10 o3/4:6~25', 'Do8/3:16!~14 | r:6 o4/2:4~20 | r:10 o3/2:6~25',
+   'Do7/0:2!*4 Do7/3:2*4', 'Do7/5:2!*4 Do7/3:2*4', 'Do7/0:2!*4 Do7/8:2*4', 'Do7/7:4! Do7/5:4 Do7/3:4 Do7/2:4'],
+  ['o4/7:16!~14', 'o5/3:16!~14', 'o4/3:16!~14', 'o4/5:16!~14', 'o4/7:2! h4/7:2*3 o5/3:2 h5/3:2*3', 'o5/5:2! h5/5:2*3 o5/3:2 h5/3:2*3', 'o4/7:2! h4/7:2*3 o4/3:2 h4/3:2*3', 'o4/2:4! o5/5:4 o5/3:4 o3/4:4'],
+  {'a': 'K 0 6 | S 8 | C 0 | H 4 8 12', 'b': 'K 0 2 6 8 10 | S 4 12 | H 0 2 4 6 8 10 12 14', 'z': 'K 0 4 8 | S 4 8 12 14 | C 0'}, 'aaaabbbz'),
+'kuilu': ('Kuilu', 'chasm', 'A breakdown with nothing under the feet. The idea: a blow, a long drop in silence, and the second half answers with an octave that falls', 88, (4, 4), 'C#1',
+  ['Po0:4!~14 r:2 m0:1 m0:1 Po0:2 r:6', 'Po0:4!~14 r:2 m0:1 m0:1 Po1:2 r:2 o8:2 o7:2_', 'Po0:4!~14 r:2 m0:1 m0:1 Po0:2 r:2 m0:1 m0:1 Po3:2', 'Po6:6!~14 r:2 Po5:6~14 r:2',
+   'm0:3! m0:3 m0:2 o12:4~30 o0:4', 'm0:3! m0:3 m0:2 o8/10:4~30 o0:4', 'm0:3! m0:3 m0:2 o13:2 o12:2_ o0:4', 'Po0:4! r:8 o3:2 o1:2_'], None,
+  {'a': 'K 0 6 7 8 | S 12 | C 0', 'b': 'K 0 6 7 8 14 | S 12 | C 0 8', 'c': 'K 0 3 6 12 | S 8 | C 0 12', 'z': 'K 0 | S 8 12 14 | C 0'}, 'ababcccz'),
 }
 
 SOLOS = {
@@ -159,14 +195,22 @@ SOLOS = {
    'o1/9:1! o1/9:1 o1/9:1 o1/9:1 o1/12:4~40 o1/9:1! o1/9:1 o1/9:1 o1/9:1 o1/12:4+200~40', 'o1/14:6!~45 o1/12:2_ o1/10:4~40 o1/9:4_~40', 'o1/9:1! o1/9:1 o1/9:1 o1/9:1 o1/12:4~40 o1/14:2 o1/15:2^ o1/14:4_~40', 'o1/10:4!~40 o1/9:4_~40 o2/10:6~45 r:2',
    'r:2 o1/16:2! o1/14:1_ o1/12:1_ o2/14:2 o1/12:2 o1/16:6>~45', 'o1/16:2! o1/17:1^ o1/16:1_ o1/14:4_~40 o1/15:4^~40 o1/14:4_~40', 'r:2 o1/16:2! o1/17:2^ o1/19:4+200~40 o1/17:2 o1/16:4_~40', 'o1/17:4!~40 o1/16:4_~40 o2/17:4~40 o2/19:4~40',
    'o1/21:2! o1/21:1 o1/21:1 o1/19:2_ o1/21:6^~45 o1/16:4~40', 'o1/17:2! o1/16:2_ o1/14:2_ o1/12:2_ o1/14:4^~40 o1/16:4^~40', 'o1/16:1! o1/16:1 o1/16:1 o1/16:1 o1/17:4~40 o1/19:1! o1/19:1 o1/19:1 o1/19:1 o1/21:4~45', 'o1/22:4!~40 o1/21:12_~60%']),
-'liekki': ('Liekki', 'flame', 'A proud solo over Ukkonen, played twice through. The idea: wide steps. It walks through the chords instead of along a scale, and jumps from the low strings to the high ones', 120,
-  ['r:8 o3/6:2! o2/5:2 o1/4:2 o1/9:2>', 'o1/12:6!~45 o1/9:2_ o2/10:2 o3/9:2 o3/6:4_~40', 'r:4 o4/4:1! o3/4:1 o2/3:1 o2/7:1> o1/7:4~40 o1/10:4^~40', 'o1/9:4!~45 o1/16:4!>~50 r:2 o2/14:2 o2/17:4^~45',
-   'o5/4:2! o5/4:1 r:1 o3/6:4~40 o5/4:2! o5/4:1 r:1 o2/5:4~40', 'o5/7:2! o5/7:1 r:1 o2/10:4>~40 o4/9:2! o4/9:1 r:1 o1/14:4>~45', 'o4/11:1! o3/9:1 o2/9:1 o1/9:1 o1/12:4^~45 o4/11:1! o3/11:1 o2/10:1 o1/9:1 o1/12:4!+200~45', 'o1/17:4!~45 o1/12:4~45 o2/13:4~45 o2/16:4^~45',
-   'o1/21:6!~50 o1/16:2_ o2/17:2 o3/18:2 o3/13:4_~45', 'r:2 o3/14:2! o2/14:2 o1/12:2 o1/17:4^~45 o1/21:4^~45', 'o1/19:3!~40 o1/22:1^ o1/19:4_~40 o2/15:4~40 o3/11:4~40', 'o3/13:2! o2/14:2 o1/16:2 o2/14:2 o1/19:2 o2/14:2 o1/21:4~50',
-   'o4/6:2! o4/6:1 r:1 o1/9:4~45 o4/6:2! o4/6:1 r:1 o1/12:4>~45', 'o4/7:2! o4/7:1 r:1 o1/17:4>~45 o4/9:2! o4/9:1 r:1 o1/19:4>~45', 'o4/18:1! o3/18:1 o2/17:1 o1/16:1 o1/17:4^~45 o4/16:1! o3/18:1 o2/19:1 o1/17:1 o1/19:4!+200~50', 'o1/22:4!~45 o1/17:4_~45 o1/16:4_~45 o1/14:4_~60%']),
+'liekki': ('Liekki', 'flame', 'A proud, singing solo over Ukkonen, played twice through. The idea: three steps up to a long note, and a breath. It keeps still where the riff has its tune, and burns an octave higher the second time', 120,
+  ['r:8 o5/7:2! o5/9:2^ o5/11:4>~45', 'o2/10:10!~50 o2/9:2_ o2/10:2^ o2/12:2^', 'o2/7:8!~45 r:2 o2/10:2 o2/12:2^ o2/15:2>', 'o2/14:10!~50 r:2 o2/12:2 o2/14:2^',
+   'o1/12:6!~50 o1/9:2_ o2/12:8~45', 'r:2 o2/10:2 o1/9:2 o1/12:4^~45 o1/14:6^~50', 'o1/16:8!~50 o1/14:4_~40 o2/14:4~40', 'o2/15:4!~40 o2/14:4_~40 o2/13:4_~40 o2/16:4>~45',
+   'r:4 o1/12:2! o1/14:2^ o1/16:8>~50', 'o1/17:10!~55 o1/16:2_ o1/17:2^ o1/19:2^', 'o1/14:6!~45 r:2 o1/17:2 o1/19:2^ o1/22:4>~50', 'o1/21:10!~55 r:2 o2/17:2 o1/16:2',
+   'o1/19:4!+200~50 o1/16:4~40 o1/12:6_~45 r:2', 'r:2 o2/14:2! o1/12:2 o1/17:4>~45 o1/19:6^~50', 'o1/21:8!~55 o1/17:4_~45 o2/19:4~45', 'o1/22:4!~45 o1/21:4_~45 o1/20:4_~45 o1/19:4_~60%']),
 'hauras': ('Hauras', 'fragile', 'A quiet solo over Tykky. The idea: few notes, far apart, each one a sixth, an octave or more from the last, and the major third at the end', 76,
   ['r:4 o3/9:2? o1/12:8~45 r:2', 'o1/9:4~40 o3/6:4?~40 r:2 o2/10:2 o1/17:4>~45', 'o1/14:6~45 o2/10:2 o4/11:4?~40 r:4', 'r:2 o4/9:2? o3/12:2 o2/12:2 o1/15:6!~50 o1/14:2_',
    'o1/16:8~50 o2/14:2 o3/13:2 o4/14:4?~40', 'r:4 o1/12:4?~40 o1/21:8!>~50', 'o1/19:4~45 o2/15:4~40 o3/11:2? o4/9:2? o2/12:4+200~45', 'o2/13:6!~50 o1/11:2 o1/16:8>~60%']),
+'utu': ('Utu', 'mist', 'A wide, hopeful solo over Kajo. The idea: it rises from the middle of the neck to the top in one breath of eight bars, and only then looks down', 104,
+  ['r:4 o3/11:4?~40 o2/12:8>~45', 'o2/10:8!~45 o3/11:4~40 o3/7:4~40', 'r:2 o4/9:2 o3/12:4~40 o1/10:8!~50', 'o1/9:6!~45 o1/12:2^ o2/10:8~45',
+   'o1/14:6!~50 o1/10:2_ o1/12:2^ o1/14:2^ o1/17:4>~45', 'o1/19:8!~50 o1/17:4_~45 o1/14:4~45', 'o1/22:6!~55 o1/19:2_ o1/15:4~45 o2/15:4~45', 'o2/14:4!~45 o2/12:4_~45 o3/11:4~45 o3/9:4_~60%']),
+'kynsi': ('Kynsi', 'claw', 'A biting solo over Ruoska, played twice through. The idea: one bent note scratched three times; then it strikes only where the riff leaves a hole, and both fall down the same stairs', 152,
+  ['r:8 o2/12:2!+200 o2/12:2+200 o2/12:4+200~50', 'o2/10:2! o2/9:2_ o3/11:4~45 r:4 o3/9:2 o3/11:2^', 'o2/9:4!~45 r:2 o1/9:1 o1/12:1^ o1/9:2_ o2/12:2 o2/9:4_~45', 'o1/10:2! o1/9:2_ o2/10:2 o2/9:2_ o3/6:8>~55',
+   'r:2 o1/9:2! o1/12:4^~45 r:2 o1/10:2 o1/14:4^~45', 'r:2 o1/16:2! o1/12:4_~45 r:2 o1/15:2 o1/19:4^~50', 'r:2 o1/17:2! o1/14:4_~45 r:2 o1/12:2 o2/12:4~45', 'o2/14:8!~50 r:4 o4/6:2 o4/9:2^',
+   'o4/11:6!~50 r:2 o3/9:2 o3/11:2^ o2/9:4~45', 'o1/7:6!~45 o1/9:2> o1/10:2^ o1/9:2_ o2/9:4~45', 'r:6 o1/9:1! o1/12:1^ o1/9:2_ o1/12:2 o1/16:4>~50', 'o1/22:2! o1/21:2_ o1/17:2_ o1/16:2_ o2/14:8~55',
+   'o1/21:2! r:2 o1/16:4~45 o1/22:2 r:2 o1/17:4~45', 'o1/19:2! r:2 o1/16:4~45 o1/15:2 r:2 o2/12:4~45', 'o1/14:2! r:2 o1/17:4~45 o1/12:2 r:2 o1/16:4~45', 'o1/21:12!~60% r:4']),
 }
 
 # How a hand plays them: how far its force varies, how late each sixteenth of a beat lies (ms; six of them where a beat is three eighths), and how far its time wanders (ms).
@@ -176,8 +220,10 @@ FEEL = {'laukka': (1.0, (0, 0, 5, 3), 2.5), 'jaanmurtaja': (1.0, (0, 14, 6, 16),
         'railo': (1.0, (0, 6, 3, 8), 2.5), 'ahtojaa': (1.1, (0, 4, 8, 10, 14, 8), 5), 'tuisku': (1.0, (0, 0, 3, 0), 2.5), 'halla': (1.1, (0, 10, 8, 12), 6), 'lohkare': (1.0, (0, 14, 16, 16), 9),
         'hyrsky': (1.1, (0, 4, 6, 6), 3.5), 'jannite': (0.6, (0, 3, 2, 3), 2), 'tykky': (1.1, (0, 8, 10, 8), 8), 'kaarre': (1.1, (14, 20, 24, 20), 10), 'kipina': (1.0, (6, 8, 8, 7), 3),
         'hanki': (1.1, (0, 8, 6, 10), 4), 'uhku': (1.2, (0, 16, 8, 20), 5), 'jyry': (1.0, (0, 0, 3, 0), 2.5), 'kaiku': (1.2, (0, 10, 6, 12), 4), 'nuoska': (1.0, (0, 10, 10, 12), 6),
-        'ukkonen': (1.0, (0, 5, 4, 6), 3.5), 'viiru': (1.1, (0, 4, 4, 6), 3), 'pohja': (1.0, (0, 14, 18, 16), 11), 'liekki': (1.2, (6, 10, 12, 8), 6), 'hauras': (1.3, (16, 22, 26, 22), 12)}
-OVER = {'kaiho': 'syvanne', 'viilto': 'laukka', 'kaarre': 'lohkare', 'kipina': 'tuisku', 'liekki': 'ukkonen', 'hauras': 'tykky'}  # the riff that is played under each solo
+        'ukkonen': (1.0, (0, 5, 4, 6), 3.5), 'viiru': (1.1, (0, 4, 4, 6), 3), 'pohja': (1.0, (0, 14, 18, 16), 11), 'liekki': (1.2, (12, 18, 22, 16), 10), 'hauras': (1.3, (16, 22, 26, 22), 12),
+        'puuska': (1.0, (0, 0, 2, 0), 2), 'kohva': (1.1, (0, 5, 6, 6), 4), 'kide': (1.2, (0, 6, 8, 10, 12, 8), 7), 'valkea': (1.0, (0, 4, 5, 6), 3.5), 'ruoska': (1.0, (0, 0, 2, 0), 2),
+        'sohjo': (1.1, (0, 8, 14, 16, 20, 12), 8), 'kajo': (1.1, (0, 8, 8, 10), 6), 'kuilu': (1.0, (0, 12, 8, 14), 5), 'utu': (1.2, (14, 20, 24, 18), 11), 'kynsi': (1.2, (6, 12, 14, 10), 7)}
+OVER = {'kaiho': 'syvanne', 'viilto': 'laukka', 'kaarre': 'lohkare', 'kipina': 'tuisku', 'liekki': 'ukkonen', 'hauras': 'tykky', 'utu': 'kajo', 'kynsi': 'ruoska'}  # the riff that is played under each solo
 
 
 TOKEN = re.compile(P.TOKEN.pattern.replace("[!'", "[!?'"))  # and ? for a soft stroke
@@ -352,8 +398,8 @@ def main():
         # The solo's own bass line is the riff's, as often as the riff goes round under the solo.
         under_it = [x.split('\n') for x in re.split(r'# Bar \d+\n', (ROOT / 'content/bass' / f'{OVER[file]}.riff').read_text())[1:]]
         long = [[re.sub(r'^\d+', str(no), x) for x in under_it[(no - 1) % len(under_it)] if x] for no in range(1, len(bars) + 1)]
-        write('chords', f'{file}-bass', head(f'The bass under {name}: the one of {RIFFS[OVER[file]][0]}. Original.', f'{name} bass', 'bass', bpm, (4, 4), len(bars), 'C#1'), long)
-        write('solos', file, head(f'{name}, "{english}". {about}. Original.', name, 'solo', bpm, (4, 4), len(bars), 'C#1'), lifted(bar_lines(notes, bpm, (4, 4), luck, feel, lateness(notes, feel, bpm, (4, 4), len(bars), luck), 'solo', len(bars)), bpm, (4, 4)))
+        write('chords', f'{file}-bass', head(f'The bass under {name}: the one of {RIFFS[OVER[file]][0]}. Original.', f'{name} bass', 'bass', bpm, (4, 4), len(bars), RIFFS[OVER[file]][5]), long)
+        write('solos', file, head(f'{name}, "{english}". {about}. Original.', name, 'solo', bpm, (4, 4), len(bars), RIFFS[OVER[file]][5]), lifted(bar_lines(notes, bpm, (4, 4), luck, feel, lateness(notes, feel, bpm, (4, 4), len(bars), luck), 'solo', len(bars)), bpm, (4, 4)))
 
 
 if __name__ == '__main__': main()

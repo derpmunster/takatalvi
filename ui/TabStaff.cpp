@@ -95,6 +95,9 @@ bool TabStaff::fits (int bars) const
         auto*& mine = last[static_cast<std::size_t> (e.string)];
         if (mine != nullptr && (e.start - mine->start) * perBeat < static_cast<double> ((numberWidth (fretText (*mine)) + numberWidth (fretText (e))) * 0.5f + 5)) return false;
         mine = &e;
+        // The last number in a line of bars, if it comes late there, has to stay inside the view.
+        const double line = static_cast<double> (bars * riff_->beatsPerBar), rest = line - std::fmod (e.start + 1e-9, line);
+        if (rest * perBeat < static_cast<double> (beforeBeat - 2 + numberWidth (fretText (e)) * 0.5f + 1.5f)) return false;
     }
     return true;
 }

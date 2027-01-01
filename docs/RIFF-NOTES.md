@@ -95,6 +95,23 @@ on 2027-01-02: one arc over three octaves, because the owner wanted solos that r
 | Pohja ("the bottom") | 56 bpm, the slowest | The chord lies there, and one note above it looks up and sinks back |
 
 Solos: Liekki ("flame"), through the chords in wide steps, over Ukkonen played twice; and Hauras ("fragile"), few notes far apart, over Tykky.
+Liekki was written again the same day: fewer leaps, phrases that breathe, still where the riff has its tune.
+
+## The fourth batch (2027-01-02)
+
+| Riff | Feel | Idea |
+| --- | --- | --- |
+| Puuska ("gust") | 200 bpm, blast beat, F# | Each chord is blown full for a bar; then the tune rises out of it |
+| Kohva ("rotten ice") | 11/8, 138 bpm | Walking that looks safe, and a last step that is half a foot too long |
+| Kide ("crystal") | 6/8, clean, F# | Open strings ring through every chord |
+| Valkea ("white fire") | 132 bpm, old school, E | A pedal that never stops; the chord comes one stroke too early |
+| Ruoska ("whip") | 152 bpm | The run is always the same, the crack never lands on the same chord |
+| Sohjo ("slush") | 12/8, 96 quarters a minute, fuzz, F# | Every step sinks in; halfway the line climbs out and looks around |
+| Kajo ("glimmer") | 104 bpm, wide chords, B | Two high notes shine through four chords, until the riff walks towards them |
+| Kuilu ("chasm") | 88 bpm, breakdown | A blow, a long drop in silence, then octaves that fall |
+
+Solos: Utu ("mist"), one rise from the middle of the neck to the top, over Kajo; and Kynsi ("claw"), in the holes of Ruoska, played twice.
+A whole riff stays at fret 13 or below, or it has no room in the highest keys: Kuilu first had fret 15, and a test turned it down.
 
 ## Drum files
 

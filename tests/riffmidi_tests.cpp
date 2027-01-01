@@ -49,7 +49,8 @@ Riff textRiff (const std::string& events, const std::string& header = "meter: 4/
 const char* const kRiffs[] { "riffs/murtuma", "riffs/kiskot", "riffs/routanousu",
                              "riffs/laukka", "riffs/jaanmurtaja", "riffs/nietos", "riffs/pyry", "riffs/vino", "riffs/syvanne", "riffs/naulain", "riffs/viima",
                              "riffs/railo", "riffs/ahtojaa", "riffs/tuisku", "riffs/halla", "riffs/lohkare", "riffs/hyrsky", "riffs/jannite", "riffs/tykky",
-                             "riffs/hanki", "riffs/uhku", "riffs/jyry", "riffs/kaiku", "riffs/nuoska", "riffs/ukkonen", "riffs/viiru", "riffs/pohja" };
+                             "riffs/hanki", "riffs/uhku", "riffs/jyry", "riffs/kaiku", "riffs/nuoska", "riffs/ukkonen", "riffs/viiru", "riffs/pohja",
+                             "riffs/puuska", "riffs/kohva", "riffs/kide", "riffs/valkea", "riffs/ruoska", "riffs/sohjo", "riffs/kajo", "riffs/kuilu" };
 
 /** What the strings of one take got, and when each note ended. */
 struct Take final : PerformanceObserver

@@ -41,7 +41,8 @@ Riff textRiff (const std::string& header, const std::string& events)
 
 const char* const kRiffs[] = { "murtuma", "kiskot", "routanousu", "laukka", "jaanmurtaja", "nietos", "pyry", "vino", "syvanne", "naulain", "viima",
                                "railo", "ahtojaa", "tuisku", "halla", "lohkare", "hyrsky", "jannite", "tykky",
-                               "hanki", "uhku", "jyry", "kaiku", "nuoska", "ukkonen", "viiru", "pohja" };
+                               "hanki", "uhku", "jyry", "kaiku", "nuoska", "ukkonen", "viiru", "pohja",
+                               "puuska", "kohva", "kide", "valkea", "ruoska", "sohjo", "kajo", "kuilu" };
 
 struct Got
 {
