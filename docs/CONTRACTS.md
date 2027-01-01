@@ -70,7 +70,7 @@ Header `format`, `name`, `type: drums`, `meter`, `bars`; then `bar.beat.tick kic
 - 28 pedals: 14 types, two copies of each. A pedal stands on the guitar board, on the bass board, or on neither. A board holds up to 12.
 - Signal: pedals before the amp, then the built-in gate, amp and cabinet, then the pedals after it. On the bass board the bass rig stands in the amp's place. An empty board sounds exactly as it did before there were boards.
 - Pedals before the amp exist once per guitar take. Pedals after it exist once, in stereo, on the sum of both takes, so a delay or reverb can be wide. There `Context::clean` is the mean of the two takes' strings.
-- Every pedal has latency 0, so no order changes what the host is told.
+- Every pedal has latency 0, so no order changes what the host is told. The Engine adds up gate, amp, cabinet and master only: a pedal that reported a latency would be late without the host knowing.
 - Parameters: `ped_<type>_<copy>_<knob>`, `ped_<type>_<copy>_on`, and `ped_<type>_<copy>_mode` where there is a switch. All 28 exist from the start and are independent of the order. The order is not a parameter; it is saved with the project and the preset, and can be undone.
 - Preset text: `board: routa.1 pakkanen.1 | kaiku.1` and `bass_board: ...`. The bar is the amp. A line without a bar is an error unless it is empty.
 - A new order is built off the audio thread, swapped in and crossfaded. Echoes that are ringing do not break off.
@@ -84,7 +84,7 @@ Header `format`, `name`, `type: drums`, `meter`, `bars`; then `bar.beat.tick kic
 
 Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-render` on Murtuma with its bass gives the same samples as before.
 
-**Kinds.** `StringInstrument::setKind` changes the pickup or the bass hand from the next stroke. `makeGuitarAmp`, `makeBassRig` and the cabinet's model parameter are in `Models.h`. All amps are equally late, and so are both bass rigs. The Engine owns one of each kind per take and fades between two of them in 20 ms; the one that is not heard does not run. A new one starts from silence and runs unheard for the first 8 ms, with `Processor::hurry (true)`: whatever follows the level of the playing has to catch up in that time, or a ringing note counts as a fresh stroke. The Rig template asks every circuit for `hurry`.
+**Kinds.** `StringInstrument::setKind` changes the pickup or the bass hand from the next stroke. `makeGuitarAmp`, `makeBassRig` and the cabinet's model parameter are in `Models.h`. All amps are equally late, and so are both bass rigs. The Engine owns one of each kind per take and fades between two of them in 20 ms; the one that is not heard does not run. A new one starts from silence and runs unheard for the first 8 ms, with `Processor::hurry (true)`: whatever follows the level of the playing has to catch up in that time, or a ringing note counts as a fresh stroke. The 8 ms are part of the 20, so the unheard time has to stay shorter than the whole change: the fade is what is left. The Rig template asks every circuit for `hurry`.
 
 **Machine layer** (`MachineLayer`). One per guitar take, with that take's strokes, releases, bends and tuning. Its output is added to the take's strings before the gate. `Context::clean` stays the strings alone.
 
@@ -154,7 +154,7 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 - The user's own are files of the same kind in `Documents/<plugin>/Presets`, read when the list opens.
 - The bar at the top has the name and the arrows, `PresetsView` the list. The macros are on the Play view, or on the effect's Mix.
 
-**A new factory preset** goes in `content/presets/instrument/` and has to pass `tools/presets/check_presets.py`: -12.7 LUFS within 0.5, at most -1 dBTP, at least 3.0 unlike each other one of its group, and each macro moves the sound by at least 1.0 from end to end without changing the loudness by more than 8 LU. It plays the riffs in `tools/presets/riffs/`, which are for measuring only.
+**A new factory preset** goes in `content/presets/instrument/` and has to pass `tools/presets/check_presets.py`; its limits are in [playbooks/presets.md](playbooks/presets.md). It plays the riffs in `tools/presets/riffs/`, which are for measuring only.
 
 **A riff as MIDI** (`RiffMidi.h`). Guitar and bass are two files of one track each. Played back into the instrument, pitches, techniques and places are those of the riff player. Notes cannot say: the string, where a pitch lies on several; the direction of a stroke; a palm mute together with a technique; two techniques in one chord. Natural harmonics go out as plain notes at the pitch that sounds.
 

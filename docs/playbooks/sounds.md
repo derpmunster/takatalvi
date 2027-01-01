@@ -43,6 +43,8 @@ An approved sound that changes only a little is still changed: tell the owner.
 | `cpu` after any of the three | load in blocks of 128 |
 | `tools/bench/techniques.sh levels`, or `cost` | pickups, hands and techniques |
 
+**The section `cabinets` of `tools/tone/run.sh proof` names the wrong boxes.** It was written for three and chooses by halves: "open two" is Boxy, "small and boxy" is Fifteens; Open two and Old four are missing. Until the script is mended, compare cabinets with `--set 0 cab_model N`.
+
 They build into `/tmp`, the last one into a `build/` that CMake has configured, and need `g++`, `make`, CMake and Ninja; `proof` also numpy and scipy. `tools/bench/notes.sh table` gives levels, decays and brightness of single notes. `tools/bench/run.sh` belongs to the first study of the strings and wants recordings that are not in the repository.
 
 ## Load

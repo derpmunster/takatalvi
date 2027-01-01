@@ -16,6 +16,7 @@ The owner is GitHub `derpmunster`. What is done, what is open and which branch i
 | Add an amp or a cabinet | [docs/playbooks/amps-and-cabinets.md](docs/playbooks/amps-and-cabinets.md) |
 | Add a pedal, or a knob or mode of one | [docs/playbooks/pedals.md](docs/playbooks/pedals.md) |
 | Add a parameter, a pickup, a bass hand, a technique or another list entry | [docs/playbooks/parameters.md](docs/playbooks/parameters.md) |
+| Change a default, rename an ID | [docs/playbooks/defaults-and-ids.md](docs/playbooks/defaults-and-ids.md) |
 | Add or change a preset | [docs/playbooks/presets.md](docs/playbooks/presets.md) |
 | Add a riff, lick, solo or pattern; change the riff format | [docs/playbooks/riffs.md](docs/playbooks/riffs.md) |
 | Change the window: a control, a view, the look | [docs/playbooks/window.md](docs/playbooks/window.md) |

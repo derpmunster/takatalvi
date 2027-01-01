@@ -25,8 +25,9 @@ A new file is named in `ui/CMakeLists.txt`; nothing there is found by itself.
 - Everything runs on the window's thread. What the hand does goes to the sound through `plugins/WindowHands.h`, never straight to the engine.
 - Draw in the window's own units, 1180 wide; `Window::resized` zooms. Draw again only what changed: `playview` test "at most 60 pictures a second".
 - A control tells the host in one gesture (begin, value, end) and shows what the host changes. `Knob` and `Choice` do both.
+- An open window has to follow a project that is loaded. Parameters come through their attachments. Everything else: `load` of the class in `plugins/` calls `sendChangeMessage`, and the view is a `juce::ChangeListener` of it and reads everything again in `changeListenerCallback`. New state without that message shows the old project.
 - It can be reached with the keyboard and has a title for a screen reader. `ui`, `views` and `playview` test it for what is there; add yours.
-- What a person set up (size, view, lightning, macros or hands) is kept in static variables while the host runs, and nowhere on disk. Whether some of it should be kept is open ([STATUS](../STATUS.md)).
+- What a person set up (size, view, lightning, macros or hands) is kept in static variables (`ui/Window.cpp`, `ui/PlayView.cpp`) while the host runs, and nowhere on disk. All instances in one host share them: the next window that opens takes what was set last, and a window that is open does not follow. Nothing that belongs to a project goes there. Whether some of it should be kept is open ([STATUS](../STATUS.md)).
 - Text is US English. No test reads the window's own words; the one in `text` sees names and hints of parameters and pedals only.
 
 **Check:** `ui`, `views` for both plugins and `playview`. Look at pictures at all sizes: `TKT_UI_PICTURES=/tmp/looks` ([build-and-test](build-and-test.md#tests)). Inside FL Studio's window: `tools/wine/run.sh`, or CI.
