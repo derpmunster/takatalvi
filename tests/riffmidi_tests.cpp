@@ -43,7 +43,8 @@ Riff textRiff (const std::string& events, const std::string& header = "meter: 4/
     return riff.value();
 }
 
-const char* const kRiffs[] { "riffs/murtuma", "riffs/kiskot", "riffs/routanousu" };
+const char* const kRiffs[] { "riffs/murtuma", "riffs/kiskot", "riffs/routanousu",
+                             "riffs/laukka", "riffs/jaanmurtaja", "riffs/nietos", "riffs/pyry", "riffs/vino", "riffs/syvanne", "riffs/naulain", "riffs/viima" };
 
 /** What the strings of one take got, and when each note ended. */
 struct Take final : PerformanceObserver

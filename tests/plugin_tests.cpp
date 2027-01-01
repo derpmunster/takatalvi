@@ -381,11 +381,16 @@ TEST ("plugin", "a choice shows its names, and everything new is there for hosts
         if (info.steps == 0) continue;
         ++choices;
         const auto* c = dynamic_cast<const juce::AudioParameterChoice*> (x);
-        CHECK (c != nullptr && c->choices.size() == info.steps && c->getIndex() == static_cast<int> (info.def));
+        CHECK (c != nullptr && c->choices.size() == std::max (info.steps, info.places) && c->getIndex() == static_cast<int> (info.def));
+        for (int i = info.steps; i < info.places; ++i) CHECK (c != nullptr && c->choices[i] == "Spare " + juce::String (i + 1));
         for (int i = 0; i < info.steps; ++i)
             CHECK (x->getText (x->convertTo0to1 (static_cast<float> (i)), 100) == juce::String (std::string (info.choices[static_cast<std::size_t> (i)])));
     }
     CHECK_NEAR ("choices", choices, isInstrument ? 10 : 2, 0);
+    // PERMANENT from the first public release: what a host's automation has for an amp and a cabinet.
+    for (const auto& [id, value, name] : { std::tuple { "amp_model", 1 / 15.0f, "Crunch" }, std::tuple { "amp_model", 3 / 15.0f, "Industrial" },
+                                          std::tuple { "cab_model", 4 / 15.0f, "Fifteens" }, std::tuple { "cab_model", 5 / 15.0f, "Own" }, std::tuple { "cab_model", 1.0f, "Spare 16" } })
+        CHECK (p.boards().parameters().getParameter (id)->getText (value, 100) == name);
     // A host that knows a parameter by its place finds the old ones where they were.
     CHECK (dynamic_cast<juce::RangedAudioParameter*> (p.getParameters()[0])->paramID == "output_gain");
 }

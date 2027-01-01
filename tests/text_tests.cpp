@@ -8,6 +8,7 @@
 #include <tkt/Rng.h>
 #include <algorithm>
 #include <set>
+#include <tuple>
 
 using namespace tkt;
 
@@ -205,10 +206,30 @@ TEST ("text", "every choice has as many names as steps, and its default is one o
     {
         if (p.steps == 0) { CHECK (p.choices[0].empty()); continue; }
         ++choices;
-        CHECK (p.steps <= kMaxChoices && p.min == 0.0f && p.max == static_cast<float> (p.steps - 1) && p.def <= p.max);
+        CHECK (p.steps <= kMaxChoices && p.min == 0.0f && p.max == static_cast<float> (std::max (p.steps, p.places) - 1) && p.def < static_cast<float> (p.steps));
         for (int i = 0; i < kMaxChoices; ++i) CHECK (p.choices[static_cast<std::size_t> (i)].empty() == (i >= p.steps));
     }
     CHECK_NEAR ("choices", choices, 10, 0);
+}
+
+TEST ("text", "amps and cabinets have 16 places in a host, and each one keeps its own")
+{
+    // PERMANENT from the first public release: only ever add a name at the end of a list.
+    const std::vector<std::string> amps { "Clean", "Crunch", "Modern", "Industrial" };
+    const std::vector<std::string> cabinets { "Closed four", "Open two", "Boxy", "Old four", "Fifteens", "Own" };
+    for (const auto& [param, names, usual] : { std::tuple { ParamId::AmpModel, amps, 3.0f }, std::tuple { ParamId::CabModel, cabinets, 0.0f } })
+    {
+        const auto& p = paramInfo (param);
+        CHECK (p.places == 16 && p.min == 0.0f && p.max == 15.0f && p.def == usual && p.instrument && p.effect);
+        CHECK (p.steps == static_cast<int> (names.size()));
+        for (int i = 0; i < p.steps && i < static_cast<int> (names.size()); ++i) CHECK (p.choices[static_cast<std::size_t> (i)] == names[static_cast<std::size_t> (i)]);
+        for (int i = 0; i < 16; ++i) CHECK (settled (p, static_cast<float> (i)) == (i < p.steps ? static_cast<float> (i) : p.def)); // a spare one is the usual one
+        // No preset names a spare place, and no controller goes there.
+        std::vector<TextError> errors;
+        CHECK (! parsePreset ("format: 1\nname: A\n" + std::string (p.id) + ": " + std::to_string (p.steps) + "\n", errors) && errors.size() == 1);
+        CHECK (tieFor (21, p.id).from == 0.0f && tieFor (21, p.id).to == static_cast<float> (p.steps - 1));
+    }
+    CHECK (paramInfo (ParamId::CabModel).choices[kOwnCabinet] == "Own");
 }
 
 TEST ("text", "what a controller does is a small text that reads back the same")
@@ -243,6 +264,33 @@ TEST ("text", "the IDs of the pedals: 180, and the first and last of them")
         CHECK (findPedalParam (all[i].id) == static_cast<int> (i) && all[i].def >= 0 && all[i].def <= all[i].max());
     }
     CHECK (ids.size() == all.size());
+}
+
+TEST ("text", "names and hints are in US English, and the IDs keep the spelling they were saved with")
+{
+    std::vector<std::string> shown;
+    for (const auto& p : paramTable())
+    {
+        shown.emplace_back (p.name);
+        for (const auto c : p.choices) shown.emplace_back (c);
+    }
+    for (const auto& p : pedalParams())
+    {
+        shown.emplace_back (p.name);
+        shown.emplace_back (pedalInfo (p.pedal.type).job);
+        for (const auto m : pedalInfo (p.pedal.type).modes) shown.emplace_back (m);
+    }
+    for (const auto& s : shown)
+        for (const auto* british : { "olour", "qualis", "etre", "entre", "avour", "ehaviour", "Grey", "grey", "odelled", "icence" })
+        {
+            if (s.find (british) != std::string::npos) std::cout << "    '" << s << "' has '" << british << "' in it\n";
+            CHECK (s.find (british) == std::string::npos);
+        }
+    for (const auto* id : { "ped_revontuli_1_colour", "ped_revontuli_2_colour" }) // PERMANENT
+    {
+        const int i = findPedalParam (id);
+        CHECK (i >= 0 && std::string (pedalParams()[static_cast<std::size_t> (std::max (i, 0))].name).ends_with ("Color"));
+    }
 }
 
 TEST ("text", "parameter IDs are unique and still the published ones")

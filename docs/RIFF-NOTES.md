@@ -1,7 +1,8 @@
 # Riff notes
 
-Three riffs for listening point 1, each with a bass line and a beat. All are original. Nobody has listened to
-them yet: they were written on paper and checked by script.
+The first three riffs, each with a bass line and a beat: why they are as they are, and the rules they follow. All are
+original, written on paper and checked by script. The owner marked all three good on 2026-12-30 (`LEDGER.md`).
+Read it before you write a riff; the steps are in [playbooks/riffs.md](playbooks/riffs.md).
 
 | Riff | Feel | Idea |
 | --- | --- | --- |
@@ -32,12 +33,14 @@ Ninth string, sixteenths. `-` rings on, `.` is silence, `( )` is open, and bar 7
 
 ## Rules used in all three
 
+Later solos and patterns do have slides, bends and vibratos (D45, D49). The other rules still help.
+
 - **Palm:** 0.8 to 0.95 for chugs, 0.6 for the first note of a figure, 0.3 where a pitch must be heard, 0 only two or
   three times in a riff. Chugs loosen as a phrase builds (0.7 in Murtuma bar 6), so the open chord is the end of a slope.
 - **Accents:** 0.45 to 0.79. The middle 80% lies within 1 dB of velocity, because uneven accents were an earlier complaint.
 - **Strokes:** down on eighths, up on the sixteenths between.
 - **Lengths:** a mute before a rest is written an eighth long where it should die under the palm by itself, and short where the hand stops it.
-- **No slides, bends or harmonics.** Routanousu has one vibrato, in bar 8.
+- **No slides, bends or harmonics** in these three. Routanousu has one vibrato, in bar 8.
 - **Bass:** the same pitches as the ninth string, from the two lowest strings. It leaves out one of most quick pairs and never rings into a rest.
 - **Rests:** each riff's last bar has a real silence before bar 1 comes back.
 
@@ -61,8 +64,8 @@ Solos: Kaiho ("longing"), slow, over Syvänne, and Viilto ("slash"), fast, over 
 
 ## Drum files
 
-`content/drums/NAME.drums` follows the renderer's pattern format (`bar.beat.tick drum velocity`), plus `crash`,
-which the renderer on branch `foundation` does not know yet. Replace `crash` with `hat` to use them today.
+`content/drums/NAME.drums` follows the renderer's pattern format (`bar.beat.tick drum velocity`) with `kick`, `snare`,
+`hat` and `crash`. Drums are for judging riffs only and never ship.
 
 ## Likeness to known music
 

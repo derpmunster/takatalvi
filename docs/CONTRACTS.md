@@ -1,6 +1,8 @@
 # Interfaces between parts
 
-Change this file before changing an interface. Only the orchestrator edits it.
+What each part promises the others. Read the section of the part you change; the map of files is in [ARCHITECTURE.md](ARCHITECTURE.md), the steps for a task are in [playbooks/](playbooks/). Change this file before you change an interface. If several agents work at once, only the one who leads them edits it.
+
+The sections were written phase by phase. Where a later one adds to an earlier one, the earlier one says so. "PERMANENT" means: from the first public release on (D58).
 
 ## Rules for `core/`
 - C++20, namespace `tkt`, headers in `core/include/tkt/`, no JUCE, no platform headers. Library target `takatalvi_core`.
@@ -10,7 +12,7 @@ Change this file before changing an interface. Only the orchestrator edits it.
 
 ## Performance events (`Performance.h`)
 Mouse, MIDI and riffs all become the same thing, so they sound the same.
-- `struct Stroke { int sampleOffset; uint8_t string; uint8_t fret; float velocity; Articulation art; float palm; bool up; float position; float bendCents; }`
+- `struct Stroke { int sampleOffset; uint8_t string; uint8_t fret; float velocity; Articulation art; float palm; bool up; float position; float bendCents; Finger finger; }`. For `Finger` see "The finger" below.
 - String 0 is the LOWEST string. `palm` is 0 open to 1 tight. `position` is 0 at the bridge to 1 at the neck.
 - `palm_depth` scales every palm mute, whether a key, a riff or the mouse asks for it. At its default of 1 a riff sounds as it is written. `lessMuted()` does it for a riff's strokes; the others arrive scaled.
 - `struct Release { int sampleOffset; uint8_t string; }`
@@ -45,15 +47,15 @@ Settled in phase 0:
 - Drive choices per stroke and audio-rate noise from separate generators, or the performance changes with the sample rate.
 
 ## Models (`Models.h`)
-Each sound model is created by a named function there. Strings live in `core/src/strings/`, amps, cabinets and pedals in `core/src/tone/`; both folders are picked up by the build.
+Each sound model is created by a named function there. Strings live in `core/src/strings/`, amps, cabinets, gate and master in `core/src/tone/`, pedals in `core/src/pedals/` (named in `Pedals.h`), the machine layer in `core/src/machine/`, the riff player in `core/src/play/`. CMake picks up every `.cpp` in these folders; a new file directly in `core/src/` has to be named in `core/CMakeLists.txt`.
 
 ## Parts (Engine, instrument mode)
-- Three parts: guitar left, guitar right, bass. Each has its own strings, seed, chain, level and pan.
-- Guitar chain: gate, industrial amp, cabinet. Bass chain: driven bass rig. Then one master.
-- Both guitar takes get the same strokes, but a `TakeHumaniser` gives each its own timing (0 to about 12 ms late, bass included), velocity and pick place. The spread is seeded and is not a fixed offset.
+- Five parts (`Part` in `Engine.h`): guitar left, guitar right, bass, and two inner guitars that play only with four takes. Each has its own strings, seed, chain, level and pan.
+- Guitar chain: gate, one of the amps, one of the cabinets. Bass chain: one of the two bass rigs. Then one master.
+- All guitar takes get the same strokes, but a `TakeHumaniser` gives each its own timing (0 to about 12 ms late, bass included), velocity and pick place. The spread is seeded and is not a fixed offset.
 - `Context::clean` is the part's own string signal.
 - `perform`, notes and strums go to the guitars; `performBass` goes to the bass.
-- Phase 1 plays the bass from its own riff file. Lock to guitar is phase 3.
+- The bass plays the riff's own bass line, or follows the guitars (`bass_lock`), or the keys (`keys_play`).
 - Pan is equal power, and each chain is folded to mono before panning.
 
 ## Drum patterns (tools only)
@@ -68,13 +70,13 @@ Header `format`, `name`, `type: drums`, `meter`, `bars`; then `bar.beat.tick kic
 - 28 pedals: 14 types, two copies of each. A pedal stands on the guitar board, on the bass board, or on neither. A board holds up to 12.
 - Signal: pedals before the amp, then the built-in gate, amp and cabinet, then the pedals after it. On the bass board the bass rig stands in the amp's place. An empty board sounds exactly as it did before there were boards.
 - Pedals before the amp exist once per guitar take. Pedals after it exist once, in stereo, on the sum of both takes, so a delay or reverb can be wide. There `Context::clean` is the mean of the two takes' strings.
-- Every pedal has latency 0, so no order changes what the host is told.
+- Every pedal has latency 0, so no order changes what the host is told. The Engine adds up gate, amp, cabinet and master only: a pedal that reported a latency would be late without the host knowing.
 - Parameters: `ped_<type>_<copy>_<knob>`, `ped_<type>_<copy>_on`, and `ped_<type>_<copy>_mode` where there is a switch. All 28 exist from the start and are independent of the order. The order is not a parameter; it is saved with the project and the preset, and can be undone.
 - Preset text: `board: routa.1 pakkanen.1 | kaiku.1` and `bass_board: ...`. The bar is the amp. A line without a bar is an error unless it is empty.
 - A new order is built off the audio thread, swapped in and crossfaded. Echoes that are ringing do not break off.
 - Every pedal implements `copyStateFrom`, which runs on the audio thread: no pointers into itself, and every buffer gets its full size in `prepare`.
 - A pedal does not invert polarity. The echo (Kaiku) and the reverb (Usva) add to the untouched sound.
-- Behind the amp, `Context::clean` is about 116 samples ahead of the sound at 48 kHz, because of the amp's latency.
+- Behind the amp, `Context::clean` is ahead of the sound by the amp's latency: 20 samples at 44.1 and 48 kHz, 9 at 96, 0 at 192 (`Engine::partLatencySamples()`). The 116 samples that a host is told at 48 kHz are the amp's 20 and the master's 96, and the master comes after all pedals.
 - The guitar and bass level controls come after the pedals behind the amp.
 - In preset text a pedal's mode counts from 0, and `_on` is 0 or 1.
 
@@ -82,7 +84,7 @@ Header `format`, `name`, `type: drums`, `meter`, `bars`; then `bar.beat.tick kic
 
 Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-render` on Murtuma with its bass gives the same samples as before.
 
-**Kinds.** `StringInstrument::setKind` changes the pickup or the bass hand from the next stroke. `makeGuitarAmp`, `makeBassRig` and the cabinet's model parameter are in `Models.h`. All amps are equally late, and so are both bass rigs. The Engine owns one of each kind per take and fades between two of them in 20 ms; the one that is not heard does not run. A new one starts from silence and runs unheard for the first 8 ms, with `Processor::hurry (true)`: whatever follows the level of the playing has to catch up in that time, or a ringing note counts as a fresh stroke. The Rig template asks every circuit for `hurry`.
+**Kinds.** `StringInstrument::setKind` changes the pickup or the bass hand from the next stroke. `makeGuitarAmp`, `makeBassRig` and the cabinet's model parameter are in `Models.h`. All amps are equally late, and so are both bass rigs. The Engine owns one of each kind per take and fades between two of them in 20 ms; the one that is not heard does not run. A new one starts from silence and runs unheard for the first 8 ms, with `Processor::hurry (true)`: whatever follows the level of the playing has to catch up in that time, or a ringing note counts as a fresh stroke. The 8 ms are part of the 20, so the unheard time has to stay shorter than the whole change: the fade is what is left. The Rig template asks every circuit for `hurry`.
 
 **Machine layer** (`MachineLayer`). One per guitar take, with that take's strokes, releases, bends and tuning. Its output is added to the take's strings before the gate. `Context::clean` stays the strings alone.
 
@@ -95,8 +97,8 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 | `guitar_pickup` | tight, thick, clear | 0 |
 | `guitar_takes` | one, two, four | 1 |
 | `guitar_touch` | 0 to 1 | 0 |
-| `amp_model` | clean, crunch, modern, industrial | 3 |
-| `cab_model` | closed four, open two, boxy, old four, fifteens, own | 0 |
+| `amp_model` | clean 0, crunch 1, modern 2, industrial 3; 4 to 15 spare | 3 |
+| `cab_model` | closed four 0, open two 1, boxy 2, old four 3, fifteens 4, own 5; 6 to 15 spare | 0 |
 | `strum_mode` | off, on | 0 |
 | `bass_hand` | pick, finger, slap | 0 |
 | `bass_amp` | clean, driven | 1 |
@@ -106,6 +108,12 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 | `machine_level`, `_sine`, `_saw`, `_noise`, `_octave`, `_decay`, `_tone` | 0 to 1; `_octave` down, as played, up | 0, 0.5, 0.5, 0.2, 0, 0.5, 0.5 |
 
 `amp_model` and `cab_model` are in the effect too. `ParamInfo` gets `steps` (0 for a knob) and the names of the choices.
+
+**Spare places** (D55). `amp_model` and `cab_model` have 16 places in a host (`ParamInfo::places`), so that a new amp or cabinet moves no automation. `steps` is how many there are now.
+- A new one takes the first spare place, after "Own" too: "Own" stays 5. `steps` goes up by one, `places` and the range never change. For a cabinet that is not enough, because the code counts the modelled ones up to "Own": see [playbooks/amps-and-cabinets.md](playbooks/amps-and-cabinets.md).
+- No other list has spare places (OPEN (Q1)).
+- A spare place sounds like the parameter's default (`settled()`). The window does not offer it and lights the default instead. A controller's way ends at the last real choice, and a preset that names a spare place is an error.
+- Only the host's own lists show them, as "Spare 5" and so on.
 
 **One take.** A single player in the middle, as loud as two. The second take plays on unheard.
 
@@ -133,9 +141,9 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 - Views are tested without a screen, as in `tests/ui_tests.cpp`: fake models, mouse and key events as JUCE sends them.
 - Everything can be reached with the keyboard and has a name for a screen reader.
 - A view draws again only what has changed, and nothing at all when nothing moves. A still window costs no CPU.
-- The instrument's look is not chosen yet (listening point 2). Keep the drawing of the body apart from the places of strings and frets, from the hands and from what lights up, so that another look replaces one file.
+- The look is manga ink (D35). The drawing of the body stays apart from the places of strings and frets, from the hands and from what lights up, so that another look replaces one file.
 - `offerControllers (parent, model)` gives a component and all in it the menu to learn a controller; the window calls it once.
-- `InstrumentPicture` alone is the look. `InstrumentStage` has the hands and what lights up, `Strings` the places and the swing. The instrument on screen follows the parameters that make its sound and `keys_play` (`InstrumentChoice`).
+- `InstrumentPicture` alone is the look. `InstrumentStage` has the hands and what lights up, `InstrumentStrings.h` the places and the swing. The instrument on screen follows the parameters that make its sound and `keys_play` (`InstrumentChoice`).
 
 **The mouse on the strings.** The string that the button goes down on is struck alone. Once the hand crosses another, it is a strum of the chord, once for each direction, and again after a turn or a rest of 0.15 s. A click beside the strings damps what the window struck. What is let go rings until 2 s after its stroke, or as long as it was held if that is longer, and the pedal holds it. What keys, riffs or a controller take over is theirs. A fret above 24 means "as fingered, or open". The mouse and the keys play the same instrument, the one on screen.
 
@@ -146,7 +154,7 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 - The user's own are files of the same kind in `Documents/<plugin>/Presets`, read when the list opens.
 - The bar at the top has the name and the arrows, `PresetsView` the list. The macros are on the Play view, or on the effect's Mix.
 
-**A new factory preset** goes in `content/presets/instrument/` and has to pass `tools/presets/check_presets.py`: -12.7 LUFS within 0.5, at most -1 dBTP, at least 3.0 unlike each other one of its group, and each macro moves the sound by at least 1.0 from end to end without changing the loudness by more than 8 LU. It plays the riffs in `tools/presets/riffs/`, which are for measuring only.
+**A new factory preset** goes in `content/presets/instrument/` and has to pass `tools/presets/check_presets.py`; its limits are in [playbooks/presets.md](playbooks/presets.md). It plays the riffs in `tools/presets/riffs/`, which are for measuring only.
 
 **A riff as MIDI** (`RiffMidi.h`). Guitar and bass are two files of one track each. Played back into the instrument, pitches, techniques and places are those of the riff player. Notes cannot say: the string, where a pitch lies on several; the direction of a stroke; a palm mute together with a technique; two techniques in one chord. Natural harmonics go out as plain notes at the pitch that sounds.
 
@@ -161,7 +169,7 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 - `RiffModel::hasPianoRoll()` is false in every other host, and then there is no such button.
 
 ## The Windows installer (`installer/windows`)
-- `setup.iss` makes one Setup for both products from the same folder that a test build's download is packed from. One page: every FL Studio that was found, the VST3s, the apps, a desktop shortcut. `AppId` is PERMANENT: Windows and later versions know an installed one by it.
+- `setup.iss` makes the Setup of Takatalvi from the same folder that a test build's download is packed from. Takatalvi FX is not in it (D53): an update leaves an FX that an older test build installed, and removing Takatalvi removes it too. One page: every FL Studio that was found, the VST3s, the apps, a desktop shortcut. `AppId` is PERMANENT: Windows and later versions know an installed one by it.
 - It names a program that holds our files and changes nothing (exit code 7). It never closes one. Removal takes only files that it put there, and nothing of the user's in `Documents`, `%APPDATA%` or the registry.
 - `test.ps1` installs, updates and removes it for real on every push, into stand-in FL Studios, and plays the plugins that were installed. `screenshots.ps1` takes a picture of every page, also as text in the log. Neither runs anywhere but on GitHub's machines.
 - The version is the project's, with the number of the run on GitHub behind it. The installer is not signed, so Windows warns about it.

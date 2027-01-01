@@ -39,7 +39,7 @@ Riff textRiff (const std::string& header, const std::string& events)
     return riff.value();
 }
 
-const char* const kRiffs[] = { "murtuma", "kiskot", "routanousu" };
+const char* const kRiffs[] = { "murtuma", "kiskot", "routanousu", "laukka", "jaanmurtaja", "nietos", "pyry", "vino", "syvanne", "naulain", "viima" };
 
 struct Got
 {
@@ -405,7 +405,7 @@ TEST ("riffplayer", "every riff in every key: on the board, one hand, one octave
             RiffPlayer player;
             player.prepare (48000);
             player.use (program.get());
-            int unison = 0, widest = 0;
+            int unison = 0, widest = 0, withRoom = 0;
             for (int key = 0; key < 128; ++key)
             {
                 Sink g, b;
@@ -446,8 +446,15 @@ TEST ("riffplayer", "every riff in every key: on the board, one hand, one octave
                     }
                 }
                 CHECK (right);
-                // The key itself sounds wherever the instrument has room for the riff there.
-                if (key >= tuning.midi[0] && key <= tuning.midi[0] + 12) CHECK (octave[0] == 0);
+                // The key itself sounds wherever the instrument has room for the riff there: a riff at home on a higher
+                // string has none for the lowest keys.
+                const bool room = std::all_of (riff.events.begin(), riff.events.end(), [&] (const auto& e)
+                {
+                    const int fret = riff.tuning.midi[static_cast<std::size_t> (e.string)] + e.fret + key - riff.root - tuning.midi[static_cast<std::size_t> (e.string)];
+                    return fret >= 0 && fret <= kMaxFret;
+                });
+                if (room) CHECK (octave[0] == 0);
+                withRoom += room;
                 unison += octave[0] == octave[1];
 
                 // And the hand that will play it never has to let go of a note to reach the next.
@@ -460,7 +467,7 @@ TEST ("riffplayer", "every riff in every key: on the board, one hand, one octave
                 CHECK (played.strokes + played.releases == static_cast<int> (g.got.size()));
             }
             std::cout << "    " << name << (drop ? ", dropped string" : "") << ": widest stretch " << widest << " frets, bass in the guitar's octave in " << unison << " of 128 keys\n";
-            CHECK (widest <= kMaxStretch);
+            CHECK (widest <= kMaxStretch && withRoom >= 8);
         }
     }
 }

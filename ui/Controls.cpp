@@ -513,15 +513,18 @@ private:
     Choice& choice_;
 };
 
-Choice::Choice (juce::RangedAudioParameter& p, const juce::String& caption, const juce::String& spokenName)
-    : parameter_ (p), name_ (caption), names_ (p.getAllValueStrings()),
+Choice::Choice (juce::RangedAudioParameter& p, const juce::String& caption, const juce::String& spokenName, int offered)
+    : parameter_ (p), name_ (caption), last_ (p.getAllValueStrings().size() - 1), names_ (p.getAllValueStrings()),
       attachment_ (p, [this] (float v)
       {
-          chosen_ = juce::jlimit (0, names_.size() - 1, juce::roundToInt (parameter_.convertTo0to1 (v) * static_cast<float> (names_.size() - 1)));
+          const auto place = [this] (float normalized) { return juce::roundToInt (normalized * static_cast<float> (last_)); };
+          const int now = place (parameter_.convertTo0to1 (v));
+          chosen_ = now < names_.size() ? now : place (parameter_.getDefaultValue());
           if (auto* handler = getAccessibilityHandler()) handler->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
           repaint();
       })
 {
+    names_.removeRange (offered, names_.size());
     jassert (names_.size() >= 2);
     for (const auto& n : names_) widths_.push_back (juce::GlyphArrangement::getStringWidthInt (font (13.0f, true), n) + 18);
     caption_ = captionWidth();
@@ -557,7 +560,7 @@ int Choice::at (juce::Point<int> p) const
 }
 
 void Choice::hover (int i) { if (std::exchange (over_, i) != i) repaint(); }
-void Choice::set (int i) { attachment_.setValueAsCompleteGesture (parameter_.convertFrom0to1 (static_cast<float> (juce::jlimit (0, names_.size() - 1, i)) / static_cast<float> (names_.size() - 1))); }
+void Choice::set (int i) { attachment_.setValueAsCompleteGesture (parameter_.convertFrom0to1 (static_cast<float> (juce::jlimit (0, names_.size() - 1, i)) / static_cast<float> (last_))); }
 void Choice::reset() { attachment_.setValueAsCompleteGesture (parameter_.convertFrom0to1 (parameter_.getDefaultValue())); }
 
 void Choice::paint (juce::Graphics& g)

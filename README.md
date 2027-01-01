@@ -1,7 +1,10 @@
 # Takatalvi
 
-A 9-string metal guitar plugin. Start with
-`docs/STATUS.md`. In development: nothing has been released yet. Freeware, see `LICENSE.txt`.
+A 9-string metal guitar plugin. In development: nothing has been released yet. Freeware, see `LICENSE.txt`.
+The owner's projects are at https://eetusalin.fi. This file is for those who build it from source. Agents start with
+`CLAUDE.md`, and what is done and open stands in `docs/STATUS.md`.
+
+The effects version, Takatalvi FX, is no longer developed. It is built and tested, but not handed out.
 
 ## Build and run
 
@@ -24,7 +27,7 @@ A listening package (the riff alone, with bass, and with drums, equally loud):
 | Option | Use |
 | --- | --- |
 | `-DFETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE` | A JUCE clone you already have, at the pinned commit |
-| `-DTKT_BUILD_PLUGINS=OFF` | Sound engine, renderer and tests only. No JUCE, builds in seconds |
+| `-DTKT_BUILD_PLUGINS=OFF` | Sound engine, renderer and tests only. No JUCE, builds in a few minutes |
 
 The plugins are in `build/plugins/*_artefacts/Release/`. Validate them with
 [pluginval](https://github.com/Tracktion/pluginval) 1.0.4:
@@ -42,7 +45,7 @@ Image-Line's SDK for them, which is not open source, into `third_party/flsdk/`, 
 | Windows | `C:\Program Files\Image-Line\FL Studio <version>\Plugins\Fruity\Generators\` |
 | macOS | `FL Studio <version>.app/Contents/Resources/FL/Plugins/Fruity/Generators/` |
 
-Close FL Studio first. Afterwards choose Options > Manage plugins > Find installed plugins in it. macOS may refuse
+Close FL Studio first. Then choose Options > Manage plugins > Find installed plugins in it. macOS may refuse
 to let anything change FL Studio (System Settings > Privacy & Security > App Management). In the piano roll, slide notes slide the string, Mod X is the
 palm (left opens, right mutes) and Mod Y is the picking position (left is the bridge, right is the neck).
 

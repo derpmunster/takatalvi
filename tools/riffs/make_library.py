@@ -100,6 +100,20 @@ def bar_lines(no, text, bpm, metre, luck, louder=0.0):
     return out
 
 
+def lifted(bars, bpm, metre):
+    """A finger that has to jump to another string, further than the hand reaches, lifts 50 ms before the next stroke."""
+    lift = 0.05 * bpm / 60 * metre[1] / 4
+    def at(w): bar, beat, tick = map(int, w[0].split('.')); return ((bar - 1) * metre[0] + beat - 1) * 960 + tick
+    words = [[line.split() for line in bar] for bar in bars]
+    notes = [w for bar in words for w in bar]
+    for bar, lines in enumerate(words):
+        for no, w in enumerate(lines):
+            end = at(w) + round(float(w[5]) * 960)
+            if int(w[2]) and any(at(n) == end and n[1] != w[1] and int(n[2]) and abs(int(n[2]) - int(w[2])) > 5 for n in notes):
+                bars[bar][no] = bars[bar][no].replace(f' {w[4]:<4} {w[5]:<5} ', f' {w[4]:<4} {float(w[5]) - lift:<5.3g} ', 1)
+    return bars
+
+
 def under(lines):
     """The lowest note of every stroke, down where a bass lives."""
     lowest = {}
@@ -126,7 +140,7 @@ def main():
                [f'meter: {metre[0]}/{metre[1]}', f'bars: {bars}'] + (['tuning: standard', f'root: {root}'] if kind != 'drums' else [])
     for file, (name, english, about, bpm, metre, root, bars, bass, beat, order) in RIFFS.items():
         luck = random.Random(file)
-        lines = [bar_lines(no, bar, bpm, metre, luck) for no, bar in enumerate(bars, 1)]
+        lines = lifted([bar_lines(no, bar, bpm, metre, luck) for no, bar in enumerate(bars, 1)], bpm, metre)
         write('riffs', file, head(f'{name}, "{english}". {about}. Original.', name, 'riff', bpm, metre, len(bars), root), lines)
         low = [bar_lines(no, bar, bpm, metre, luck) for no, bar in enumerate(bass, 1)] if bass else [under(x) for x in lines]
         write('bass', file, head(f'The bass under {name}{", a line of its own" if bass else ""}. Original.', f'{name} bass', 'bass', bpm, metre, len(bars), root), low)

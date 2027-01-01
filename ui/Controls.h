@@ -119,13 +119,14 @@ private:
     juce::ParameterAttachment attachment_;
 };
 
-/** A choice with two to four names in a row, of which one is lit. The names are the parameter's own. A click on a name
+/** A choice with a few names in a row, of which one is lit. The names are the parameter's own. A click on a name
     or an arrow key chooses. */
 class Choice final : public juce::Component
 {
 public:
-    /** `caption` stands in front of the names and may be empty; `spokenName` is for a screen reader. */
-    Choice (juce::RangedAudioParameter&, const juce::String& caption, const juce::String& spokenName);
+    /** `caption` stands in front of the names and may be empty; `spokenName` is for a screen reader.
+        Only the first `offered` names are shown; the places after them are spare, and one of those counts as the default. */
+    Choice (juce::RangedAudioParameter&, const juce::String& caption, const juce::String& spokenName, int offered);
     ~Choice() override;
 
     void paint (juce::Graphics&) override;
@@ -159,6 +160,7 @@ private:
 
     juce::RangedAudioParameter& parameter_;
     const juce::String name_;
+    const int last_; ///< the parameter's last place, which may be a spare one
     juce::StringArray names_;
     std::vector<int> widths_;
     int chosen_ = 0, over_ = -1, caption_ = 0;

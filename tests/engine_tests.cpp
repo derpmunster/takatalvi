@@ -455,6 +455,34 @@ TEST ("engine", "the bass amp and only the one that is heard")
     CHECK_NEAR ("extra samples of the bass rigs", static_cast<double> (b.rigRan - 9600), 960, 0);
 }
 
+TEST ("engine", "a spare place of the amps and cabinets sounds like the usual one, also with a cabinet of one's own")
+{
+    for (const auto mode : { Engine::Mode::Effect, Engine::Mode::Instrument })
+        for (const auto param : { ParamId::AmpModel, ParamId::CabModel })
+        {
+            const auto play = [&] (float place)
+            {
+                const auto e = createEngine (mode);
+                Impulse knock;
+                knock.l = { 1.0f, 0.5f, -0.25f };
+                e->setOwnCabinet (std::move (knock));
+                e->setParam (param, place);
+                e->prepare (48000, 480);
+                e->reset (3);
+                if (mode == Engine::Mode::Instrument) e->noteOn (0, 25, 1.0f);
+                std::vector<float> l (9600), r (9600);
+                for (std::size_t i = 0; i < l.size(); ++i) l[i] = r[i] = 0.1f * static_cast<float> (std::sin (0.02 * static_cast<double> (i)));
+                for (std::size_t at = 0; at < l.size(); at += 480) e->process (l.data() + at, r.data() + at, 480, {});
+                return l;
+            };
+            const auto& info = paramInfo (param);
+            const auto usual = play (info.def);
+            CHECK (measure::rmsDb (usual) > -80 && play (info.def == 0.0f ? 1.0f : 0.0f) != usual);
+            for (const int place : { info.steps, 10, 15 }) CHECK (play (static_cast<float> (place)) == usual);
+            CHECK (param != ParamId::CabModel || play (static_cast<float> (kOwnCabinet)) != usual);
+        }
+}
+
 TEST ("engine", "the user's own cabinet is faded to, replaced and handed back, and lies unused until it is chosen")
 {
     std::vector<Gain*> made;

@@ -122,7 +122,7 @@ tkt::Preset Presets::now() const
 {
     tkt::Preset p;
     for (const auto& info : tkt::paramTable())
-        if (const auto* parameter = find (info.id)) p.values[static_cast<std::size_t> (info.param)] = parameter->convertFrom0to1 (parameter->getValue());
+        if (const auto* parameter = find (info.id)) p.values[static_cast<std::size_t> (info.param)] = tkt::settled (info, parameter->convertFrom0to1 (parameter->getValue())); // no spare place
     const auto& pedals = tkt::pedalParams();
     for (std::size_t i = 0; i < pedals.size(); ++i)
         if (const auto* parameter = find (pedals[i].id)) p.pedals[i] = parameter->convertFrom0to1 (parameter->getValue());
