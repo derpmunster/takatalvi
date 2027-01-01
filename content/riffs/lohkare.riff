@@ -1,0 +1,69 @@
+# Lohkare, "boulder". Sludge, slower than walking. The idea: the lowest string is pushed out of tune by its own weight, and the stops are as heavy as the strokes. Original. Written by tools/riffs/make_library.py
+format: 1
+name: Lohkare
+type: riff
+bpm: 66
+meter: 4/4
+bars: 8
+tuning: standard
+root: C#1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1
+1.1.0      9 0  d 0    1.525 0.73
+1.1.0      8 2  d 0    1.525 0.71 vibrato=14
+1.1.0      7 2  d 0    1.525 0.69 vibrato=14
+1.2.504    9 0  d 0    0.475 0.53
+1.3.0      9 3  d 0    1     0.66 bend=100 wait=0.110 over=0.264 vibrato=20
+1.4.0      9 1  d 0    1     0.53
+# Bar 2
+2.1.0      9 0  d 0    1.515625 0.87
+2.1.0      8 2  d 0    1.515625 0.85 vibrato=14
+2.1.0      7 2  d 0    1.515625 0.83 vibrato=14
+2.2.495    9 0  d 0    0.484375 0.65
+2.3.0      9 6  d 0    1.003125 0.69 vibrato=25
+2.4.3      9 5  d 0    0.521875 0.61 pull
+2.4.504    9 3  d 0    0.48125 0.65
+# Bar 3
+3.1.6      9 0  d 0    1.50625 0.88
+3.1.6      8 2  d 0    1.50625 0.86 vibrato=14
+3.1.6      7 2  d 0    1.50625 0.84 vibrato=14
+3.2.492    9 0  d 0    0.5   0.60
+3.3.12     9 3  d 0    1.00625 0.70 bend=100 wait=0.110 over=0.264 vibrato=20
+3.4.18     9 5  d 0    0.50625 0.76
+3.4.504    9 6  d 0    0.478125 0.63 hammer
+# Bar 4
+4.1.3      9 5  d 0    2     0.95 vibrato=14
+4.1.3      8 7  d 0    2     0.93 vibrato=14
+4.1.3      7 7  d 0    2     0.91 vibrato=14
+4.3.3      9 3  d 0    1.003125 0.79
+4.3.3      8 5  d 0    1.003125 0.77
+4.3.3      7 5  d 0    1.003125 0.75
+4.4.6      9 1  d 0    0.996875 0.67
+4.4.6      8 3  d 0    0.996875 0.65
+4.4.6      7 3  d 0    0.996875 0.63
+# Bar 5
+5.1.3      9 0  d 0    0.5   0.87
+5.2.0      9 0  d 0    0.5   0.59
+5.3.0      9 1  d 0    1     0.58 vibrato=25
+# Bar 6
+6.1.0      9 0  d 0    0.5   0.84
+6.2.15     9 0  d 0    0.5   0.68
+6.3.15     9 6  d 0    1.5   0.68 vibrato=14
+6.3.15     8 8  d 0    1.5   0.66 vibrato=14
+6.3.15     7 8  d 0    1.5   0.64 vibrato=14
+# Bar 7
+7.1.9      9 0  d 0    0.5   0.91
+7.2.0      9 0  d 0    0.5   0.64
+7.3.0      9 10 d 0    1     0.70 bend=100 wait=0.110 over=0.264 vibrato=20
+7.4.0      9 8  d 0    0.50625 0.70
+7.4.486    9 6  d 0    0.49375 0.64 pull
+# Bar 8
+8.1.0      9 5  d 0    1     0.89
+8.1.0      8 7  d 0    1     0.87
+8.1.0      7 7  d 0    1     0.85
+8.2.0      9 3  d 0    1     0.73
+8.2.0      8 5  d 0    1     0.71
+8.2.0      7 5  d 0    1     0.69
+8.4.0      9 3  d 0    0.525 0.70
+8.4.504    9 1  d 0    0.475 0.65

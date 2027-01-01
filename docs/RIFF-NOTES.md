@@ -61,6 +61,24 @@ the bass under them. Change them there, not in `content/`. Original, written on 
 | Viima ("cold wind") | 200 bpm, straight | A melody over the open eighth string turns into wide chords. The only one at home on F# |
 
 Solos: Kaiho ("longing"), slow, over Syvänne, and Viilto ("slash"), fast, over Laukka played twice.
+Naulain was first at home on C#; since 2027-01-01 it is two semitones higher, on D# (the owner's wish).
+
+## The second batch (2027-01-01)
+
+Made the same way. Each fills a gap of the first: twelve eighths, five to the bar, a figure longer than half a bar, a melody, a clean guitar.
+
+| Riff | Feel | Idea |
+| --- | --- | --- |
+| Railo ("crevasse") | 126 bpm, groove | A figure of seven sixteenths runs across the bars, until two chords stand still |
+| Ahtojää ("pack ice") | 12/8, 100 dotted quarters a minute | Floes ride up on each other, each step higher, and all slide back |
+| Tuisku ("drifting snow") | 176 bpm, hardcore beat | Chords push ahead of the beat; quick turns whirl up between chugs |
+| Halla ("night frost") | 92 bpm, melody over chords | A sigh of three notes stays while the chord under it changes |
+| Lohkare ("boulder") | 66 bpm, sludge | The lowest string is pushed out of tune by its own weight; the stops weigh as much |
+| Hyrsky ("surge") | 5/4, 140 bpm | A wave climbs a step further in every bar before it breaks |
+| Jännite ("voltage") | 118 bpm, machine | Only the jab on top moves, and the current cuts out |
+| Tykky ("crown snow") | 76 bpm, broken chords | One more flake on the branch in each bar. The only clean one |
+
+Solos: Kaarre ("curve"), slow, over Lohkare, and Kipinä ("spark"), fast, over Tuisku played twice.
 
 ## Drum files
 

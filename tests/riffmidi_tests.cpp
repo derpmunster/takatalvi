@@ -44,7 +44,8 @@ Riff textRiff (const std::string& events, const std::string& header = "meter: 4/
 }
 
 const char* const kRiffs[] { "riffs/murtuma", "riffs/kiskot", "riffs/routanousu",
-                             "riffs/laukka", "riffs/jaanmurtaja", "riffs/nietos", "riffs/pyry", "riffs/vino", "riffs/syvanne", "riffs/naulain", "riffs/viima" };
+                             "riffs/laukka", "riffs/jaanmurtaja", "riffs/nietos", "riffs/pyry", "riffs/vino", "riffs/syvanne", "riffs/naulain", "riffs/viima",
+                             "riffs/railo", "riffs/ahtojaa", "riffs/tuisku", "riffs/halla", "riffs/lohkare", "riffs/hyrsky", "riffs/jannite", "riffs/tykky" };
 
 /** What the strings of one take got, and when each note ended. */
 struct Take final : PerformanceObserver
@@ -275,7 +276,9 @@ TEST ("riffmidi", "every riff that comes along sounds the same as notes, but for
             checkOrder (midi);
             CHECK (d.time == 0 && d.end < 0.012); // each release has its own small delay
             CHECK (d.force <= 0.004 && d.palm <= 0.0035); // a step of 127 is 0.004 of the force
-            CHECK (d.technique == 0 && d.forced == 0 && d.bend == 0 && d.picked == 0);
+            CHECK (d.technique == 0 && d.forced == 0 && d.picked == 0);
+            // FL's message has no bends: there the note lies on the pitch where the bend ends (compare() checks the pitch).
+            CHECK (d.bend == 0 || carrier == RiffCarrier::Roll);
             CHECK (d.forceRaised < 1.0 && (carrier == RiffCarrier::File || d.harder == 0));
         }
     }

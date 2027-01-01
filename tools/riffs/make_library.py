@@ -51,17 +51,59 @@ RIFFS = {
   ['Po0:12!~14 o4:2 o1:2 | r:8 o6/4:4?', 'Po0:8!~14 Po1:8~16 | r:12 o6/5:4?', 'Po0:12!~14 o8/3:2 o8/2:2 | r:6 o6/4:3? o6/2:3?_', 'Po6:8!~16 o5:4~30 o4:4~30',
    'Po0:12!~14 o4:2 o1:2 | r:8 o6/4:2? o6/5:2?^', 'Po8/3:8!~16 Po8/2:8~16 | r:12 o5/3:4?', 'o8/8:4!~35 o8/7:4~25 o8/3:4~30 o8/2:4~25', 'Po4:6!~16 Po3:2 Po1:8~18'], None,
   {'a': 'K 0 10 | S 8 | H 0 4 8 12', 'b': 'K 0 6 10 | S 8 | C 0 | H 4 8 12', 'z': 'K 0 | S 8 12 14 | C 0'}, 'babababz'),
-'naulain': ('Naulain', 'nail gun', 'Machine chugs in threes over a bar of four. The idea: the open note comes every third stroke, until the bar runs out', 132, (4, 4), 'C#1',
-  ['m0:1! m0:1 o1:1 m0:1! m0:1 o1:1 m0:1! m0:1 o3:1 m0:1! m0:1 o1:1 m0:1! m0:1 m0:1 m0:1', 'm0:1! m0:1 o1:1 m0:1! m0:1 o1:1 m0:1! m0:1 o6:1 m0:1! m0:1 o5:1 r:4',
-   'm0:1! m0:1 o1:1 m0:1! m0:1 o1:1 m0:1! m0:1 o3:1 m0:1! m0:1 o1:1 m0:1! m0:1 m0:1 m0:1', 'Do8/3:3! m0:1 m0:2 Do8/2:3 m0:1 m0:2 o1:2 r:2',
-   'm0:1! m0:1 o8/2:1 m0:1! m0:1 o8/2:1 m0:1! m0:1 o8/3:1 m0:1! m0:1 o8/2:1 m0:1! m0:1 m0:1 m0:1', 'm0:1! m0:1 o8/2:1 m0:1! m0:1 o8/2:1 m0:1! m0:1 o8/8:1 m0:1! m0:1 o8/7:1 r:4',
-   'm0:1! r:2 m0:1 r:2 m0:1 r:2 m0:1 r:2 o1:2 o3:2', 'Po0:3! m0:1 Po1:3 m0:1 Po3:4 r:2 o1:2'], None,
+'naulain': ('Naulain', 'nail gun', 'Machine chugs in threes over a bar of four. The idea: the open note comes every third stroke, until the bar runs out. Two semitones higher than it was first written', 132, (4, 4), 'D#1',
+  ['m2:1! m2:1 o3:1 m2:1! m2:1 o3:1 m2:1! m2:1 o5:1 m2:1! m2:1 o3:1 m2:1! m2:1 m2:1 m2:1', 'm2:1! m2:1 o3:1 m2:1! m2:1 o3:1 m2:1! m2:1 o8/3:1 m2:1! m2:1 o8/2:1 r:4',
+   'm2:1! m2:1 o3:1 m2:1! m2:1 o3:1 m2:1! m2:1 o5:1 m2:1! m2:1 o3:1 m2:1! m2:1 m2:1 r:1', 'Do8/5:3! m2:1 m2:2 Do8/4:3 m2:1 m2:2 o3:2 r:2',
+   'm2:1! m2:1 o8/4:1 m2:1! m2:1 o8/4:1 m2:1! m2:1 o8/5:1 m2:1! m2:1 o8/4:1 m2:1! m2:1 m2:1 m2:1', 'm2:1! m2:1 o8/4:1 m2:1! m2:1 o8/4:1 m2:1! m2:1 o7/5:1 m2:1! m2:1 o7/4:1 r:4',
+   'm2:1! r:2 m2:1 r:2 m2:1 r:2 m2:1 r:2 o3:2 o5:2', 'Po2:3! m2:1 Po3:3 r:1 Po5:4 r:2 o3:2'], None,
   {'a': 'K 0 1 3 4 6 7 9 10 12 13 14 15 | S 8 | H 0 4 8 12', 'b': 'K 0 1 3 4 6 7 9 10 | S 8 | H 0 4 8 12', 'c': 'K 0 4 6 10 | S 8 | C 0 6', 'd': 'K 0 3 6 9 12 14 | S 8 | H 0 4 8 12', 'z': 'K 0 4 8 | S 8 12 14 | C 0 4 8'}, 'abacabdz'),
 'viima': ('Viima', 'cold wind', 'The fastest one, straight ahead. The idea: a melody blows over an open string and turns into wide chords. Its home is the eighth string', 200, (4, 4), 'F#1',
   ['m8/0:2! m8/0:2 o7/7:2 m8/0:2 m8/0:2 o7/5:2 m8/0:2 o7/3:2', 'm8/0:2! m8/0:2 o7/7:2 m8/0:2 m8/0:2 o7/10:2 m8/0:2 o7/9:2',
    'm8/0:2! m8/0:2 o7/7:2 m8/0:2 m8/0:2 o7/5:2 m8/0:2 o7/3:2', 'Do8/3:6! Do8/5:6 m8/0:2 m8/0:2', 'Do8/8:8! Do8/7:8', 'Do8/3:8! Do8/5:8',
    'o6/2:2! o6/2:2 o6/5:2 o6/2:2 o7/5:2 o6/2:2 o7/3:2 o7/5:2', 'o7/5:2! o7/3:2 o7/2:2 o7/3:2 Do8/3:4 Do8/1:4'], None,
   {'a': 'K 0 6 8 14 | S 4 12 | H 0 4 8 12', 'b': 'K 0 6 8 14 | S 4 12 | C 0 8', 'z': 'K 0 4 8 | S 4 6 12 14 | C 0 8'}, 'aaabbbaz'),
+# The second batch
+'railo': ('Railo', 'crevasse', 'A figure of seven sixteenths that runs across the bars. The idea: the ground is never where the foot lands, until two chords stand still', 126, (4, 4), 'C#1',
+  ['m0:2! m0:1 o8/2:2 m0:1 m0:1 m0:2! m0:1 o8/3:2 m0:1 m0:1 m0:2!', 'm0:1 o8/2:2 m0:1 m0:1 m0:2! m0:1 o8/5:2 m0:1 m0:1 Do8/3:4',
+   'm0:2! m0:1 o8/2:2 m0:1 m0:1 m0:2! m0:1 o8/3:2 m0:1 m0:1 m0:2!', 'm0:1 o8/2:2 m0:1 m0:1 m0:2! m0:1 o8/8:2 m0:1 m0:1 Do8/7:4',
+   'Po0:7!~14 Po0:7~14 o1:2', 'Po3:5! Po1:7~14 r:4',
+   'm0:2! m0:1 o7/2:2 m0:1 m0:1 m0:2! m0:1 o7/3:2 m0:1 m0:1 m0:2!', 'm0:1 o8/8:2 m0:1 m0:1 o6:3! o5:2_ r:2 o3:2 o1:2'], None,
+  {'a': 'K 0 2 5 7 9 12 14 | S 8 | H 0 4 8 12', 'b': 'K 0 3 5 7 10 12 | S 8 | H 0 4 8 | C 12', 'c': 'K 0 7 14 | S 8 | C 0 7', 'd': 'K 0 5 | S 8 12 14 | C 0 5', 'z': 'K 0 3 5 | S 8 12 14 | C 5'}, 'ababcdaz'),
+'ahtojaa': ('Ahtojää', 'pack ice', 'A heavy swing in twelve eighths. The idea: floes that ride up on each other, each step a little higher, and then all slide back', 150, (12, 8), 'C#1',
+  ['o0:4! h0:2 o3:4 h0:2 o5:4 o6:2^ o5:4_ o3:2', 'o0:4! h0:2 o3:4 h0:2 Po1:6~14 r:6', 'o0:4! h0:2 o3:4 h0:2 o8:4 o10:2^ o8:4_ o6:2', 'Po5:6! Po6:6 Po5:4 Po3:2 Po1:6~14',
+   'm0:2!*3 Do8/3:6 m0:2*3 Do8/5:6', 'm0:2!*3 Do8/8:6 Do8/7:6 Do8/3:6', 'm0:2!*3 Do8/3:6 m0:2*3 Do8/2:6', 'Po6:6! Po5:6 Po3:6 r:2 o3:2 o1:2'], None,
+  {'a': 'K 0 4 12 16 | S 6 18 | H 0 4 6 10 12 16 18 22', 'b': 'K 0 4 12 | S 6 18 20 22 | H 0 4 6 10 | C 12', 'c': 'K 0 2 4 12 14 16 | S 6 18 | C 0 | H 6 12 18', 'd': 'K 0 6 12 18 22 | S 6 18 | C 0 6 12', 'z': 'K 0 6 12 | S 6 18 20 22 | C 0 6 12'}, 'abadcdcz'),
+'tuisku': ('Tuisku', 'drifting snow', 'Fast chords over a hardcore beat. The idea: the chords push ahead of the beat, and a quick turn of three notes whirls up between low chugs', 176, (4, 4), 'C#1',
+  ['Do7/2:2!*3 Do7/5:4 Do7/3:2 Do7/3:4', "Do7/2:2!*2 Do7/2:2' Do7/7:4 Do7/8:2 Do7/7:4", 'Do7/2:2!*3 Do7/5:4 Do7/3:2 Do7/3:4', 'Do8/8:4! Do8/7:4 Do8/3:2*2 Do8/5:4',
+   'm0:2! m0:2 o7/2:1 o7/3:1^ o7/5:2^ m0:2 m0:2 o7/5:1 o7/7:1^ o7/8:2^', "m0:2! m0:2 o7/2:1 o7/3:1^ o7/5:2^' Do8/8:4 Do8/7:4",
+   'm0:2! m0:2 o7/2:1 o7/3:1^ o7/5:2^ m0:2 m0:2 o7/7:1 o7/8:1^ o7/10:2^', 'Do8/8:4! Do8/7:4 Do8/3:4 Do7/3:4'], None,
+  {'a': 'K 0 2 6 10 14 | S 4 12 | H 0 4 8 12', 'b': 'K 0 2 8 10 | S 4 12 | H 0 2 4 6 8 10 12 14', 'z': 'K 0 4 8 | S 4 12 14 | C 0 4 8'}, 'aaazbbbz'),
+'halla': ('Halla', 'night frost', 'A melody over chords at walking pace. The idea: a sigh of three notes stays where it is while the chord under it changes, and turns from sad to bitter', 92, (4, 4), 'C#1',
+  ['Po0:4! o6/4:4~20 o6/5:2^ o6/4:2_ o6/2:4', 'Po8/3:4! o6/4:4~20 o6/2:2 o6/0:2 o6/2:4', 'Po8/5:4! o6/7:4~20 o6/5:2 o6/4:2? o6/2:4', 'Po3:4! o6/4:6~25 o6/2:2_ o6/0:4',
+   'Po0:4! o5/4:4~20 o5/5:2^ o5/4:2_ o5/2:4', 'Po8/3:4! o5/2:4~20 o6/5:2 o6/4:2? o6/2:4', 'Po8/1:4! o6/3:4~25 o6/5:2 o6/7:2^ o6/5:4_', 'Po8/2:6! o8/0:2 o3:4 o1:4~20'],
+  ['o5/2:8! o5/2:2 h5/2:2 o5/2:4', 'o4/5:8! o4/5:2 h4/5:2 o4/5:4', 'o4/7:10! h4/7:2 o4/7:4', 'o5/5:4! h5/5:8 o5/5:4', 'o5/2:4! o5/2:6~16 o5/2:6', 'o4/5:8! o4/5:4 h4/5:4', 'o4/3:4! o4/3:6~16 h4/3:6', 'o4/4:6! o4/2:2 o5/5:4> o5/3:4'],
+  {'a': 'K 0 8 10 | S 4 12 | H 0 2 4 6 8 10 12 14', 'b': 'K 0 3 8 10 | S 4 12 | C 0 | H 4 6 8 10 12 14', 'z': 'K 0 6 8 | S 4 12 14 | C 0'}, 'aaaabaaz'),
+'lohkare': ('Lohkare', 'boulder', 'Sludge, slower than walking. The idea: the lowest string is pushed out of tune by its own weight, and the stops are as heavy as the strokes', 66, (4, 4), 'C#1',
+  ['Po0:6!~14 o0:2 o3:4+100~20 o1:4', 'Po0:6!~14 o0:2 o6:4~25 o5:2_ o3:2', 'Po0:6!~14 o0:2 o3:4+100~20 o5:2 o6:2^', 'Po5:8!~14 Po3:4 Po1:4',
+   'o0:2! r:2 o0:2 r:2 o1:4~25 r:4', 'o0:2! r:2 o0:2 r:2 Po6:6~14 r:2', 'o0:2! r:2 o0:2 r:2 o10:4+100~20 o8:2 o6:2_', 'Po5:4! Po3:4 r:4 o3:2 o1:2'],
+  ['o5/2:6! h5/2:2 o5/5:4+100~16 o5/3:4', 'o5/2:6! h5/2:2 o5/8:4~16 o5/7:2_ o5/5:2', 'o5/2:6! h5/2:2 o5/5:4+100~16 o5/7:2 o5/8:2^', 'o5/7:8!~16 o5/5:4 o5/3:4~16',
+   'o5/2:2! r:2 o5/2:2 r:2 o5/3:4~16 r:4', 'o5/2:2! r:2 o5/2:2 r:2 o5/8:6~16 r:2', 'o5/2:2! r:2 o5/2:2 r:2 o4/7:4+100~16 o4/5:2 o4/3:2_', 'o5/7:4! o5/5:4 r:4 o5/5:2 o5/3:2'],
+  {'a': 'K 0 6 10 | S 8 | H 0 4 8 12', 'b': 'K 0 8 | S 4 12 | C 0 8', 'c': 'K 0 4 | S 8 | C 0 4', 'z': 'K 0 4 | S 8 10 12 | C 0 4'}, 'aaabcccz'),
+'hyrsky': ('Hyrsky', 'surge', 'Five to the bar. The idea: a wave that climbs a step further in every bar before it breaks, and the fifth beat is where it falls', 140, (5, 4), 'C#1',
+  ['m0:2! m0:2 o8/2:2 m0:2 o8/3:2 m0:2 o8/2:2 m0:2 o3:2 o1:2_', 'm0:2! m0:2 o8/2:2 m0:2 o8/5:2 m0:2 o8/3:2 m0:2 o8/2:4~20', 'm0:2! m0:2 o8/2:2 m0:2 o8/5:2 m0:2 o8/7:2 m0:2 o8/8:2 o8/7:2_', 'Do8/8:6! Do8/7:6 Do8/3:8~14',
+   'Po0:6! Po3:6 Po5:8~14', 'Po0:6! Po3:6 Po6:4 Po5:4', 'Po0:6! Po5:6 Po8/5:8~14', 'm0:1! m0:1 m0:2 o8/2:2 m0:2 o3:4~20 r:4 o3:2 o1:2_'], None,
+  {'a': 'K 0 2 6 10 16 | S 4 12 | H 0 4 8 12 16', 'b': 'K 0 6 12 14 | S 4 16 | C 0 6', 'c': 'K 0 6 8 12 | S 4 16 | C 0 12 | H 4 8 16', 'z': 'K 0 1 2 8 | S 4 12 14 16 18 | C 0'}, 'aaabcccz'),
+'jannite': ('Jännite', 'voltage', 'A machine on one note. The idea: only the jab on top moves, a half step at a time, and the current cuts out just when one waits for it', 118, (4, 4), 'C#1',
+  ["m0:2! m0:2 m0:2 o7/2:2' m0:2 m0:2 o7/2:2' m0:2", "m0:2! m0:2 m0:2 o7/2:2' m0:2 m0:2 o7/3:2' m0:2", "m0:2! m0:2 m0:2 o7/2:2' m0:2 m0:2 o7/5:2' m0:2", "m0:2! m0:2 m0:2 o7/5:2' o7/3:2' r:6",
+   'Do0:4! m0:2 m0:2 Do1:4 m0:2 m0:2', 'Do0:4! m0:2 m0:2 Do3:4 Do1:4', 'Do0:4! m0:2 m0:2 Do6:4 Do5:4', 'm0:1!*4 r:4 m0:1!*4 o3:2 o1:2'], None,
+  {'a': 'K 0 4 8 12 | S 4 12 | H 2 6 10 14', 'b': 'K 0 4 8 | S 4 8 | H 2 6', 'c': 'K 0 4 8 12 14 | S 4 12 | C 0 8 | H 2 6 10', 'z': 'K 0 1 2 3 8 9 10 11 | S 12 14 | C 0 8'}, 'aaabcccz'),
+'tykky': ('Tykky', 'crown snow', 'Broken chords that ring into each other, for a clean guitar. The idea: one more flake on the branch in each bar, until the major third bends it', 76, (4, 4), 'C#1',
+  ['o0:16! | r:2 o7/2:14 | r:4 o6/4:12 | r:6 o4/2:10 | r:10 o5/4:6 | r:12 o3/1:4', 'o8/3:16! | r:2 o6/0:14 | r:4 o5/4:12 | r:6 o4/2:10 | r:12 o3/2:4',
+   'o8/0:16! | r:2 o6/2:14 | r:4 o5/4:12 | r:6 o4/4:10 | r:12 o3/2:4', 'o8/1:16! | r:2 o6/3:14 | r:4 o5/5:12 | r:6 o4/5:10 | r:10 o3/4:6',
+   'o0:16! | r:2 o7/2:14 | r:4 o6/4:12 | r:6 o4/2:10 | r:8 o3/1:8 | r:12 o2/2:4', 'o8/3:16! | r:2 o6/0:14 | r:4 o5/4:12 | r:6 o4/2:10 | r:8 o3/2:8 | r:12 o2/0:4',
+   'o8/5:16! | r:2 o6/2:14 | r:4 o5/2:12 | r:6 o4/4:10 | r:8 o3/4:8 | r:12 o2/2:4', 'o8/2:12! o3:2 o1:2_ | r:2 o6/4:10 | r:4 o5/3:8 | r:6 o4/4:6 | r:8 o3/1:4?'],
+  ['o5/2:12! h5/2:4', 'o4/5:12! h4/5:4', 'o4/2:12! h4/2:4', 'o4/3:10!~16 h4/3:6', 'o5/2:8! h5/2:8', 'o4/5:8! h4/5:8', 'o4/7:8!~16 o4/7:8', 'o4/4:12!~16 o5/5:2 o5/3:2_'],
+  {'a': 'K 0 | H 8', 'b': 'K 0 10 | S 8 | H 0 4 8 12', 'z': 'K 0 | S 8 12 14 | H 0 4'}, 'aaaabbbz'),
 }
 
 SOLOS = {
@@ -73,13 +115,23 @@ SOLOS = {
    'o1/12:2! o1/12:1 o1/12:1 o1/14:2> o1/16:6!>~45 o1/14:2_ o1/12:2_', 'o1/14:2! o1/14:1 o1/14:1 o1/16:2> o1/17:6!>~45 o1/16:2_ o1/14:2_', 'o1/17:2! o1/16:1_ o1/17:1^ o1/19:4!~40 o1/16:2 o1/14:1_ o1/16:1^ o1/17:4~40', 'o1/15:4!~40 o1/14:2_ o1/12:6~45% r:4',
    'r:2 o1/16:2! o1/14:1_ o1/12:1_ o2/14:2 o2/12:2 o2/14:2^ o2/12:1_ o2/10:1_ o2/9:2_', 'o2/9:2! o3/11:2 o3/13:4>~40 r:2 o3/11:1 o3/13:1^ o2/10:2 o2/12:2^', 'o1/9:4!~35 o1/11:2^ o1/12:2^ o1/14:6!+200~50 o1/12:2', 'o1/11:4!~40 o1/12:4^~40 o1/9:6_~45 r:2',
    'o1/19:4!~40 o1/16:2_ o1/17:1^ o1/16:1_ o1/14:2_ o1/16:6!>~45', 'o1/21:4!~40 o1/17:2_ o1/19:1^ o1/17:1_ o1/16:2_ o1/17:6!>~45', 'o1/17:2! o1/19:2^ o1/21:4!~45 o1/19:2_ o1/17:2_ o1/16:2_ o1/19:2^', 'o1/19:12!+200~60% r:4']),
+'kaarre': ('Kaarre', 'curve', 'A heavy, slow solo over Lohkare. The idea: every phrase is one bend and what is left of it, and in the stops of the riff the guitar answers alone', 66,
+  ['r:4 o2/9:2 o2/10:2^ o2/12:8!+200~50', 'o2/12:4!+100~45 o2/10:2_ o2/9:6_~45 r:4', 'r:2 o3/11:2 o2/9:4!+100~40 o2/9:2 o3/11:2 o3/9:4+200~45', 'o2/7:6!~45 o2/9:2> o2/10:4~40 o2/9:2_ o2/7:2_',
+   'r:4 o1/9:4!~40 r:4 o1/12:2 o1/11:2_', 'o1/9:6!~45 o1/12:2 o1/14:8!+100~55', 'o1/16:6!~50 o1/17:2^ o1/16:2_ o1/14:2_ o1/12:4~40', 'o1/14:4!~40 o1/12:4_~40 o1/9:8~55%']),
+'kipina': ('Kipinä', 'spark', 'A fast solo over Tuisku, played twice through. The idea: three quick notes strike a spark and a long one burns; the second time round it is an octave up', 176,
+  ['r:4 o2/9:1! o2/10:1^ o2/9:2_ o3/11:2 o2/9:6~45', 'r:4 o2/9:1! o2/10:1^ o2/12:2 o2/9:2 o1/9:6~45', 'r:4 o1/9:1! o1/10:1^ o1/12:2 o1/10:2_ o1/9:6_~45', 'o1/10:4!~40 o1/9:4_~40 o2/10:4~40 o2/12:4+200~40',
+   'o1/9:1! o1/9:1 o1/9:1 o1/9:1 o1/12:4~40 o1/9:1! o1/9:1 o1/9:1 o1/9:1 o1/12:4+200~40', 'o1/14:6!~45 o1/12:2_ o1/10:4~40 o1/9:4_~40', 'o1/9:1! o1/9:1 o1/9:1 o1/9:1 o1/12:4~40 o1/14:2 o1/15:2^ o1/14:4_~40', 'o1/10:4!~40 o1/9:4_~40 o2/10:6~45 r:2',
+   'r:2 o1/16:2! o1/14:1_ o1/12:1_ o2/14:2 o1/12:2 o1/16:6>~45', 'o1/16:2! o1/17:1^ o1/16:1_ o1/14:4_~40 o1/15:4^~40 o1/14:4_~40', 'r:2 o1/16:2! o1/17:2^ o1/19:4+200~40 o1/17:2 o1/16:4_~40', 'o1/17:4!~40 o1/16:4_~40 o2/17:4~40 o2/19:4~40',
+   'o1/21:2! o1/21:1 o1/21:1 o1/19:2_ o1/21:6^~45 o1/16:4~40', 'o1/17:2! o1/16:2_ o1/14:2_ o1/12:2_ o1/14:4^~40 o1/16:4^~40', 'o1/16:1! o1/16:1 o1/16:1 o1/16:1 o1/17:4~40 o1/19:1! o1/19:1 o1/19:1 o1/19:1 o1/21:4~45', 'o1/22:4!~40 o1/21:12_~60%']),
 }
 
-# How a hand plays them: how far its force varies, how late each sixteenth of a beat lies (ms), and how far its time wanders (ms).
+# How a hand plays them: how far its force varies, how late each sixteenth of a beat lies (ms; six of them where a beat is three eighths), and how far its time wanders (ms).
 # Viima is not here: the owner marked it good as it is, so it keeps its even accents.
 FEEL = {'laukka': (1.0, (0, 0, 5, 3), 2.5), 'jaanmurtaja': (1.0, (0, 14, 6, 16), 4), 'nietos': (1.1, (0, 14, 7, 18), 4), 'pyry': (1.0, (0, 0, 1, 0), 2),
-        'vino': (1.35, (0, 4, 8, 4), 3.5), 'syvanne': (0.9, (0, 10, 12, 10), 7), 'naulain': (0.6, (0, 5, 2, 7), 2), 'kaiho': (1.0, (10, 16, 20, 16), 9), 'viilto': (1.0, (8, 12, 12, 10), 6)}
-OVER = {'kaiho': 'syvanne', 'viilto': 'laukka'}  # the riff that is played under each solo
+        'vino': (1.35, (0, 4, 8, 4), 3.5), 'syvanne': (0.9, (0, 10, 12, 10), 7), 'naulain': (0.6, (0, 5, 2, 7), 2), 'kaiho': (1.0, (10, 16, 20, 16), 9), 'viilto': (1.0, (8, 12, 12, 10), 6),
+        'railo': (1.0, (0, 6, 3, 8), 2.5), 'ahtojaa': (1.1, (0, 4, 8, 10, 14, 8), 5), 'tuisku': (1.0, (0, 0, 3, 0), 2.5), 'halla': (1.1, (0, 10, 8, 12), 6), 'lohkare': (1.0, (0, 14, 16, 16), 9),
+        'hyrsky': (1.1, (0, 4, 6, 6), 3.5), 'jannite': (0.6, (0, 3, 2, 3), 2), 'tykky': (1.1, (0, 8, 10, 8), 8), 'kaarre': (1.1, (14, 20, 24, 20), 10), 'kipina': (1.0, (6, 8, 8, 7), 3)}
+OVER = {'kaiho': 'syvanne', 'viilto': 'laukka', 'kaarre': 'lohkare', 'kipina': 'tuisku'}  # the riff that is played under each solo
 
 
 TOKEN = re.compile(P.TOKEN.pattern.replace("[!'", "[!?'"))  # and ? for a soft stroke
@@ -115,7 +167,7 @@ def lateness(notes, feel, bpm, metre, bars, luck):
     late, wander, last = [], 0.0, None
     for at in range(whole * bars):
         wander = 0.8 * wander + luck.gauss(0, 0.6) * drift
-        want = max(0.0, lay[at % whole % 4] + wander) if at else 0.0
+        want = max(0.0, lay[at % whole % len(lay)] + wander) if at else 0.0
         if at in struck:
             if last is not None: want = max(want, late[last] + min(step * (at - last), least) - step * (at - last))
             last = at
@@ -141,7 +193,7 @@ def bar_lines(notes, bpm, metre, luck, feel=None, late=None, kind='riff', bars=8
     for i, (no, at, size, chord, touch, string, fret, marks, bend, shake, fall) in enumerate(notes):
         palm, loud = P.PALM[touch], '!' in marks
         if feel:
-            deep = feel[0]
+            deep, beat = feel[0], len(feel[1])
             slur = any(c in marks for c in '^_')
             arc = ((no - 1) % 4) / 3 - 0.5 + 0.3 * (at / whole - 0.5)
             same = [n for n in (notes[i - 1] if i else None, notes[i + 1] if i + 1 < len(notes) else None) if n and n[2] == size == 1 and n[5:7] == [string, fret]]
@@ -150,7 +202,7 @@ def bar_lines(notes, bpm, metre, luck, feel=None, late=None, kind='riff', bars=8
                 lean = 0.13 * (size >= 4) + 0.10 * loud - 0.11 * slur - 0.05 * (size == 1) + 0.008 * (P.GUITAR_OPEN[string] + fret - middle) + 0.05 * arc
             else:
                 muted = muted + 1 if palm > 0.5 and at != before else 0 if palm <= 0.5 else muted
-                lean = (0.08 if at == 0 else 0.03 if at % 4 == 0 else -0.05 if at % 2 == 0 else -0.14) + 0.17 * loud + 0.07 * (palm < 0.5) - 0.03 * min(3, muted) + 0.10 * arc + (0.045 * (run - 4.5) if run > 1 else 0)
+                lean = (0.08 if at == 0 else 0.03 if at % beat == 0 else -0.05 if at % 2 == 0 else -0.14) + 0.17 * loud + 0.07 * (palm < 0.5) - 0.03 * min(3, muted) + 0.10 * arc + (0.045 * (run - 4.5) if run > 1 else 0)
             accent = min(0.95, max(0.3, 0.57 + deep * (lean - 0.28 * ('?' in marks) + luck.gauss(0, 0.045))))
             if kind == 'bass': palm = min(0.75, max(0, (0.5 if palm else 0.06) - 0.7 * deep * (accent - 0.5) + luck.gauss(0, 0.04)))
             elif palm > 0.5 and touch != 'x': palm = min(1, max(0.5, palm - 0.13 - 0.75 * deep * (accent - 0.52) - 0.08 * arc + luck.gauss(0, 0.04)))
@@ -182,7 +234,8 @@ def bar_lines(notes, bpm, metre, luck, feel=None, late=None, kind='riff', bars=8
 
 
 def lifted(bars, bpm, metre):
-    """A finger that has to jump to another string, further than the hand reaches, lifts 50 ms before the next stroke."""
+    """A finger that has to jump to another string, further than the hand reaches, lifts 50 ms before the next stroke.
+    Within one chord an open string counts as well: in another key it is a fret."""
     lift = 0.05 * bpm / 60 * metre[1] / 4
     def at(w): bar, beat, tick = map(int, w[0].split('.')); return ((bar - 1) * metre[0] + beat - 1) * 960 + tick
     words = [[line.split() for line in bar] for bar in bars]
@@ -190,7 +243,9 @@ def lifted(bars, bpm, metre):
     for bar, lines in enumerate(words):
         for no, w in enumerate(lines):
             end = at(w) + round(float(w[5]) * 960)
-            if int(w[2]) and any(abs(at(n) - end) <= 1 and n[1] != w[1] and int(n[2]) and abs(int(n[2]) - int(w[2])) > 5 for n in notes):
+            then = [n for n in notes if abs(at(n) - end) <= 1]
+            own = next((k for k, n in enumerate(then) if n[1] == w[1]), 0)  # struck again, but after these strings of the same chord
+            if any(abs(int(n[2]) - int(w[2])) > 5 and (k < own or n[1] != w[1] and int(w[2]) and int(n[2])) for k, n in enumerate(then)):
                 bars[bar][no] = bars[bar][no].replace(f' {w[4]:<4} {w[5]:<5} ', f' {w[4]:<4} {said((float(w[5]) - lift) * 960):<5} ', 1)
     return bars
 
@@ -243,7 +298,7 @@ def main():
                 hits += [(int(a), piece, level) for a in at]
             if feel: # a drummer: the quick second kick is softer, hats lean on the beat
                 kicks = {a for a, piece, _ in hits if piece == 'kick'}
-                hits = [(a, piece, round(min(1, level + luck.gauss(0, 0.03) - 0.12 * (piece == 'kick' and a - 1 in kicks) - 0.12 * (piece == 'hat' and a % 4 != 0) - 0.15 * (piece == 'snare' and a % 4 != 0)), 2)) for a, piece, level in hits]
+                hits = [(a, piece, round(min(1, level + luck.gauss(0, 0.03) - 0.12 * (piece == 'kick' and a - 1 in kicks) - 0.12 * (piece == 'hat' and a % len(feel[1]) != 0) - 0.15 * (piece == 'snare' and a % len(feel[1]) != 0)), 2)) for a, piece, level in hits]
             drums.append([f'{no}.{a // grid + 1}.{a % grid * 960 // grid:<6} {piece:<5} {level}' for a, piece, level in sorted(hits)])
         write('drums', file, head(f'The beat for {name}.', f'{name} drums', 'drums', bpm, metre, len(bars), root), drums)
     for file, (name, english, about, bpm, bars) in SOLOS.items():

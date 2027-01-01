@@ -42,7 +42,9 @@ A new word or header line: `core/src/RiffText.cpp` reads it (`RiffText.h` holds 
 
 `tools/riffs/make_library.py` holds them in short form, in the signs of `make_patterns.py` plus `*N` (the stroke N times): riff, bass, beat, and the solos with the bass of the riff they go over (`OVER`). Add to `RIFFS` or `SOLOS`, then run it without options: it writes its own files again and leaves those written by hand alone (`murtuma`, `kiskot`, `routanousu`, the first four solos). It deletes nothing. Unless a bass is given, it follows the guitar's lowest note. One that is given has "a line of its own": the checker then wants no second, seventh or tritone against the guitar.
 
-**A hand's feel** (D63): `FEEL` has a line for each riff: how far force varies, how late each sixteenth of a beat lies, how far time wanders. Without a line a riff comes out even, which the owner heard as robotic. High gain and the bass rig even out force, so what one hears is the palm, dead notes (`x`), lengths, slurs and time. `?` is a soft stroke. Keep times on steps of three ticks: then a length is exact in the text, and a note ends just where the next starts.
+**A hand's feel** (D63): `FEEL` has a line for each riff: how far force varies, how late each sixteenth of a beat lies (six values in 12/8), how far time wanders. Without a line a riff sounds robotic (owner). High gain and the bass rig even out force, so what one hears is the palm, dead notes (`x`), lengths, slurs and time. `?` is a soft stroke. Keep times on steps of three ticks: then a length is exact in the text, and a note ends just where the next starts.
+
+A slur from a pitch that is also an open string fails as MIDI: hammer up to it first. Bend the bass with the guitar; no test hears it.
 
 Batches of about ten, whole riffs first, and no new batch before the owner has heard the last (D62). Table of ideas: [RIFF-NOTES](../RIFF-NOTES.md).
 

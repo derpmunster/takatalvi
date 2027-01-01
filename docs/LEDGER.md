@@ -16,7 +16,7 @@ History, never required reading. Each entry holds for its day: "nobody has heard
 | The owner on sounds, preset by preset | the first round, then rounds two, three and four |
 | Bends, slides, vibratos of real players; mud | round three |
 | Riffs sent to the piano roll | riffs in FL Studio's piano roll |
-| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, and rounds five and six after it |
+| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, the second batch, and rounds five to seven |
 
 ## 2026-12-29: first real chain (seed 1, 48 kHz, defaults), measured only
 
@@ -306,3 +306,24 @@ Laukka's bass has a part of its own with two slides. Pyry has one pause of a bea
 | --- | --- |
 | Riff player and renderer | a note that ends where another starts could be let go after that stroke instead of before it, by a rounding error, once lengths were no longer halves and quarters. Both round the last digits away now. Default render of Murtuma with its bass: the same samples |
 | As MIDI | a soft stroke with a light palm comes out harder in a file (up to 2 dB in the first draft of Pyry), so the script strikes those a little harder itself: under 1 dB now |
+
+### Listening page, round six (2027-01-01)
+
+Good, without words: Laukka, Jäänmurtaja, Nietos, Pyry, Vino, Syvänne, Kaiho, Viilto. Needs tuning: Naulain, "let's try bring this 2 keys up".
+
+### The second batch (2027-01-01), round seven of the page
+
+Naulain is read as two semitones higher: home on D#1, chugs at fret 2 of the ninth string, the highest notes on the strings above. Two strokes became rests, because the hand has to move where it was open before.
+
+| New | Played with | Guitar alone against the mix, LU |
+| --- | --- | --- |
+| Railo | Pakkasyö | -2.5 |
+| Ahtojää | Palo | -3.4 |
+| Tuisku, and the solo Kipinä over it | Hautakivi, Kaukovalo | -2.6 |
+| Halla | Ensilumi | -2.3 |
+| Lohkare, and the solo Kaarre over it | Suo, Palo | -1.9 |
+| Hyrsky | Rakka | -2.4 |
+| Jännite | Vika | -3.0 |
+| Tykky | Kuura | -2.2 |
+
+For comparison: Pyry -2.2, Vino -2.6, Naulain now -2.8. Most alike of all pairs with a new one (`check_riffs.py`, 0 to 1): Naulain and Railo, 0.32; Kiskot and Murtuma have 0.31. No likeness to known music was noticed while writing, and none was looked up. **Not heard yet.**

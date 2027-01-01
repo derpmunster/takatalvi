@@ -39,7 +39,8 @@ Riff textRiff (const std::string& header, const std::string& events)
     return riff.value();
 }
 
-const char* const kRiffs[] = { "murtuma", "kiskot", "routanousu", "laukka", "jaanmurtaja", "nietos", "pyry", "vino", "syvanne", "naulain", "viima" };
+const char* const kRiffs[] = { "murtuma", "kiskot", "routanousu", "laukka", "jaanmurtaja", "nietos", "pyry", "vino", "syvanne", "naulain", "viima",
+                               "railo", "ahtojaa", "tuisku", "halla", "lohkare", "hyrsky", "jannite", "tykky" };
 
 struct Got
 {
