@@ -159,9 +159,9 @@ The owner marked all of this batch good. On the switch: rarely, as a flourish th
 | Halko ("split log") | 118 bpm, F# | The axe falls, nothing happens, then two halves drop, one high and one low |
 | Airut ("herald") | 136 bpm, gallop, A | The news is the same every time, the herald only stands a little taller |
 
-Solos: Tuike ("twinkle"), slow, over Usva; Isku ("strike"), long slides down from above, over Salama played twice; Havu ("evergreen"), half blues and half jazz, over Kontio; Taival ("the long way"), a march, over Airut played twice.
+Solos: Tuike ("twinkle"), slow, over Usva; Isku ("strike"), a tune on the half step above its root that answers itself in thirds, over Salama played twice; Havu ("evergreen"), half blues and half jazz, over Kontio; Taival ("the long way"), a march, over Airut played twice.
 Isku and Taival go past the end of the six-string's neck, so they are heard on the nine-string; Havu and Tuike fit.
-The owner marked all but Isku and Havu good; both were written again. A busy riff wants a calm solo, and a solo may use notes outside the scale: half steps on the way, the sixth, the ninth, a minor third bent towards major.
+The owner marked all but Isku and Havu good; both were written again, Isku twice: calmer first, then with a melody of another kind, because it was too much like the other solos. Nuoska is good too. A busy riff wants a calm solo, and a solo may use notes outside the scale: half steps on the way, the sixth, the ninth, a minor third bent towards major.
 
 ## Drum files
 

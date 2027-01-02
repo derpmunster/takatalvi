@@ -16,7 +16,7 @@ History, never required reading. Each entry holds for its day: "nobody has heard
 | The owner on sounds, preset by preset | the first round, then rounds two, three and four |
 | Bends, slides, vibratos of real players; mud | round three |
 | Riffs sent to the piano roll | riffs in FL Studio's piano roll |
-| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, batches two to seven, how solos move, and rounds five to thirteen |
+| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, batches two to seven, how solos move, and rounds five to fourteen |
 | The kill switch, measured | the fifth and the sixth batch |
 | The six-string: levels, tone of its pickups, tuning, its presets | the six-string |
 
@@ -486,3 +486,11 @@ Both written again, for round fourteen:
 | Havu, now (Liito) | 48 | 29 | 0.17 | 23% | 12 | 9% |
 
 Isku: no run of sixteenths is left; seven notes are slid into, and half the bars have one or two strokes. Havu: offbeat eighths lie about 50 ms late, as a swing. **Not heard yet.**
+
+### Listening page, round fourteen (2027-01-02)
+
+Good, without words: Havu, and Nuoska, which had waited since round eight. Owner, after Nuoska: "Good to go".
+
+- Isku, needs tuning: "too similar to other solos, switch it up with the melodies"
+
+**Isku, a third time.** What no other solo has: no pitch outside natural minor with a flat second (the others all use the natural second, or the flat fifth), and a second voice a third below, in seven of sixteen bars. 54 strokes, reach 31, 0.29 leaps a second, 48% slurs, clash 9%. Most like it among the solos: Taival, 0.11. Still with Kaukovalo. **Not heard yet.**
