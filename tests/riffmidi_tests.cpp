@@ -51,7 +51,8 @@ const char* const kRiffs[] { "riffs/murtuma", "riffs/kiskot", "riffs/routanousu"
                              "riffs/railo", "riffs/ahtojaa", "riffs/tuisku", "riffs/halla", "riffs/lohkare", "riffs/hyrsky", "riffs/jannite", "riffs/tykky",
                              "riffs/hanki", "riffs/uhku", "riffs/jyry", "riffs/kaiku", "riffs/nuoska", "riffs/ukkonen", "riffs/viiru", "riffs/pohja",
                              "riffs/puuska", "riffs/kohva", "riffs/kide", "riffs/valkea", "riffs/ruoska", "riffs/sohjo", "riffs/kajo", "riffs/kuilu",
-                             "riffs/virta", "riffs/romu", "riffs/tahko", "riffs/haka", "riffs/loimu", "riffs/louhi", "riffs/uurre", "riffs/hile" };
+                             "riffs/virta", "riffs/romu", "riffs/tahko", "riffs/haka", "riffs/loimu", "riffs/louhi", "riffs/uurre", "riffs/hile",
+                             "riffs/ahjo", "riffs/hukka", "riffs/riite", "riffs/tuoni", "riffs/tiera", "riffs/manala", "riffs/jotos", "riffs/korpi" };
 
 /** What the strings of one take got, and when each note ended. */
 struct Take final : PerformanceObserver

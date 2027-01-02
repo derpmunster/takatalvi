@@ -296,6 +296,8 @@ struct Channel
     void undo() const { plugin->Dispatcher (0x544b5402, 0, 0); }
     void redo() const { plugin->Dispatcher (0x544b5402, 1, 0); }
     bool chooseRiff (int index) const { return plugin->Dispatcher (0x544b5403, index, 0) == 1; }
+    /** By the name that projects save. Its number moves with every new riff. */
+    bool chooseRiff (const char* id) const { return plugin->Dispatcher (0x544b5403, 0, reinterpret_cast<intptr_t> (id)) == 1; }
     bool sendRiff (bool bass) const { return plugin->Dispatcher (0x544b5406, bass ? 1 : 0, 0) == 1; }
     bool loadCabinet (const char* file) const { return plugin->Dispatcher (0x544b5404, 0, reinterpret_cast<intptr_t> (file)) == 1; }
     bool tie (const char* text) const { return plugin->Dispatcher (0x544b5405, 0, reinterpret_cast<intptr_t> (text)) == 1; }
@@ -749,7 +751,7 @@ void testPianoRoll()
     step = "sending a riff to the piano roll";
     Channel c;
     check (! c.sendRiff (false) && host.sent.notes.empty(), "without a riff nothing goes to the piano roll");
-    c.chooseRiff (1);
+    c.chooseRiff ("haka"); // eight bars of 4/4 with a hand's feel, a half-muted line and chords
     const auto velocityOf = [] (const TNoteParams& n) { float v; std::memcpy (&v, &n.Vol, sizeof v); return v; };
     const auto tell = [&] (int ppq) { TTimeSigInfo t { 16, 4, ppq }; c.plugin->Dispatcher (FPD_SetTimeSig, 0, reinterpret_cast<intptr_t> (&t)); };
     const auto lastTick = [] { int last = 0; for (const auto& n : host.sent.notes) last = std::max (last, n.Position + n.Length); return last; };

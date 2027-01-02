@@ -1,0 +1,49 @@
+# Säde, "ray". A bright, slow solo over Jotos. The idea: the riff never says whether it is happy. The first long note here does, and every one after it lies higher, up to the last. Original. Written by tools/riffs/make_library.py
+format: 1
+name: Säde
+type: solo
+bpm: 96
+meter: 4/4
+bars: 8
+tuning: standard
+root: B1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1
+1.2.33     4 9  d 0    0.984375 0.62 vibrato=40
+1.3.18     3 8  d 0    0.521875 0.43
+1.3.519    3 11 d 0    1.4875 0.56 hammer vibrato=45
+# Bar 2
+2.1.27     2 9  d 0    1.975 0.74 vibrato=50
+2.3.3      2 7  d 0    0.528125 0.39 pull
+2.3.510    3 9  d 0    0.484375 0.40
+2.4.15     2 9  d 0    1     0.64 vibrato=40
+# Bar 3
+3.1.507    3 11 d 0    0.478125 0.72
+3.2.6      2 12 d 0    0.515625 0.69
+3.2.501    1 11 d 0    1.496875 0.86 vibrato=50
+3.4.18     1 9  d 0    0.5125 0.47 pull
+3.4.510    1 7  d 0    0.478125 0.44 pull
+# Bar 4
+4.1.9      1 9  d 0    1.53125 0.82 vibrato=45
+4.2.519    1 7  d 0    1.509375 0.56 pull vibrato=45
+4.4.48     2 10 d 0    0.98125 0.59 vibrato=40
+# Bar 5
+5.1.30     4 9  d 0    0.51875 0.60
+5.1.528    3 8  d 0    0.471875 0.33
+5.2.21     3 11 d 0    0.525 0.34 hammer
+5.2.525    2 12 d 0    0.48125 0.55
+5.3.27     1 11 d 0    0.53125 0.48
+5.3.537    1 16 d 0    1.496875 0.89 slide vibrato=50
+# Bar 6
+6.1.54     1 19 d 0    1.478125 0.95 vibrato=55
+6.2.513    1 16 d 0    0.5   0.57 pull
+6.3.33     1 14 d 0    0.496875 0.50 pull
+6.3.510    1 16 d 0    0.484375 0.48 hammer
+6.4.15     1 14 d 0    1.021875 0.67 pull vibrato=45
+# Bar 7
+7.1.36     1 17 d 0    1.5   0.92 vibrato=50
+7.2.516    1 16 d 0    0.48125 0.48 pull
+7.3.18     1 19 d 0    2.0125 0.95 slide vibrato=55
+# Bar 8
+8.1.30     1 23 d 0    2.5   0.95 vibrato=60

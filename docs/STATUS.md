@@ -12,7 +12,7 @@ The owner has the brief; a copy may lie at `docs/PROMPT.md`, which git ignores.
 | Playing | built. Kill switch (D65): in no test build yet. In FL Studio on Windows (owner, 2026-12-30) riffs over tabs, the piano roll button, bends for each note and note colors work |
 | Presets | 80 are planned; those that exist are in `content/presets/instrument`, all heard by the owner |
 | Riffs, licks, solos, patterns | in the Riffs view (D54). Round four of the owner's private listening page (2026-12-31): all good |
-| Library | planned: 60 riffs, 20 bass lines, 20 solos (D62). Four batches good. Solos Utu and Kynsi again, the fifth batch: **not heard yet** |
+| Library | planned: 60 riffs, 20 bass lines, 20 solos (D62). Five batches good, but for five pieces. Those, retuned, and the sixth: **not heard yet** |
 | Takatalvi FX | frozen, replaced by Poljin (D52, D53, D57) |
 | Windows installer | tested with real installs on every push. Not signed. Without Takatalvi FX since test build 7 |
 | Mac | a zip without installer or guide. Not known to have been tried |
@@ -25,7 +25,7 @@ The owner has the brief; a copy may lie at `docs/PROMPT.md`, which git ignores.
 | Q1 | Spare places for the other lists too (pickups, bass hands, bass amps, takes, pedal modes)? Without them a new entry shifts automation | Yes, but not for takes, before the release | Growing those lists later |
 | Q2 | What does 0.1.0 need: all 80 presets, a Mac installer, a reel, a web page, the tag's name? | Follow the family's releases | The release |
 | Q3 | A public version of the decisions D1 to D11 that still hold | Yes, a line for each | Only a full decision log |
-| Q4 | Which of round ten stay, and Nuoska? | | The next batch |
+| Q4 | Which of round eleven stay, and Nuoska? | | The next batch |
 
 ## Outside main
 
@@ -53,5 +53,5 @@ Never merge the trials `installer-try`, `mac-corner`, `mac-pointer`.
 - The riff keys (notes 0 to 23) lie below most keyboards; 109 to 119 may be easier.
 - A bass line without a riff cannot get into the riff player.
 - The pitch wheel on ringing strings; a MIDI channel for each string in exported riffs; how `StringGate` holds its peak.
-- For the ears: machine noise (0.2), pick click, 0.55 for Avanto's Frequency.
+- Ears: machine noise (0.2), pick click, 0.55 for Avanto's Frequency.
 - Wanted: more classic metal guitars (owner), names for tempo divisions.

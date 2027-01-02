@@ -48,7 +48,7 @@ A slur from a pitch that is also an open string fails as MIDI: hammer up to it f
 
 Solos reach wide (D64): see `tools/riffs/solo_reach.py`. Batches of about ten, whole riffs first, and no new batch before the owner has heard the last (D62). Ideas: [RIFF-NOTES](../RIFF-NOTES.md).
 
-**Kill switch** (D65): `KILL` in the script has a text for each bar. Its words share the bar evenly; `-` sounds, `x` is cut off. The string dies away behind it: strike a long note again before a dense stutter.
+**Kill switch:** rare (D66). `KILL` has a text for each bar. Its words share the bar evenly; `-` sounds, `x` is cut off, a number is so many cuts. Re-strike long notes before a dense stutter; echoes fill gaps.
 
 ## Patterns for a preset
 

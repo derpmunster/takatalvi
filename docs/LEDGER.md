@@ -16,8 +16,8 @@ History, never required reading. Each entry holds for its day: "nobody has heard
 | The owner on sounds, preset by preset | the first round, then rounds two, three and four |
 | Bends, slides, vibratos of real players; mud | round three |
 | Riffs sent to the piano roll | riffs in FL Studio's piano roll |
-| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, batches two to five, how solos move, and rounds five to nine |
-| The kill switch, measured | the fifth batch |
+| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, batches two to six, how solos move, and rounds five to ten |
+| The kill switch, measured | the fifth and the sixth batch |
 
 ## 2026-12-29: first real chain (seed 1, 48 kHz, defaults), measured only
 
@@ -389,3 +389,37 @@ Good, without words: Puuska, Kohva, Kide, Valkea, Ruoska, Sohjo, Kajo, Kuilu, an
 A long note had died away before the densest stutter came: in Utu and Katko such a note is struck again at the half bar.
 
 Riffs: Virta (Sulatto), Romu (Vika), Tahko (Mursu), Haka (Ensilumi), Loimu (Rakka), Louhi (Tunturi), Uurre (Kelo), Hile (Kuura). Virta and Romu use the switch. Guitar alone against the mix: -2.3 to -3.5 LU. **Not heard yet.**
+
+### Listening page, round ten (2027-01-02)
+
+Good, without words: Virta, Louhi, Häkä, Tahko, Uurre, Loimu, Hile. Still no mark: Nuoska. Needs tuning:
+
+- Utu: "The on/off needs to be more rapid, machine like stutters."
+- Kynsi: "Musicality of the solo needs to be more uplifting/aggressive. not all solos need a kiillswitch"
+- Katko: "tone it down on the killswitch, doesn't need to be prevalent everywhere"
+- Romu: "remove kill switch"
+- Särö: "remove kill switch, what makes it unique is that it is rare"
+
+### The sixth batch (2027-01-02), round eleven of the page
+
+**Why Utu did not stutter like a machine.** Two reasons, both measured. Most cuts came two to four times a beat; now eight a beat is the slowest burst, twelve and sixteen follow. And Kaukovalo's echo filled them. Depth of a cut in the new Utu, its second half against the sound just before, median:
+
+| Preset | Cuts under 20 ms | 20 to 30 ms | 30 to 40 ms |
+| --- | --- | --- | --- |
+| Kaukovalo, before | -9 dB | -10 | -12 |
+| Vika, now | -37 | -60 | -75 |
+| Rakka | -32 | -43 | -49 |
+| Palo | -31 | -37 | -50 |
+
+| Solo | Strokes | Reach | Leaps a second | Slurs | What changed |
+| --- | --- | --- | --- | --- | --- |
+| Utu, over Kajo (Vika) | 43 | 39 | 0.22 | 40% | Same notes, other cuts, another preset |
+| Kynsi, over Ruoska (Rakka) | 103 | 28 | 0.16 | 30% | A new tune: three strokes, then a leap to a note that sings, higher in each of four throws. No switch |
+| Katko, over Virta (Palo) | 49 | 27 | 0.03 | 43% | The switch in bars 8 and 16 only. Where it used to cut a held note there is a melody |
+| Särö, over Romu (Rakka) | 30 | 29 | 0.07 | 20% | Same notes, no switch |
+| Säde, new, over Jotos (Kaukovalo) | 30 | 28 | 0.05 | 43% | |
+| Hurme, new, over Hukka (Palo) | 89 | 27 | 0.22 | 39% | |
+
+Säde's last note was slid into at fret 23 and had died within a beat; it is struck now.
+
+Riffs: Romu without the switch. New: Ahjo (Hiisi), Hukka (Jääsaha), Riite (Kuura), Tuoni (Järkäle), Tiera (Suo), Manala (Hautakivi), Jotos (Tunturi), Korpi (Vaara). Guitar alone against the mix: -2.1 to -3.2 LU. Most alike: Hukka and Valkea, 0.34, for their rhythm; in melody 0.02. **Not heard yet.**

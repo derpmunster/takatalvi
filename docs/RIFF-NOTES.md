@@ -118,7 +118,7 @@ A whole riff stays at fret 13 or below, or it has no room in the highest keys: K
 | Riff | Feel | Idea |
 | --- | --- | --- |
 | Virta ("current") | 112 bpm, kill switch | The hand only holds the chord, the thumb chops it up, and the bass goes on as if nothing had happened |
-| Romu ("scrap") | 126 bpm, machine, kill switch, F# | Short stabs with holes; when a chord is held at last, the switch tears the same holes into it |
+| Romu ("scrap") | 126 bpm, machine, F# | Short stabs with holes, and then a chord that is held at last. The switch went, at the owner's wish |
 | Tahko ("grindstone") | 12/8, 174 quarters a minute, stomp | The stone turns evenly, the blade is pressed harder every time round |
 | Häkä ("carbon monoxide") | 90 bpm, quiet, A | A half-muted line on tiptoe is easy to miss, until the same notes stand there as chords |
 | Loimu ("blaze") | 194 bpm, a fast tune on the middle strings, G# | It keeps jumping back to the note it started from, and then only its chords are left |
@@ -126,7 +126,23 @@ A whole riff stays at fret 13 or below, or it has no room in the highest keys: K
 | Uurre ("groove") | 104 bpm, strut, F# | The dead strokes are the riff, and the notes only say where they are |
 | Hile ("hoarfrost") | 3/4, 96 bpm, clean, B | One string more opens in every bar, and the top one answers a step higher |
 
-Solos: Utu and Kynsi again, Katko ("cut") over Virta, Särö ("crack") over Romu. All four use the kill switch: it is a rhythm instrument of its own, so the notes under it are long and few.
+Solos: Utu and Kynsi again, Katko ("cut") over Virta, Särö ("crack") over Romu. All four used the kill switch at first. The owner wants it rare (D66): now it is in Utu, and twice in Katko.
+Under a burst of cuts the notes are long and few, and the preset is dry, because an echo fills the gaps.
+
+## The sixth batch (2027-01-02)
+
+| Riff | Feel | Idea |
+| --- | --- | --- |
+| Ahjo ("forge") | 116 bpm, threes over four | The blow never falls where the foot does, until the bar is nearly over |
+| Hukka ("wolf") | 168 bpm, punk, F# | Two chords snap at each other, then the same pack in long strides |
+| Riite ("the first thin ice") | 7/8, 126 bpm, clean, E | The last step of the bar is missing, and the top note floats over the gap |
+| Tuoni ("the river of the dead") | 6/4, 76 bpm, doom | An oar goes in, the boat glides, the far bank comes a step nearer |
+| Tiera ("snow under the boot") | 92 bpm, five, five and six | The walk gets used to the lump under one heel |
+| Manala ("the world below") | 138 bpm, machine, squeals | Three knocks and a hole, and something screams behind the wall |
+| Jotos ("a trek on skis") | 96 bpm, open chords, B | Two long strides and a look at the horizon, wider every time |
+| Korpi ("the deep wood") | 3/4, 182 bpm, E, sixteen bars | A small tune runs between the trees, then the trees begin to move |
+
+Solos: Säde ("ray"), bright and slow, over Jotos; and Hurme ("blood"), fast, over Hukka played twice.
 
 ## Drum files
 

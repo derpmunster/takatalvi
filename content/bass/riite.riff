@@ -1,0 +1,30 @@
+# The bass under Riite, a line of its own. Original. Written by tools/riffs/make_library.py
+format: 1
+name: Riite bass
+type: bass
+bpm: 126
+meter: 7/8
+bars: 8
+tuning: standard
+root: E2
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1
+1.1.0      4 0  d 0    7.0125 0.91
+# Bar 2
+2.1.12     3 3  d 0    6.9875 0.95 vibrato=14
+# Bar 3
+3.1.0      3 5  d 0    7.03125 0.88 vibrato=14
+# Bar 4
+4.1.30     3 2  d 0    6.96875 0.95 vibrato=14
+# Bar 5
+5.1.0      4 0  d 0    4.01875 0.89
+5.5.18     4 0  d 0.407 3     0.68
+# Bar 6
+6.1.18     3 3  d 0    6.98125 0.95 vibrato=14
+# Bar 7
+7.1.0      3 5  d 0    7.01875 0.85 vibrato=14
+# Bar 8
+8.1.18     3 2  d 0    3     0.95
+8.4.18     4 3  d 0.013 2.025 0.60
+8.6.42     4 2  d 0    1.95625 0.72

@@ -154,8 +154,16 @@ public:
                 if (index == 0) processor_.boards().undo(); else processor_.boards().redo();
                 break;
             case kRiff:
-                processor_.riffs().choose (static_cast<int> (index));
-                return processor_.riffs().chosen() == static_cast<int> (index) ? 1 : 0;
+            {
+                int wanted = static_cast<int> (index);
+                if (value != 0) // by its name, as projects save it
+                {
+                    const auto& all = Riffs::all();
+                    wanted = static_cast<int> (std::find_if (all.begin(), all.end(), [&] (const auto& e) { return e.id == reinterpret_cast<const char*> (value); }) - all.begin());
+                }
+                processor_.riffs().choose (wanted);
+                return processor_.riffs().chosen() == wanted ? 1 : 0;
+            }
             case kCabinet:
                 if (value == 0) { processor_.ownCabinet().clear(); return 1; }
                 return processor_.ownCabinet().load (juce::File (juce::String::fromUTF8 (reinterpret_cast<const char*> (value)))).isEmpty() ? 1 : 0;

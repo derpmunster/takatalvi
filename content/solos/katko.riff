@@ -1,4 +1,4 @@
-# Katko, "power cut". A solo over Virta, played twice through. The idea: two guitars on one wire. While the riff is cut off the solo sounds, and while the solo is cut off the riff does, until both get power at once. Original. Written by tools/riffs/make_library.py
+# Katko, "power cut". A solo over Virta, played twice through. The idea: the riff flickers and the solo burns steadily over it. Only twice does its own light go out, at the end of each half. Original. Written by tools/riffs/make_library.py
 format: 1
 name: Katko
 type: solo
@@ -10,111 +10,78 @@ root: C#1
 
 # position string fret stroke palm length accent [articulation]
 # Bar 1
-1.1.0      4 11 d 0    2.009375 0.69 vibrato=40
-1.3.9      4 11 d 0    2.015625 0.55 vibrato=40
-1.1.0 kill 0.75
-1.2.0 kill 0.5
-1.2.720 kill 0.5
-1.3.480 kill 0.25
+1.2.9      4 11 d 0    1.50625 0.70 vibrato=45
+1.3.495    3 9  d 0    0.503125 0.44
+1.4.18     3 11 d 0    1.00625 0.43 hammer vibrato=40
 # Bar 2
-2.1.24     3 9  d 0    1.984375 0.64 vibrato=45
-2.3.9      3 9  d 0    1.99375 0.75 vibrato=45
-2.1.0 kill 0.75
-2.2.0 kill 0.5
-2.2.720 kill 0.5
-2.3.480 kill 0.25
+2.1.24     3 9  d 0    2.503125 0.87 vibrato=45
+2.3.507    3 7  d 0    0.484375 0.30 pull
+2.4.12     4 9  d 0    1     0.56 vibrato=40
 # Bar 3
-3.1.3      2 8  d 0    2.996875 0.59 vibrato=45
-3.4.0      2 9  d 0    1.009375 0.53 hammer vibrato=40
-3.1.0 kill 0.75
-3.2.0 kill 0.5
-3.2.720 kill 0.5
-3.3.480 kill 0.25
+3.1.498    3 9  d 0    0.4875 0.53
+3.2.6      2 9  d 0    0.515625 0.54
+3.2.501    2 10 d 0    0.48125 0.40 hammer
+3.3.3      2 12 d 0    2.00625 0.89 slide vibrato=50
 # Bar 4
-4.1.9      2 10 d 0    1.990625 0.72 vibrato=45
-4.3.0      2 8  d 0    1     0.57 pull vibrato=40
-4.1.0 kill 0.25
-4.1.480 kill 0.25
-4.2.0 kill 0.165625
-4.2.320 kill 0.165625
-4.2.640 kill 0.165625
+4.1.9      2 10 d 0    1.990625 0.86 vibrato=45
+4.3.0      2 9  d 0    0.5   0.42 pull
+4.3.480    3 9  d 0    0.5   0.52
 # Bar 5
-5.2.0      2 14 d 0    1     0.76 vibrato=45
-5.4.15     1 12 d 0    1     0.79 vibrato=45
+5.2.0      2 14 d 0    1     0.77 vibrato=45
+5.4.15     1 12 d 0    1     0.69 vibrato=45
 # Bar 6
-6.1.504    1 14 d 0    0.478125 0.75
-6.2.3      1 16 d 0    1     0.62 hammer vibrato=45
-6.3.504    1 12 d 0    0.478125 0.58
-6.4.3      1 9  d 0    1     0.55 pull vibrato=45
+6.1.504    1 14 d 0    0.478125 0.66
+6.2.3      1 16 d 0    1     0.61 hammer vibrato=45
+6.3.504    1 12 d 0    0.478125 0.60
+6.4.3      1 9  d 0    1     0.65 pull vibrato=45
 # Bar 7
-7.2.15     2 14 d 0    0.50625 0.65
-7.2.501    1 12 d 0    0.4875 0.55
-7.3.9      1 17 d 0    2.009375 0.86 slide vibrato=55
-7.4.160 kill 0.165625
-7.4.480 kill 0.165625
-7.4.800 kill 0.165625
+7.2.15     2 14 d 0    0.50625 0.71
+7.2.501    1 12 d 0    0.4875 0.60
+7.3.9      1 17 d 0    2.009375 0.83 slide vibrato=55
 # Bar 8
-8.1.18     1 14 d 0    2     0.89 bend=200 wait=0.187 over=0.448 vibrato=55
+8.1.18     1 14 d 0    2     0.85 bend=200 wait=0.187 over=0.448 vibrato=55
 8.1.240 kill 0.25
 8.1.720 kill 0.25
 8.2.160 kill 0.165625
 8.2.480 kill 0.165625
 8.2.800 kill 0.165625
 # Bar 9
-9.1.18     1 9  d 0    1.98125 0.84 vibrato=45
-9.3.0      1 9  d 0    2.015625 0.70 vibrato=45
-9.1.0 kill 0.75
-9.2.0 kill 0.5
-9.2.720 kill 0.5
-9.3.480 kill 0.25
+9.1.513    2 14 d 0    0.4875 0.72
+9.2.21     1 12 d 0    1.996875 0.76 slide vibrato=50
+9.4.18     1 11 d 0    0.51875 0.46 pull
+9.4.516    1 9  d 0    0.478125 0.36 pull
 # Bar 10
-10.1.15    1 12 d 0    1.996875 0.82 vibrato=45
-10.3.12    1 12 d 0    2.00625 0.64 vibrato=45
-10.1.0 kill 0.75
-10.2.0 kill 0.5
-10.2.720 kill 0.5
-10.3.480 kill 0.25
+10.1.15    2 12 d 0    0.984375 0.78 vibrato=40
+10.2.0     2 14 d 0    1.0125 0.54 hammer vibrato=40
+10.3.12    1 14 d 0    0.515625 0.54
+10.3.507   1 12 d 0    1.490625 0.66 pull vibrato=45
 # Bar 11
-11.1.18    1 15 d 0    2.99375 0.83 vibrato=50
-11.4.12    1 16 d 0    0.990625 0.73 hammer vibrato=45
-11.1.0 kill 0.75
-11.2.0 kill 0.5
-11.2.720 kill 0.5
-11.3.480 kill 0.25
+11.1.18    1 16 d 0    1.5125 0.79 vibrato=50
+11.2.510   1 14 d 0    0.49375 0.46 pull
+11.3.24    1 12 d 0    0.509375 0.46 pull
+11.3.513   1 14 d 0    0.478125 0.43 hammer
+11.4.12    1 16 d 0    0.990625 0.62 hammer vibrato=45
 # Bar 12
-12.1.3     1 17 d 0    2.009375 0.84 vibrato=50
-12.3.12    1 15 d 0    1     0.68 pull vibrato=45
-12.1.0 kill 0.25
-12.1.480 kill 0.25
-12.2.0 kill 0.165625
-12.2.320 kill 0.165625
-12.2.640 kill 0.165625
+12.1.3     1 17 d 0    2.009375 0.89 vibrato=50
+12.3.12    1 15 d 0    1     0.62 pull vibrato=45
 # Bar 13
-13.2.9     1 21 d 0    1     0.82 vibrato=55
-13.3.522   1 19 d 0    0.490625 0.62
-13.4.33    1 16 d 0    1     0.59 pull vibrato=45
+13.2.9     1 21 d 0    1     0.90 vibrato=55
+13.3.522   1 19 d 0    0.490625 0.58
+13.4.33    1 16 d 0    1     0.68 pull vibrato=45
 # Bar 14
-14.2.24    1 21 d 0    1     0.84 vibrato=55
-14.3.513   1 17 d 0    0.49375 0.68
-14.4.27    1 15 d 0    1     0.54 pull vibrato=45
+14.2.24    1 21 d 0    1     0.83 vibrato=55
+14.3.513   1 17 d 0    0.49375 0.67
+14.4.27    1 15 d 0    1     0.65 pull vibrato=45
 # Bar 15
-15.2.0     1 16 d 0    0.51875 0.70
+15.2.0     1 16 d 0    0.51875 0.79
 15.2.498   1 19 d 0    0.490625 0.63
-15.3.9     1 22 d 0    2     0.86 slide vibrato=60
-15.3.240 kill 0.25
-15.3.720 kill 0.25
-15.4.160 kill 0.165625
-15.4.480 kill 0.165625
-15.4.800 kill 0.165625
+15.3.9     1 22 d 0    2     0.95 slide vibrato=60
 # Bar 16
-16.1.9     1 21 d 0    1.996875 0.90 vibrato=55
-16.3.6     1 21 d 0    1.99375 0.92 vibrato=60
-16.1.120 kill 0.125
-16.1.360 kill 0.125
-16.1.600 kill 0.125
-16.1.840 kill 0.125
-16.2.160 kill 0.165625
-16.2.480 kill 0.165625
-16.2.800 kill 0.165625
+16.1.9     1 21 d 0    1.996875 0.89 vibrato=55
+16.3.6     1 21 d 0    1.99375 0.91 vibrato=60
 16.3.240 kill 0.25
-16.3.720 kill 1.25
+16.3.720 kill 0.25
+16.4.120 kill 0.125
+16.4.360 kill 0.125
+16.4.600 kill 0.125
+16.4.840 kill 0.125
