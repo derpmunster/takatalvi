@@ -16,7 +16,7 @@ History, never required reading. Each entry holds for its day: "nobody has heard
 | The owner on sounds, preset by preset | the first round, then rounds two, three and four |
 | Bends, slides, vibratos of real players; mud | round three |
 | Riffs sent to the piano roll | riffs in FL Studio's piano roll |
-| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, batches two to seven, how solos move, and rounds five to twelve |
+| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, batches two to seven, how solos move, and rounds five to thirteen |
 | The kill switch, measured | the fifth and the sixth batch |
 | The six-string: levels, tone of its pickups, tuning, its presets | the six-string |
 
@@ -467,3 +467,22 @@ Good, without words: Korppi (with Valkea, Ukkonen and Loimu), Liito (with Liekki
 | Taival, over Airut (Kaukovalo) | 56 | 29 | 0.07 | 61% | 0% |
 
 Riffs: Vyöry (Hiisi), Kontio (Suo), Naali, Salama and Airut (Korppi), Ruska (Hopea), Kaira (Vaara), Usva (Tunturi), Halko (Mursu). Guitar alone against the mix: -2.0 to -3.6 LU. Most alike: Vyöry and Virta, 0.35, for the long chord at the start; in melody 0.13. Vyöry was 0.41 at first and got denser chugs. **Not heard yet.**
+
+### Listening page, round thirteen (2027-01-02)
+
+Good, without words: Utu, Vyöry, Kontio, Naali, Ruska, Kaira, Salama, Usva, Halko, Airut, Tuike. Still no mark: Nuoska.
+
+- Taival, good: "Very Finnish,"
+- Isku, needs tuning: "too active and chiptune like, let's tone the enthusiasm down in some parts and have longer slides/sustaiins"
+- Havu, needs tuning: "Make it more blues/jazz we need different musical tones"
+
+Both written again, for round fourteen:
+
+| Solo | Strokes | Reach | Leaps a second | Slurs | Pitches of twelve | Clash |
+| --- | --- | --- | --- | --- | --- | --- |
+| Isku, before (Rakka) | 77 | 27 | 0.53 | 27% | 7 | 19% |
+| Isku, now (Kaukovalo) | 43 | 34 | 0.19 | 49% | 8 | 1% |
+| Havu, before (Liito) | 35 | 26 | 0.09 | 37% | 6 | 9% |
+| Havu, now (Liito) | 48 | 29 | 0.17 | 23% | 12 | 9% |
+
+Isku: no run of sixteenths is left; seven notes are slid into, and half the bars have one or two strokes. Havu: offbeat eighths lie about 50 ms late, as a swing. **Not heard yet.**

@@ -1,4 +1,4 @@
-# Havu, "evergreen". A bluesy solo over Kontio. The idea: it talks. A low question, a high answer, and each answer is a little ruder than the last. Original. Written by tools/riffs/make_library.py
+# Havu, "evergreen". A solo over Kontio, half blues and half jazz. The idea: it talks in notes that the other solos leave out. It walks up by half steps, leans on the sixth and the ninth, and bends the minor third until it is nearly major. Original. Written by tools/riffs/make_library.py
 format: 1
 name: Havu
 type: solo
@@ -10,45 +10,58 @@ root: F#1
 
 # position string fret stroke palm length accent [articulation]
 # Bar 1
-1.2.30     4 9  d 0    0.490625 0.56
-1.2.501    4 11 d 0    0.49375 0.30 hammer
-1.3.15     4 9  d 0    0.50625 0.30 pull
-1.3.501    4 7  d 0    0.496875 0.31 pull
-1.4.18     4 9  d 0    1     0.51 hammer vibrato=40
+1.1.567    5 9  d 0    0.434375 0.30
+1.2.24     5 11 d 0    0.26875 0.30
+1.2.282    5 12 u 0    0.75  0.30 hammer vibrato=30
+1.3.543    4 7  d 0    0.446875 0.45
+1.4.12     4 8  d 0    0.265625 0.40
+1.4.267    4 9  u 0    0.721875 0.38 hammer vibrato=35
 # Bar 2
-2.1.492    3 9  d 0    0.4875 0.30
-2.2.0      3 11 d 0    1     0.89 slide vibrato=45
-2.3.483    3 9  d 0    0.496875 0.51
-2.4.0      4 11 d 0    1     0.65 vibrato=40
+2.1.0      4 11 d 0    1     0.83 bend=50 wait=0.140 over=0.336 vibrato=40
+2.2.0      4 9  d 0    0.54375 0.44
+2.2.522    4 7  d 0    0.45625 0.43
+2.3.0      5 9  d 0    0.271875 0.36
+2.3.261    5 11 u 0    0.278125 0.31
+2.3.528    5 12 d 0    0.5   0.33 hammer
 # Bar 3
-3.2.15     2 10 d 0    1.003125 0.90 bend=200 wait=0.140 over=0.336 vibrato=45
-3.3.18     2 10 d 0    0.525 0.54
-3.3.522    2 7  d 0    0.48125 0.46 pull
-3.4.24     3 9  d 0    0.521875 0.49
-3.4.525    3 11 d 0    0.490625 0.36 hammer
+3.1.543    3 13 d 0    0.44375 0.30
+3.2.9      3 14 d 0    0.28125 0.45
+3.2.279    3 15 u 0    0.284375 0.30 hammer
+3.2.552    3 16 d 0    0.4375 0.51 hammer
+3.3.12     2 15 d 0    1.00625 0.95 vibrato=40
+3.4.18     2 13 d 0    0.28125 0.46
+3.4.288    2 12 u 0    0.73125 0.46 pull vibrato=35
 # Bar 4
-4.1.36     2 10 d 0    1.509375 0.79 vibrato=45
-4.2.525    2 8  d 0    1.5   0.67 pull vibrato=45
+4.1.30     2 17 d 0    1.559375 0.95 vibrato=45
+4.2.567    2 15 d 0    0.4375 0.73
+4.3.27     2 13 d 0    0.546875 0.75
+4.3.552    2 10 d 0    0.440625 0.61
+4.4.15     3 9  d 0    1     0.76 vibrato=40
 # Bar 5
-5.1.507    1 9  d 0    0.5   0.75
-5.2.27     1 12 d 0    1.51875 0.69 bend=200 wait=0.140 over=0.336 vibrato=50
-5.3.525    1 9  d 0    0.478125 0.59
-5.4.24     2 10 d 0    0.990625 0.73 vibrato=40
+5.1.549    1 12 d 0    0.234375 0.53
+5.1.774    1 13 u 0    0.215625 0.43 hammer
+5.2.21     1 14 d 0    1.00625 0.55 hammer bend=50 wait=0.140 over=0.336 vibrato=45
+5.3.27     1 12 d 0    0.5625 0.54
+5.3.567    1 11 d 0    0.428125 0.51
+5.4.18     1 8  d 0    0.990625 0.67 vibrato=40
 # Bar 6
-6.1.15     1 9  d 0    0.259375 0.75
-6.1.264    1 12 u 0    0.25625 0.54 hammer
-6.1.510    1 9  d 0    0.259375 0.40 pull
-6.1.759    2 10 u 0    0.234375 0.53
-6.2.24     2 12 d 0    1     0.75 vibrato=45
-6.3.510    2 12 d 0    0.490625 0.62
-6.4.21     1 9  d 0    0.990625 0.68 vibrato=45
+6.1.9      1 17 d 0    0.796875 0.73 vibrato=40
+6.1.774    1 16 u 0    0.2125 0.60
+6.2.18     1 14 d 0    0.559375 0.66
+6.2.555    1 12 d 0    0.45  0.68
+6.3.27     1 9  d 0    0.271875 0.57
+6.3.288    1 8  u 0    0.275 0.34 pull
+6.3.552    1 7  d 0    0.44375 0.47 pull
+6.4.18     2 10 d 0    1     0.73 vibrato=40
 # Bar 7
-7.1.12     1 14 d 0    0.503125 0.74
-7.1.495    1 17 d 0    1.525 0.78 bend=200 wait=0.140 over=0.336 vibrato=55
-7.3.39     1 14 d 0    0.996875 0.78 vibrato=45
-7.4.36     1 12 d 0    0.971875 0.62 pull vibrato=45
+7.1.540    1 17 d 0    1.471875 0.95 bend=100 wait=0.140 over=0.336 vibrato=50
+7.3.33     1 19 d 0    0.559375 0.67
+7.3.570    1 17 d 0    0.4375 0.74
+7.4.30     1 15 d 0    0.55  0.74
+7.4.558    1 13 d 0    0.425 0.62
 # Bar 8
-8.1.9      1 14 d 0    1.528125 0.95 vibrato=50
-8.2.516    1 12 d 0    1.478125 0.72 pull vibrato=45
-8.4.15     2 10 d 0    0.50625 0.66
-8.4.501    2 7  d 0    0.478125 0.48 pull
+8.1.6      1 14 d 0    1.578125 0.91 vibrato=50
+8.2.561    1 9  d 0    0.421875 0.64
+8.3.6      1 8  d 0    0.553125 0.64
+8.3.537    1 7  d 0    0.453125 0.39 pull
+8.4.12     2 10 d 0    0.9875 0.73 vibrato=40
