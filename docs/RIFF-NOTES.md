@@ -126,7 +126,7 @@ A whole riff stays at fret 13 or below, or it has no room in the highest keys: K
 | Uurre ("groove") | 104 bpm, strut, F# | The dead strokes are the riff, and the notes only say where they are |
 | Hile ("hoarfrost") | 3/4, 96 bpm, clean, B | One string more opens in every bar, and the top one answers a step higher |
 
-Solos: Utu and Kynsi again, Katko ("cut") over Virta, Särö ("crack") over Romu. All four used the kill switch at first. The owner wants it rare (D66): now it ends six phrases of Utu, and comes twice in Katko.
+Solos: Utu and Kynsi again, Katko ("cut") over Virta, Särö ("crack") over Romu. All four used the kill switch at first. The owner wants it rare (D66): now it comes three times in Utu, and twice in Katko.
 Under a burst of cuts the notes are long and few, and the preset is dry, because an echo fills the gaps.
 
 ## The sixth batch (2027-01-02)
@@ -144,6 +144,23 @@ Under a burst of cuts the notes are long and few, and the preset is dry, because
 
 Solos: Säde ("ray"), bright and slow, over Jotos; and Hurme ("blood"), fast, over Hukka played twice.
 The owner marked all of this batch good. On the switch: rarely, as a flourish that nobody expects.
+
+## The seventh batch (2027-01-02), the last of the plan
+
+| Riff | Feel | Idea |
+| --- | --- | --- |
+| Vyöry ("avalanche") | 142 bpm | The chord gets shorter in every bar and the chugs after it more, until nothing stands still |
+| Kontio ("bear") | 84 bpm, swagger with slides, F# | It looks clumsy, and then it is standing right there. The light flickers once, in bar 4 |
+| Naali ("arctic fox") | 5/4, 168 bpm, E | It jumps back to the same hole after every step, then runs with a pack of chords |
+| Ruska ("autumn colors") | 6/8, 84 bpm, clean, A | A leaf falls: the top note comes down a step in every bar, and the last step is half a one |
+| Kaira ("ice drill") | 9/8, 145 bpm | The same turn again and again, biting at another depth each time |
+| Salama ("lightning") | 184 bpm, thrash, E | Four fast strokes and a crack, then the line runs zigzag from string to string |
+| Usva ("haze") | 72 bpm, wide chords, B | Three quiet notes after each chord, which turn out to be a chord too |
+| Halko ("split log") | 118 bpm, F# | The axe falls, nothing happens, then two halves drop, one high and one low |
+| Airut ("herald") | 136 bpm, gallop, A | The news is the same every time, the herald only stands a little taller |
+
+Solos: Tuike ("twinkle"), slow, over Usva; Isku ("strike"), which falls where the others climb, over Salama played twice; Havu ("evergreen"), bluesy, over Kontio; Taival ("the long way"), a march, over Airut played twice.
+Isku and Taival go past the end of the six-string's neck, so they are heard on the nine-string; Havu and Tuike fit.
 
 ## Drum files
 

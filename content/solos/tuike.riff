@@ -1,0 +1,45 @@
+# Tuike, "twinkle". A slow solo over Usva. The idea: one star in the haze, then another, each a little higher, and at last a whole sky. Original. Written by tools/riffs/make_library.py
+format: 1
+name: Tuike
+type: solo
+bpm: 72
+meter: 4/4
+bars: 8
+tuning: standard
+root: B1
+
+# position string fret stroke palm length accent [articulation]
+# Bar 1
+1.2.21     4 9  d 0    0.984375 0.81 vibrato=40
+1.3.6      3 7  d 0    0.525 0.49
+1.3.510    3 6  d 0    0.5   0.34 pull
+# Bar 2
+2.1.501    3 6  d 0    0.4875 0.43
+2.2.9      3 7  d 0    1.009375 0.41 hammer vibrato=40
+2.3.18     2 7  d 0    2.00625 0.78 vibrato=50
+# Bar 3
+3.1.24     2 10 d 0    1.515625 0.89 vibrato=45
+3.2.519    2 8  d 0    0.4875 0.43 pull
+3.3.27     2 7  d 0    0.509375 0.47 pull
+3.3.516    3 7  d 0    1.496875 0.70 vibrato=45
+# Bar 4
+4.1.33     1 5  d 0    1.509375 0.77 vibrato=45
+4.2.522    2 7  d 0    0.496875 0.62
+4.3.39     1 4  d 0    2     0.71 vibrato=50
+# Bar 5
+5.2.36     1 7  d 0    0.9625 0.85 vibrato=45
+5.3.0      1 10 d 0    1.540625 0.78 slide vibrato=50
+5.4.519    1 9  d 0    0.48125 0.48 pull
+# Bar 6
+6.1.21     1 7  d 0    1.525 0.78 vibrato=45
+6.2.525    2 7  d 0    0.48125 0.51
+6.3.27     1 5  d 0    1.015625 0.74
+6.4.42     1 7  d 0    1.0125 0.60 hammer vibrato=45
+# Bar 7
+7.1.54     1 14 d 0    2.484375 0.95 slide vibrato=55
+7.3.519    1 12 d 0    0.478125 0.53 pull
+7.4.18     1 10 d 0    1.00625 0.67 pull vibrato=45
+# Bar 8
+8.1.24     1 9  d 0    1.5125 0.95 vibrato=50
+8.2.516    1 14 d 0    0.984375 0.90 slide vibrato=50
+8.3.501    1 19 d 0    1.478125 0.95 slide bend=200 wait=0.120 over=0.288 vibrato=60 fall=300

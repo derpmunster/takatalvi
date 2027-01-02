@@ -2,7 +2,7 @@
 
 Read this for anything in `content/` that is played. The text format is in [CONTRACTS](../CONTRACTS.md), "Riff text files" and "The finger"; why the first riffs are as they are, and the rules for palms and accents, in [RIFF-NOTES](../RIFF-NOTES.md).
 
-All is original. No tab, MIDI or recording is copied; no text names an artist or a song.
+All is original: no tab, MIDI or recording is copied, no artist or song named.
 
 ## What needs what
 
@@ -26,9 +26,9 @@ python3 tools/riffs/check_riffs.py --render build/tools/takatalvi-render FILE   
 python3 tools/riffs/check_riffs.py --self-test                # does the checker still catch faults?
 ```
 
-Under a second without `--render`; writes nothing. Without file names it looks at `content/riffs`, `content/bass` and `content/drums` only, so licks, solos, chords and patterns have to be named. It takes no `.drums` file by name. The limits for hands are at the top of the script. The renderer accepts riffs that no hand can play, so this script is the only guard against them.
+Under a second without `--render`. Without file names it looks at `content/riffs`, `content/bass` and `content/drums` only, so licks, solos, chords and patterns have to be named. It takes no `.drums` file. The limits for hands are at the top of the script. The renderer accepts riffs that no hand can play, so this script is the only guard against them.
 
-Then listen, with band:
+Then listen:
 
 ```sh
 build/tools/takatalvi-render --riff R.riff --bass B.riff --drums simple --preset content/presets/instrument/vaara.preset --out out.wav --json out.json
@@ -44,7 +44,7 @@ A new word or header line: `core/src/RiffText.cpp` reads it (`RiffText.h` holds 
 
 **A hand's feel** (D63): `FEEL` has a line for each riff: how far force varies, how late each sixteenth of a beat lies (six values in 12/8), how far time wanders. Without it a riff is robotic (owner). High gain evens out force: one hears palm, dead notes (`x`), lengths, slurs and time. `?` is a soft stroke. Keep times on steps of three ticks: then a length is exact in the text, and a note ends just where the next starts.
 
-A slur from a pitch that is also an open string fails as MIDI: hammer up to it first. Bend the bass with the guitar; no test hears it.
+A slur from a pitch that is also an open string fails as MIDI: hammer up to it first. So does 144 bpm in 9/8: steps fall between samples. Bend the bass with the guitar; no test hears it.
 
 Solos reach wide (D64): see `tools/riffs/solo_reach.py`. Batches of about ten, whole riffs first, and no new batch before the owner has heard the last (D62). Ideas: [RIFF-NOTES](../RIFF-NOTES.md).
 

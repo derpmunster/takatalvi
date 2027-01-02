@@ -44,7 +44,8 @@ const char* const kRiffs[] = { "murtuma", "kiskot", "routanousu", "laukka", "jaa
                                "hanki", "uhku", "jyry", "kaiku", "nuoska", "ukkonen", "viiru", "pohja",
                                "puuska", "kohva", "kide", "valkea", "ruoska", "sohjo", "kajo", "kuilu",
                                "virta", "romu", "tahko", "haka", "loimu", "louhi", "uurre", "hile",
-                               "ahjo", "hukka", "riite", "tuoni", "tiera", "manala", "jotos", "korpi" };
+                               "ahjo", "hukka", "riite", "tuoni", "tiera", "manala", "jotos", "korpi",
+                               "vyory", "kontio", "naali", "ruska", "kaira", "salama", "usva", "halko", "airut" };
 
 struct Got
 {

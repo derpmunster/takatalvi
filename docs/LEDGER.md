@@ -16,7 +16,7 @@ History, never required reading. Each entry holds for its day: "nobody has heard
 | The owner on sounds, preset by preset | the first round, then rounds two, three and four |
 | Bends, slides, vibratos of real players; mud | round three |
 | Riffs sent to the piano roll | riffs in FL Studio's piano roll |
-| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, batches two to six, how solos move, and rounds five to eleven |
+| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, batches two to seven, how solos move, and rounds five to twelve |
 | The kill switch, measured | the fifth and the sixth batch |
 | The six-string: levels, tone of its pickups, tuning, its presets | the six-string |
 
@@ -448,3 +448,22 @@ Owner: "Let's also add a 6-string Humbucker pickup guitar to the lineup" (D67). 
 High parts of some solos, such as Liekki and Hurme, lie an octave lower, where its neck ends.
 
 Presets: Korppi (bridge, Crunch), Liito (neck, lead), Hopea (one coil, clean). Guitar alone against the mix: -3.3 to -3.6 LU. Shaped by measurement. **Not heard yet.**
+
+### Listening page, round twelve (2027-01-02)
+
+Good, without words: Korppi (with Valkea, Ukkonen and Loimu), Liito (with Liekki), Hopea (with Hile). So the three presets of the six-string and its sound are approved. Still no mark: Nuoska.
+
+- Utu, needs tuning: "Remove 1/2 of killswitch"
+
+### The seventh batch (2027-01-02), round thirteen of the page
+
+**Utu.** The notes are the same. The switch comes in bars 7, 12 and 15, and no longer in 3, 5 and 10: 38 cuts instead of 74.
+
+| Solo | Strokes | Reach | Leaps a second | Slurs | Clash |
+| --- | --- | --- | --- | --- | --- |
+| Tuike, over Usva (Kaukovalo) | 26 | 26 | 0.07 | 46% | 5% |
+| Isku, over Salama (Rakka) | 77 | 27 | 0.53 | 27% | 19% |
+| Havu, over Kontio (Liito) | 35 | 26 | 0.09 | 37% | 9% |
+| Taival, over Airut (Kaukovalo) | 56 | 29 | 0.07 | 61% | 0% |
+
+Riffs: Vyöry (Hiisi), Kontio (Suo), Naali, Salama and Airut (Korppi), Ruska (Hopea), Kaira (Vaara), Usva (Tunturi), Halko (Mursu). Guitar alone against the mix: -2.0 to -3.6 LU. Most alike: Vyöry and Virta, 0.35, for the long chord at the start; in melody 0.13. Vyöry was 0.41 at first and got denser chugs. **Not heard yet.**

@@ -1,4 +1,4 @@
-# Utu, "mist". A solo over Kajo, played twice through. The idea: long notes that a hand holds and shakes, each wider than the one before, and at the end of a phrase a machine puts its finger on the switch for a moment. Original. Written by tools/riffs/make_library.py
+# Utu, "mist". A solo over Kajo, played twice through. The idea: long notes that a hand holds and shakes, each wider than the one before, and three times a machine puts its finger on the switch for a moment. Original. Written by tools/riffs/make_library.py
 format: 1
 name: Utu
 type: solo
@@ -19,16 +19,6 @@ root: B1
 3.1.0      2 12 d 0    2.559375 0.74 vibrato=50
 3.3.537    2 10 d 0    0.475 0.48 pull
 3.4.33     2 8  d 0    0.98125 0.73
-3.4.60 kill 0.0625
-3.4.180 kill 0.0625
-3.4.300 kill 0.0625
-3.4.420 kill 0.0625
-3.4.520 kill 0.040625
-3.4.600 kill 0.040625
-3.4.680 kill 0.040625
-3.4.760 kill 0.040625
-3.4.840 kill 0.040625
-3.4.920 kill 0.040625
 # Bar 4
 4.1.15     2 10 d 0    1.5   0.86 vibrato=35
 4.3.27     2 12 d 0    0.50625 0.69
@@ -37,20 +27,6 @@ root: B1
 5.1.0      1 10 d 0    2.534375 0.89 vibrato=30
 5.3.513    1 9  d 0    0.49375 0.42 pull
 5.4.27     1 7  d 0    0.996875 0.77
-5.4.40 kill 0.040625
-5.4.120 kill 0.040625
-5.4.200 kill 0.040625
-5.4.280 kill 0.040625
-5.4.360 kill 0.040625
-5.4.440 kill 0.040625
-5.4.510 kill 0.03125
-5.4.570 kill 0.03125
-5.4.630 kill 0.03125
-5.4.690 kill 0.03125
-5.4.750 kill 0.03125
-5.4.810 kill 0.03125
-5.4.870 kill 0.03125
-5.4.930 kill 0.03125
 # Bar 6
 6.1.24     1 12 d 0    2.5125 0.95 vibrato=40
 6.3.516    1 10 d 0    0.4875 0.49 pull
@@ -75,14 +51,6 @@ root: B1
 # Bar 10
 10.1.0     5 5  d 0    3.01875 0.64 vibrato=45
 10.4.18    5 9  d 0    1     0.51 slide
-10.4.60 kill 0.0625
-10.4.180 kill 0.0625
-10.4.300 kill 0.0625
-10.4.420 kill 0.0625
-10.4.540 kill 0.0625
-10.4.660 kill 0.0625
-10.4.780 kill 0.0625
-10.4.900 kill 0.0625
 # Bar 11
 11.1.18    4 5  d 0    3.028125 0.74 vibrato=45
 11.4.45    4 9  d 0    0.953125 0.67 slide vibrato=55
@@ -114,10 +82,6 @@ root: B1
 # Bar 15
 15.1.21    1 19 d 0    2     0.95 vibrato=60
 15.3.21    1 22 d 0    1.996875 0.95 slide vibrato=70
-15.3.540 kill 0.0625
-15.3.660 kill 0.0625
-15.3.780 kill 0.0625
-15.3.900 kill 0.0625
 15.4.30 kill 0.03125
 15.4.90 kill 0.03125
 15.4.150 kill 0.03125
