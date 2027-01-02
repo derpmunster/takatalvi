@@ -1,0 +1,28 @@
+# For the six-string. Shaped by measurement only so far: nobody has listened to it.
+format: 1
+name: Korppi
+group: rhythm
+use: A six-string into an old hot amp: open, barking chords and palm mutes that knock. Classic metal.
+board: pakkanen.1 |
+guitar_model: 1
+amp_model: 1
+cab_model: 3
+amp_drive: 0.72
+amp_low: 0.28
+amp_mid: 0.76
+amp_high: 0.68
+amp_tight: 0.55
+cab_position: 0.27
+cab_distance: 0.3
+ped_pakkanen_1_drive: 0.35
+ped_pakkanen_1_tight: 0.4
+ped_pakkanen_1_tone: 0.5
+guitar_level: -5
+macro 1: Drive 0.5 | amp_drive 0.56 | ped_pakkanen_1_drive 0.5
+macro 2: Weight 0.28 | amp_low 0.9
+macro 3: Bark 0.76 | amp_mid 0.44
+macro 4: Edge 0.68 | amp_high 0.6
+macro 5: Tight 0.55 | amp_tight 0.7 | ped_pakkanen_1_tight 0.4
+macro 6: Mic 0.27 | cab_position 0.9
+macro 7: Room 0.3 | cab_distance 0.9
+macro 8: Pick 0.2 | pick_position 0.5

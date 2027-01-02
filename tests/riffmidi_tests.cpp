@@ -4,6 +4,7 @@
 #include <tkt/Engine.h>
 #include <tkt/Hand.h>
 #include <tkt/RiffMidi.h>
+#include <tkt/SixStrings.h>
 #include <tkt/Rng.h>
 #include <algorithm>
 #include <atomic>
@@ -12,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <future>
 #include <iostream>
 #include <iterator>
@@ -309,6 +311,48 @@ TEST ("riffmidi", "every riff that comes along sounds the same as notes, but for
             CHECK (d.forceRaised < 1.0 && (carrier == RiffCarrier::File || d.harder == 0));
         }
     }
+}
+
+TEST ("riffmidi", "the six-string has every note of every riff, in its key, with the same slurs, and the hand can hold it")
+{
+    int files = 0, notes = 0, stretched = 0;
+    for (const auto* folder : { "riffs", "solos", "licks", "chords", "patterns" })
+        for (const auto& f : std::filesystem::directory_iterator (TKT_TEST_DATA "/../../content/" + std::string (folder)))
+        {
+            if (f.path().extension() != ".riff") continue;
+            const auto nine = riffOf (std::string (folder) + "/" + f.path().stem().string());
+            const auto six = onSixStrings (nine);
+            if (nine.type == "bass") { CHECK (six.tuning.strings == nine.tuning.strings && six.events.size() == nine.events.size()); continue; }
+            ++files;
+            CHECK (six.tuning.strings == 6 && six.events.size() == nine.events.size() && six.root == nine.root);
+            bool good = true;
+            for (std::size_t i = 0; i < std::min (six.events.size(), nine.events.size()); ++i)
+            {
+                const auto& a = nine.events[i];
+                const auto& b = six.events[i];
+                const int away = six.tuning.midi[static_cast<std::size_t> (b.string)] + b.fret - nine.tuning.midi[static_cast<std::size_t> (a.string)] - a.fret;
+                good = good && b.string >= 0 && b.string < 6 && b.fret >= 0 && b.fret <= kMaxFret && away % 12 == 0 && std::abs (away) <= 12 && b.start == a.start && b.art == a.art;
+                for (std::size_t j = i + 1; j < six.events.size() && six.events[j].start < b.start + b.length - 1e-9; ++j)
+                {
+                    const auto& o = six.events[j];
+                    good = good && (o.string != b.string || nine.events[j].string == a.string);
+                    stretched += o.fret > 0 && b.fret > 0 && std::abs (o.fret - b.fret) > kMaxStretch;
+                }
+                // What was hammered, pulled off or slid comes from the same string as before, as far as before.
+                if (i == 0 || (a.art != Articulation::HammerOn && a.art != Articulation::PullOff && a.art != Articulation::Slide)) continue;
+                for (std::size_t j = i; j-- > 0;)
+                    if (nine.events[j].string == a.string)
+                    {
+                        if (nine.events[j].start + nine.events[j].length > a.start - 1e-9) good = good && six.events[j].string == b.string && (b.fret > six.events[j].fret) == (a.fret > nine.events[j].fret);
+                        break;
+                    }
+            }
+            if (! good) std::cout << "    " << f.path().filename().string() << "\n";
+            CHECK (good);
+            notes += static_cast<int> (six.events.size());
+        }
+    std::cout << "    " << files << " files, " << notes << " notes, " << stretched << " pairs out of one hand's reach\n";
+    CHECK (files > 90 && stretched <= 5);
 }
 
 TEST ("riffmidi", "a lighter palm than the force allows is worth striking harder for")

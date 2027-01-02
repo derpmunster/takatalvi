@@ -883,6 +883,40 @@ TEST ("strings", "pickups and hands differ in tone and not in loudness")
     CHECK (share[2][1] > share[0][1] + 4 && share[2][2] > share[0][2] + 8);
 }
 
+TEST ("strings", "the six-string is as loud as the nine-string, in tune, and its three pickups differ")
+{
+    const auto make = [] (int kind, std::uint64_t seed)
+    {
+        auto i = makeGuitar (PickupKind::TightHumbucker);
+        i->prepare (48000, 2048);
+        i->setTuning (Tuning::guitarSix());
+        i->setKind (kind);
+        i->reset (seed);
+        return i;
+    };
+    double share[3] {}, worst = 0;
+    for (int pickup = 0; pickup < kPickups; ++pickup)
+        for (int string = 0; string < 6; ++string)
+        {
+            std::vector<double> loud;
+            for (std::uint64_t seed = 1; seed <= 5; ++seed)
+            {
+                Samples x;
+                const auto i = make (guitarKind (GuitarModel::SixString, pickup), seed);
+                i->stroke (hit (string));
+                run (*i, x, 0.5);
+                loud.push_back (measure::rmsDb (x));
+                share[pickup] += (bandDb (x, 2000, 5000, 0, 0.08) - bandDb (x, 20, 9000, 0, 0.08)) / 30;
+                const double hz = Tuning::guitarSix().frequency (string, 0), cents = measure::cents (partialHz (x, hz, 0.1, 0.1, 0.002), hz);
+                if (std::abs (cents) > std::abs (worst)) worst = cents;
+            }
+            CHECK_NEAR ("loudness of a string, dB", median (loud), -25, 1.3);
+        }
+    std::cout << "    2 to 5 kHz against all: bridge " << share[0] << ", neck " << share[1] << ", one coil " << share[2] << " dB; furthest from its pitch " << worst << " cents\n";
+    CHECK (share[1] < share[0] - 3 && share[2] > share[0] + 3);
+    CHECK (std::abs (worst) < 8); // the first partial alone, which a stiff string has a little low
+}
+
 TEST ("strings", "every kind and technique is in tune after 0.1 s")
 {
     double worst = 0;

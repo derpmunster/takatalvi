@@ -16,8 +16,9 @@ History, never required reading. Each entry holds for its day: "nobody has heard
 | The owner on sounds, preset by preset | the first round, then rounds two, three and four |
 | Bends, slides, vibratos of real players; mud | round three |
 | Riffs sent to the piano roll | riffs in FL Studio's piano roll |
-| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, batches two to six, how solos move, and rounds five to ten |
+| Riffs of the library: likeness, what the checker found, the owner's words, human dynamics | the library's first batch, batches two to six, how solos move, and rounds five to eleven |
 | The kill switch, measured | the fifth and the sixth batch |
+| The six-string: levels, tone of its pickups, tuning, its presets | the six-string |
 
 ## 2026-12-29: first real chain (seed 1, 48 kHz, defaults), measured only
 
@@ -423,3 +424,27 @@ Good, without words: Virta, Louhi, Häkä, Tahko, Uurre, Loimu, Hile. Still no m
 Säde's last note was slid into at fret 23 and had died within a beat; it is struck now.
 
 Riffs: Romu without the switch. New: Ahjo (Hiisi), Hukka (Jääsaha), Riite (Kuura), Tuoni (Järkäle), Tiera (Suo), Manala (Hautakivi), Jotos (Tunturi), Korpi (Vaara). Guitar alone against the mix: -2.1 to -3.2 LU. Most alike: Hukka and Valkea, 0.34, for their rhythm; in melody 0.02. **Not heard yet.**
+
+### Listening page, round eleven (2027-01-02)
+
+Good, without words: Riite, Tuoni, Korpi, Tiera, Manala, Säde, Jotos, Hurme, Hukka, Ahjo, Särö, Katko, Kynsi. Still no mark: Nuoska.
+
+- Romu, good: "we can use the switch in select grooves, but use it as a flourish/to add excitement but unexpectly and not very often"
+- Utu, needs tuning: "tone down the kill switch, but subtly, let the longer sustains remain with human touches like ascending vibrato per note"
+
+**Utu, changed.** Long notes ring out. Each vibrato is wider than the one before, 25 to 70 cents. The switch comes at the ends of six phrases only (bars 3, 5, 7, 10, 12, 15). 39 strokes, reach 39, 0.11 leaps a second, 36% slurs. Still over Kajo, with Vika. **Not heard yet.**
+
+## 2027-01-02: the six-string
+
+Owner: "Let's also add a 6-string Humbucker pickup guitar to the lineup" (D67). What must not move: everything with the nine-string. The default riff with its bass has the same bytes as before the change, and so has Railo with five presets.
+
+| | Result |
+| --- | --- |
+| Loudness of each open string | -25 to -26 dB, as the nine-string |
+| 2 to 5 kHz: humbucker at the bridge / at the neck / one coil | -25.8 / -29.9 / -17.5 dB |
+| Furthest from its pitch | -6.3 cents |
+| All riffs, solos, licks, chords and patterns, rearranged | 104 files, 5,532 notes, none lost, 2 pairs out of a hand's reach |
+
+High parts of some solos, such as Liekki and Hurme, lie an octave lower, where its neck ends.
+
+Presets: Korppi (bridge, Crunch), Liito (neck, lead), Hopea (one coil, clean). Guitar alone against the mix: -3.3 to -3.6 LU. Shaped by measurement. **Not heard yet.**

@@ -272,11 +272,11 @@ SOLOS = {
 'hauras': ('Hauras', 'fragile', 'A quiet solo over Tykky. The idea: few notes, far apart, each one a sixth, an octave or more from the last, and the major third at the end', 76,
   ['r:4 o3/9:2? o1/12:8~45 r:2', 'o1/9:4~40 o3/6:4?~40 r:2 o2/10:2 o1/17:4>~45', 'o1/14:6~45 o2/10:2 o4/11:4?~40 r:4', 'r:2 o4/9:2? o3/12:2 o2/12:2 o1/15:6!~50 o1/14:2_',
    'o1/16:8~50 o2/14:2 o3/13:2 o4/14:4?~40', 'r:4 o1/12:4?~40 o1/21:8!>~50', 'o1/19:4~45 o2/15:4~40 o3/11:2? o4/9:2? o2/12:4+200~45', 'o2/13:6!~50 o1/11:2 o1/16:8>~60%']),
-'utu': ('Utu', 'mist', 'A solo over Kajo, played twice through, for the kill switch. The idea: the hand holds long notes, and a machine has its finger on the switch: bursts of cuts, always dead in time, that double their speed until the note is a buzz', 104,
-  ['r:4 o4/9:12!~45', 'o3/7:8!~45 o3/9:2^ o3/11:6^~45', 'o2/12:10!~50 o2/10:2_ o2/8:4_~45', 'o2/10:6!~45 r:2 o2/12:2 o2/14:6>~50',
-   'o1/10:10!~50 o1/9:2_ o1/7:4_~40', 'o1/12:10!~50 o1/10:2_ o1/14:4>~45', 'o1/15:8!~55 o1/19:8!>~60', 'o1/17:4!~45 o1/14:4_~45 o2/14:4~45 o2/12:4_~45',
-   'o5/2:8!~35 o5/2:8~35', 'o5/5:12!~40 o5/9:4>~40', 'o4/5:12!~45 o4/9:4>~40', 'o4/11:8!~45 o3/9:8!~50',
-   'o4/9:4! o2/12:4! o3/7:4 o1/10:4!~45', 'o3/9:4! o1/12:4! o3/11:4 o1/14:4!~50', 'o1/19:8!~55 o1/22:8!>~60', 'o1/21:4!~50 o1/19:4_~45 o1/14:8>~60']),
+'utu': ('Utu', 'mist', 'A solo over Kajo, played twice through. The idea: long notes that a hand holds and shakes, each wider than the one before, and at the end of a phrase a machine puts its finger on the switch for a moment', 104,
+  ['r:4 o4/9:12!~25', 'o3/7:8!~30 o3/9:2^ o3/11:6^~40', 'o2/12:10!~50 o2/10:2_ o2/8:4', 'o2/10:6!~35 r:2 o2/12:2 o2/14:6>~55',
+   'o1/10:10!~30 o1/9:2_ o1/7:4', 'o1/12:10!~40 o1/10:2_ o1/14:4>~45', 'o1/15:8!~50 o1/19:8!>~65', 'o1/17:4!~40 o1/14:4_~45 o2/14:8~50',
+   'o5/2:16!~35', 'o5/5:12!~45 o5/9:4>', 'o4/5:12!~45 o4/9:4>~55', 'o4/11:8!~50 o3/9:8!~55',
+   'o4/9:4! o2/12:4~35 o1/10:8~50', 'o3/9:4! o1/12:4~40 o1/14:8~60', 'o1/19:8!~60 o1/22:8!>~70', 'o1/21:4!~50 o1/19:4_~55 o1/14:8>~70%']),
 'kynsi': ('Kynsi', 'claw', 'A solo over Ruoska, played twice through, hard and hopeful at once. The idea: three strokes that claw at the same note, and then a leap up to one that sings. It climbs out of the pit in four throws, each higher than the last', 152,
   ['o2/14:1! o2/14:1 o2/14:2 o1/12:2 o1/16:6!>~45 o1/14:2_ o1/12:2_', 'o1/11:1! o1/11:1 o1/11:2 o1/14:2^ o1/19:6!>~45 o1/16:2_ o1/14:2_', 'o2/14:1! o2/14:1 o2/14:2 o1/12:2 o1/17:6!>~45 o1/16:2_ o1/14:2_', 'r:4 o2/9:2! o2/10:2^ o2/12:2^ o2/14:6!>~50',
    'o1/16:1!*4 o1/12:4~40 o1/17:1!*4 o1/14:4~40', 'o1/19:1!*4 o1/16:4~40 o1/15:1!*4 o1/19:4>~45', 'o1/21:8!~50 o1/19:4_~45 o1/16:4_~45', 'o1/14:2! o1/16:2^ o1/12:4_~40 r:4 o4/9:2! o4/11:2^',
@@ -304,8 +304,7 @@ SOLOS = {
 # A number is so many cuts, evenly. Rare, by the owner's wish (D66): a riff or solo does without unless it is about the switch.
 KILL = {
 'virta': ['---x --x- -x-x ----', '---x --x- -x-x ----', '---x --x- -x-x ----', '-x-x -x-x-x ---- ----', '---- -x-x ---- -x-x', '---- -x-x ---- -x-x', '---- -x-x ---- -x-x-x', '-x-x-x-x -x-x-x-x ---- ----'],
-'utu': ['- - - - 4 - 4 4', '- 4 - 4 4 - 4 4', '4 4 6 6 - - - -', '- - - - 4 4 6 8', '4 - - 4 - - 4 4', '4 - - 4 - - 6 6', '4 4 4 4 6 6 8 8', '- - - - - 4 - x',
-        '4 4 - 4 4 - 4 -', '4 4 - 4 4 - 6 6', '4 4 - 4 4 - 4 -', '6 6 6 6 4 4 8 8', '4 - 4 - 4 - 4 4', '4 - 4 - 4 - 6 6', '4 4 6 6 8 8 8 8', '- - - - 4 6 8 x'],
+'utu': ['', '', '- - - - - - 4 6', '', '- - - - - - 6 8', '', '- - - - - - - 8', '', '', '- - - - - - 4 4', '', '- - - - - - 6 8', '', '', '- - - - - 4 8 8', ''],
 'katko': ['', '', '', '', '', '', '', '-x-x -x-x-x ---- ----', '', '', '', '', '', '', '', '---- ---- -x-x -x-x-x-x'],
 }
 

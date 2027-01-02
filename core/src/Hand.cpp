@@ -17,7 +17,21 @@ void Hand::reset() noexcept
     anchor_ = 0;
 }
 
-void Hand::setTuning (const Tuning& t) noexcept { tuning_ = t; }
+void Hand::setTuning (const Tuning& t) noexcept
+{
+    tuning_ = t;
+    foldRoot();
+}
+
+/** The last root, octaves away if this instrument has not got it. */
+void Hand::foldRoot() noexcept
+{
+    if (root_ < 0)
+        return;
+    const auto [low, high] = std::minmax_element (tuning_.midi.begin(), tuning_.midi.begin() + tuning_.strings);
+    while (root_ < *low) root_ += 12;
+    while (root_ > *high + kMaxFret) root_ -= 12;
+}
 
 void Hand::let (int offset, int string, PerformanceSink& sink) noexcept
 {
@@ -270,18 +284,14 @@ void Hand::takeOver (const Hand& other) noexcept
     pedal_ = other.pedal_;
     strumMode_ = other.strumMode_;
     root_ = other.root_;
-    if (root_ < 0)
-        return;
-    const auto [low, high] = std::minmax_element (tuning_.midi.begin(), tuning_.midi.begin() + tuning_.strings);
-    while (root_ < *low) root_ += 12;
-    while (root_ > *high + kMaxFret) root_ -= 12;
+    foldRoot();
 }
 
 /** The last root, its fifth and its octave, on strings that lie side by side as far as the tuning lets them: where
     all three fit, and there as low on the neck as they go. */
 void Hand::fingerPowerChord() noexcept
 {
-    const int root = this->root(), notes = tuning_.strings > 6 ? 3 : 2; // three low notes of a bass are a rumble
+    const int root = this->root(), notes = tuning_.strings > 6 || tuning_.midi[0] > 35 ? 3 : 2; // three low notes of a bass are a rumble
     std::array<int, kMaxStrings> best {};
     int most = 0, bestReach = 0, bestLow = 0;
     for (int from = 0; from < tuning_.strings; ++from)

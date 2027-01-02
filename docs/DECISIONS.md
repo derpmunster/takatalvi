@@ -8,14 +8,14 @@ D1 to D11 are in the owner's brief, which is not in this repository (see [STATUS
 
 | Topic | Decisions |
 | --- | --- |
-| Sound of strings, bends, takes | D14, D15, D16, D17, D29, D34, D45, D46, D49 |
+| Sound of strings, bends, takes, guitars | D14, D15, D16, D17, D29, D34, D45, D46, D49, D67 |
 | Amps, cabinets, pedals, boards | D22, D23, D24, D25, D27, D28, D38, D55 |
 | Presets and macros | D32, D33, D39, D47, D50 |
 | Riffs, licks, solos, patterns | D37, D40, D41, D42, D48, D51, D54, D62, D63, D64, D66 |
 | Playing: keys, FL Studio's piano roll | D21, D31, D43, D65 |
 | The window's look | D35, D36 |
 | Formats, licenses, installer, public repository | D12, D13, D18, D19, D20, D26, D44, D53 |
-| IDs, numbers, order, language | D38, D46, D54, D55, D56, D58 |
+| IDs, numbers, order, language | D38, D46, D54, D55, D56, D58, D67 |
 | Takatalvi FX and the other products | D52, D53, D57, D60 |
 | Release and website | D59, D61 |
 | Over | D30 |
@@ -77,3 +77,4 @@ D1 to D11 are in the owner's brief, which is not in this repository (see [STATUS
 | D64 | 2027-01-02 | A new solo reaches at least two octaves. Wide leaps stand between phrases or in slow solos: less than about 0.6 a second. Long notes sing, phrases breathe, and no rhythm is repeated bar for bar. No two solos of a batch move alike. `tools/riffs/solo_reach.py` measures it. Solos that the owner marked good stay as they are | Owner, on Kaarre: "the musical variance in our solos needs to be wider"; on the first Liekki, which leaped once a second: "too cacophonic and machine-like". The numbers are a reading of that. |
 | D65 | 2027-01-02 | The guitars have a kill switch, `guitar_kill`, off by default. It lies in the guitar, before the pedals, so echoes ring on through a cut, and all takes cut together. Key 108 holds it (C8 as most hosts count, C9 in FL Studio), and a riff can (`kill`). Its FL number is the last of the list. **What moved:** nothing; key 108 did nothing before. Not built: a switch for basses, and one that stutters by itself in tempo | Owner, on the solo Utu: "Let's have some solos that stutter and use a custom on/off switch in a guitar". Behind the amp it would cut echoes too, which is an effect, not a guitar. |
 | D66 | 2027-01-02 | The kill switch is rare in the library. Virta is about it, Utu leans on it, Katko uses it twice; Romu, Särö and Kynsi lost theirs. A new riff or solo does without unless it is about the switch. Fast, even bursts belong to a dry preset | Owner, on Särö: "remove kill switch, what makes it unique is that it is rare"; on Kynsi: "not all solos need a kiillswitch". |
+| D67 | 2027-01-02 | A six-string with humbuckers joins the nine-string, as a parameter of its own, `guitar_model`, with 16 places in a host, so that later guitars move no automation. It is tuned to C# (C#2 F#2 B2 E3 G#3 C#4), so riffs keep their key and fingers, and the bass lines fit. Every riff is rearranged for it by rule (`onSixStrings`), not written twice. The pickup list works on both guitars, with pickups of its own. In the window it is a black raven. Not in Takatalvi FX. **What moved:** nothing; the parameter is the last of FL's order, and its default is the nine-string | Owner: "Let's also add a 6-string Humbucker pickup guitar to the lineup". As entries of `guitar_pickup` it would have moved automation and mixed two things. The tuning, the shape and the name on screen are not confirmed by the owner; E standard was offered. |

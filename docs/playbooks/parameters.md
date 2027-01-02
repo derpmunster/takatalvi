@@ -23,13 +23,14 @@ It becomes a JUCE parameter by itself, is saved, and gets its default in older p
 
 ## An entry in a list
 
-**At the end, never in between.** Then projects and presets keep their meaning. Automation keeps it only if the list has spare places, and besides amps and cabinets none has (OPEN (Q1)). So until the first public release: write into `docs/DECISIONS.md` what moved, as D55 does. After it: ask the owner first, or put the new choice into a parameter of its own.
+**At the end, never in between.** Then projects and presets keep their meaning. Automation keeps it only if the list has spare places, and besides amps, cabinets and guitars none has (OPEN (Q1)). So until the first public release: write into `docs/DECISIONS.md` what moved, as D55 does. After it: ask the owner first, or put the new choice into a parameter of its own.
 
 If spare places come to another list: `places` in its row, `max` one less than that, and D55's commit `f7ff6c7` with its tests as the example.
 
 | List | Also to change |
 | --- | --- |
-| Pickup | `PickupKind` in `Models.h`; figures in `core/src/strings/StringSpec.h` and `.cpp`; the array in `core/src/strings/Models.cpp`; `max`, `steps` and name in `Params.cpp`; which guitar is drawn (`ui/InstrumentChoice.cpp`) and its words (`describe` in `ui/PlayView.cpp`). Loops to 3 in `tests/strings_tests.cpp` and `tools/bench/techniques.cpp`, which has the names too |
+| Pickup | for every guitar: `PickupKind` in `Models.h`; figures in `core/src/strings/StringSpec.h` and `.cpp`; the array in `core/src/strings/Models.cpp`; `max`, `steps` and name in `Params.cpp`; which guitar is drawn (`ui/InstrumentChoice.cpp`) and its words (`describe` in `ui/PlayView.cpp`). Loops to 3 in `tests/strings_tests.cpp` and `tools/bench/techniques.cpp`, which has the names too |
+| Guitar | `GuitarModel` and `guitarKind()` in `Models.h`; a tuning in `Tuning.h`; three rows in `StringSpec.h` and `.cpp`, one for each pickup; `Engine::chooseGuitar`; the arrangement of riffs, if it has other strings (`core/src/play/SixStrings.cpp`); `plugins/Playing.cpp`, `plugins/Riffs.cpp`; a body (`ui/Instrument.cpp`). Name and `steps`, not the range |
 | Bass hand | the same with `BassHand`; anything but the pick shows the finger bass |
 | Bass amp | `BassRigKind`, `core/src/tone/Kinds.cpp`, `Factory.cpp`; equally late as the others |
 | Takes | `Engine::applyLevels`, `Engine::setTakes`; here the numbers mean one, two, four |

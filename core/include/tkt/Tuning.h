@@ -27,6 +27,9 @@ struct Tuning
     static Tuning guitarStandard() noexcept { return { 9, { 25, 30, 35, 40, 45, 50, 55, 59, 64 }, {} }; }
     /** D7: the ninth string lowered to B0. */
     static Tuning guitarDrop() noexcept { auto t = guitarStandard(); t.midi[0] = 23; return t; }
+    /** C#2 F#2 B2 E3 G#3 C#4: a six-string tuned three semitones down. Its strings are the nine-string's six lowest, an
+        octave up, so a riff keeps its key and its fingers (D67). */
+    static Tuning guitarSix() noexcept { return { 6, { 37, 42, 47, 52, 56, 61 }, {} }; }
     /** D8: B0 E1 A1 D2 G2. */
     static Tuning bassStandard() noexcept { return { 5, { 23, 28, 33, 38, 43 }, {} }; }
 };

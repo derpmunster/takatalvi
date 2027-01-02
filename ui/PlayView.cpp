@@ -5,7 +5,7 @@
 
 namespace ui {
 
-/** One of the six instruments, as the shadow it throws. */
+/** One of the instruments, as the shadow it throws. */
 class PlayView::Thumbnail final : public juce::Button
 {
 public:
@@ -270,6 +270,8 @@ juce::String PlayView::describe (InstrumentKind kind) const
     {
         const auto pickup = static_cast<tkt::PickupKind> (number (pickup_));
         s = pickup == tkt::PickupKind::ThickHumbucker ? "Thick humbucker" : pickup == tkt::PickupKind::Clear ? "Clear pickup" : "Tight modern humbucker";
+        if (kind == InstrumentKind::SixString)
+            return juce::String (pickup == tkt::PickupKind::ThickHumbucker ? "Humbucker at the neck" : pickup == tkt::PickupKind::Clear ? "One coil at the bridge" : "Humbucker at the bridge") + ". Six strings, tuned down to C#";
         if (kind == InstrumentKind::Industrial) s << ", with the machine layer";
     }
     return s + ". Standard tuning";
@@ -363,7 +365,7 @@ void PlayView::say (const juce::String& s, double seconds)
 void PlayView::showHint()
 {
     const auto s = messageLeft_ > 0 ? message_ : pointed_.isNotEmpty() ? pointed_
-                 : juce::String (stage_.hasKeyboardFocus (false) ? "Down and up strum, left and right choose the chord, 1 to 6 the instrument. Shift mutes, Escape damps"
+                 : juce::String (stage_.hasKeyboardFocus (false) ? "Down and up strum, left and right choose the chord, 1 to 7 the instrument. Shift mutes, Escape damps"
                                                                  : "Click a string to pick it, on a fret to play that note. Drag across the strings to strum");
     if (std::exchange (shownHint_, s) != s) repaint (hintArea());
 }

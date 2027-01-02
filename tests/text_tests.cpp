@@ -232,18 +232,18 @@ TEST ("text", "every choice has as many names as steps, and its default is one o
         CHECK (p.steps <= kMaxChoices && p.min == 0.0f && p.max == static_cast<float> (std::max (p.steps, p.places) - 1) && p.def < static_cast<float> (p.steps));
         for (int i = 0; i < kMaxChoices; ++i) CHECK (p.choices[static_cast<std::size_t> (i)].empty() == (i >= p.steps));
     }
-    CHECK_NEAR ("choices", choices, 11, 0);
+    CHECK_NEAR ("choices", choices, 12, 0);
 }
 
-TEST ("text", "amps and cabinets have 16 places in a host, and each one keeps its own")
+TEST ("text", "amps, cabinets and guitars have 16 places in a host, and each one keeps its own")
 {
     // PERMANENT from the first public release: only ever add a name at the end of a list.
     const std::vector<std::string> amps { "Clean", "Crunch", "Modern", "Industrial" };
-    const std::vector<std::string> cabinets { "Closed four", "Open two", "Boxy", "Old four", "Fifteens", "Own" };
-    for (const auto& [param, names, usual] : { std::tuple { ParamId::AmpModel, amps, 3.0f }, std::tuple { ParamId::CabModel, cabinets, 0.0f } })
+    const std::vector<std::string> cabinets { "Closed four", "Open two", "Boxy", "Old four", "Fifteens", "Own" }, guitars { "Nine-string", "Six-string" };
+    for (const auto& [param, names, usual] : { std::tuple { ParamId::AmpModel, amps, 3.0f }, std::tuple { ParamId::CabModel, cabinets, 0.0f }, std::tuple { ParamId::GuitarModel, guitars, 0.0f } })
     {
         const auto& p = paramInfo (param);
-        CHECK (p.places == 16 && p.min == 0.0f && p.max == 15.0f && p.def == usual && p.instrument && p.effect);
+        CHECK (p.places == 16 && p.min == 0.0f && p.max == 15.0f && p.def == usual && p.instrument && p.effect == (param != ParamId::GuitarModel));
         CHECK (p.steps == static_cast<int> (names.size()));
         for (int i = 0; i < p.steps && i < static_cast<int> (names.size()); ++i) CHECK (p.choices[static_cast<std::size_t> (i)] == names[static_cast<std::size_t> (i)]);
         for (int i = 0; i < 16; ++i) CHECK (settled (p, static_cast<float> (i)) == (i < p.steps ? static_cast<float> (i) : p.def)); // a spare one is the usual one
@@ -325,5 +325,5 @@ TEST ("text", "parameter IDs are unique and still the published ones")
                   "guitar_level guitar_width bass_level bass_drive bass_low bass_high bass_tone master_amount "
                   "guitar_pickup guitar_takes amp_model cab_model strum_mode bass_hand bass_amp bass_lock "
                   "machine_level machine_sine machine_saw machine_noise machine_octave machine_decay machine_tone "
-                  "keys_play macro_1 macro_2 macro_3 macro_4 macro_5 macro_6 macro_7 macro_8 guitar_touch guitar_kill "); // add at the end, never change
+                  "keys_play macro_1 macro_2 macro_3 macro_4 macro_5 macro_6 macro_7 macro_8 guitar_touch guitar_kill guitar_model "); // add at the end, never change
 }

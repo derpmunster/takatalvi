@@ -34,7 +34,7 @@ public:
     int chosen() const noexcept override { return chosen_; }
     void choose (int) override;
     int count() const override { return available_ ? static_cast<int> (all().size()) : 0; }
-    const tkt::Riff& guitar (int i) const override { return all()[static_cast<std::size_t> (i)].guitar; }
+    const tkt::Riff& guitar (int i) const override; ///< as the chosen guitar plays it: for six strings it is another riff
     juce::String kind (int i) const override { return all()[static_cast<std::size_t> (i)].kind; }
     const tkt::Riff* bass (int i) const override { const auto& b = all()[static_cast<std::size_t> (i)].bass; return b ? &*b : nullptr; }
     /** If the audio thread has not come for so long that there is no room for the key, it is pressed or let go as soon as
@@ -64,6 +64,7 @@ private:
     juce::AudioProcessor& processor_;
     WindowHands& hands_;
     const bool available_;
+    mutable juce::RangedAudioParameter* six_ = nullptr; ///< which guitar plays
     bool wanted_ = false, told_ = false; ///< the key in the window, and what the hands know of it
     std::atomic<int> chosen_ { -1 };
     std::atomic<double> position_ { -1.0 };

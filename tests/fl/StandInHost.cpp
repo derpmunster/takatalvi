@@ -407,7 +407,7 @@ void testBasics()
         c.set (i, 1 << 29); // finer numbers than we asked for
         all &= isSwitch || std::abs (c.get (i) - 32768) <= 1;
     }
-    all &= c.name (FPN_Param, 999).empty() && c.get (-1) == 0 && switches == 44 + (generator ? 11 : 2) && c.name (FPN_ParamValue, c.find ("Avanto 1 Mode"), 65536) == "In time"
+    all &= c.name (FPN_Param, 999).empty() && c.get (-1) == 0 && switches == 44 + (generator ? 12 : 2) && c.name (FPN_ParamValue, c.find ("Avanto 1 Mode"), 65536) == "In time"
            && c.name (FPN_ParamValue, c.find ("Amp"), 65536) == "Spare 16" && c.name (FPN_ParamValue, c.find ("Cabinet"), 0) == "Closed four";
     check (all, "every parameter has its name, shows its value, and can be moved and read back");
     say (c.name (FPN_Param, 0), " at half: ", c.name (FPN_ParamValue, 0, 32768));

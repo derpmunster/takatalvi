@@ -159,6 +159,7 @@ void RiffsView::advance (double seconds)
             play (false);
         }
     }
+    if (part() != staff_.riff()) refresh(); // another guitar plays it on other strings
     staff_.setPlace (place);
 
     if (place < 0) followed_ = -1;

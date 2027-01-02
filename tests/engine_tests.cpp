@@ -1452,6 +1452,56 @@ TEST ("engine", "a reset and all-notes-off let the kill switch go, but for the k
     CHECK (sounds());
 }
 
+TEST ("engine", "the six-string: six strings in its own tuning, riffs in their key, and no string left ringing at the change")
+{
+    struct Rings : PerformanceObserver
+    {
+        void played (Part p, std::int64_t, const Stroke& s) noexcept override { if (p == Part::GuitarLeft) { on[s.string] = true; last = s; ++strokes; highest = std::max<int> (highest, s.string); } }
+        void released (Part p, std::int64_t, const Release& r) noexcept override { if (p == Part::GuitarLeft) on[r.string] = false; }
+        int count() const { return static_cast<int> (std::count (on.begin(), on.end(), true)); }
+        std::array<bool, kMaxStrings> on {};
+        Stroke last;
+        int strokes = 0, highest = 0;
+    } seen;
+    const auto e = createEngine (Engine::Mode::Instrument);
+    e->prepare (48000, 480);
+    e->setObserver (&seen);
+    std::vector<float> l (480), r = l;
+    const auto run = [&] (int blocks) { for (int i = 0; i < blocks; ++i) e->process (l.data(), r.data(), 480, { 120, 0, false }); return measure::rmsDb (l); };
+    for (const int note : { 25, 32, 64 }) e->noteOn (0, note, 0.9f);
+    run (10);
+    CHECK (seen.count() == 3);
+    e->setParam (ParamId::GuitarModel, 1);
+    run (10);
+    CHECK (seen.count() == 0);
+    for (const int note : { 25, 32, 64 }) e->noteOff (0, note);
+    e->noteOn (0, 37, 0.9f);
+    CHECK (run (20) > -60 && seen.count() == 1 && seen.last.string == 0 && seen.last.fret == 0);
+    e->noteOff (0, 37);
+    seen.strokes = 0;
+    e->noteOn (0, 85, 0.9f); // the last fret of its highest string
+    run (10);
+    CHECK (seen.strokes == 1 && seen.last.string == 5 && seen.last.fret == 24);
+    e->noteOff (0, 85);
+    run (10);
+
+    // A riff on the lowest string: the same frets an octave up. And back on the nine-string while its key is held.
+    std::vector<TextError> errors;
+    const auto riff = parseRiff (riffHead + "1.1.0 9 0 d 0 1 0.9\n1.2.0 9 3 d 0 1 0.9\n1.3.0 8 5 d 0 1 0.9\n1.3.0 9 5 d 0 1 0.9\n1.4.0 3 2 d 0 1 0.9\n", errors);
+    e->setRiff (&*riff);
+    seen.strokes = seen.highest = 0;
+    e->noteOn (0, Engine::kRiffHome, 1.0f);
+    run (190);
+    CHECK (seen.strokes == 5 && seen.highest < 6);
+    e->setParam (ParamId::GuitarModel, 0);
+    seen.strokes = seen.highest = 0;
+    run (190);
+    CHECK (seen.strokes == 5 && seen.highest == 6);
+    e->noteOff (0, Engine::kRiffHome);
+    run (10);
+    CHECK (seen.count() == 0);
+}
+
 TEST ("engine", "the whole instrument gives the same bytes at every block size")
 {
     std::vector<TextError> errors;
@@ -1474,8 +1524,9 @@ TEST ("engine", "the whole instrument gives the same bytes at every block size")
         {
             const auto one = [&] { return script.uniform(); };
             const auto choice = [&] (ParamId p) { e->setParam (p, std::floor (one() * static_cast<float> (paramInfo (p).steps))); };
-            switch (static_cast<int> (one() * 12))
+            switch (static_cast<int> (one() * 13))
             {
+                case 12: choice (ParamId::GuitarModel); break;
                 case 0: choice (ParamId::AmpModel); break;
                 case 1: choice (ParamId::CabModel); break;
                 case 2: choice (ParamId::GuitarTakes); break;

@@ -14,7 +14,7 @@ enum class ParamId
     MachineLevel, MachineSine, MachineSaw, MachineNoise, MachineOctave, MachineDecay, MachineTone,
     KeysPlay,
     Macro1, Macro2, Macro3, Macro4, Macro5, Macro6, Macro7, Macro8,
-    GuitarTouch, GuitarKill,
+    GuitarTouch, GuitarKill, GuitarModel,
     Count
 };
 

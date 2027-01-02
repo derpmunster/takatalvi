@@ -4,7 +4,7 @@
 namespace tkt {
 
 /** One string as it is strung, at the pitch it was chosen for. tools/bench/physics.py works these
-    out: 28 inch guitar, 35 inch bass. B is good to a factor of about 1.5. */
+    out: 28 inch guitar, 24.75 inch six-string, 35 inch bass. B is good to a factor of about 1.5. */
 struct StringSpec
 {
     int midi;           ///< the pitch the gauge was chosen for; slackened, B rises with 1 / f^2
@@ -46,8 +46,9 @@ struct InstrumentSpec
 /** No edge at all is sharper than this. A string that is free from one sample to the next ticks over 10 kHz. */
 inline constexpr double kSoft = 0.00006;
 
-/** Every kind of one instrument has the same strings and is as loud as the first. */
+/** Every kind of one guitar or bass has the same strings. All guitars are as loud as the first kind. */
 extern const InstrumentSpec kTightHumbucker, kThickHumbucker, kClearPickup;
+extern const InstrumentSpec kSixBridge, kSixNeck, kSixSplit;
 extern const InstrumentSpec kPickBass, kFingerBass, kSlapBass;
 
 } // namespace tkt

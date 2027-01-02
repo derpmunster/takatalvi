@@ -5,6 +5,7 @@
 #include <PatternsData.h>
 #include <RiffsData.h>
 #include <SolosData.h>
+#include <tkt/SixStrings.h>
 #include <algorithm>
 #include <map>
 #include <optional>
@@ -51,6 +52,20 @@ const std::vector<Riffs::Entry>& Riffs::all()
         return list;
     }();
     return riffs;
+}
+
+const tkt::Riff& Riffs::guitar (int i) const
+{
+    const auto at = static_cast<std::size_t> (i);
+    if (six_ == nullptr)
+        for (auto* p : processor_.getParameters())
+            if (auto* own = dynamic_cast<juce::RangedAudioParameter*> (p); own != nullptr && own->paramID == "guitar_model") six_ = own;
+    if (six_ == nullptr || juce::roundToInt (six_->convertFrom0to1 (six_->getValue())) != 1)
+        return all()[at].guitar;
+    static std::map<std::size_t, tkt::Riff> arranged; // each at the first look. Window thread only
+    auto found = arranged.find (at);
+    if (found == arranged.end()) found = arranged.emplace (at, tkt::onSixStrings (all()[at].guitar)).first;
+    return found->second;
 }
 
 void Riffs::choose (int index)

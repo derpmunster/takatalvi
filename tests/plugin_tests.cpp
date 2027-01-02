@@ -386,7 +386,7 @@ TEST ("plugin", "a choice shows its names, and everything new is there for hosts
         for (int i = 0; i < info.steps; ++i)
             CHECK (x->getText (x->convertTo0to1 (static_cast<float> (i)), 100) == juce::String (std::string (info.choices[static_cast<std::size_t> (i)])));
     }
-    CHECK_NEAR ("choices", choices, isInstrument ? 11 : 2, 0);
+    CHECK_NEAR ("choices", choices, isInstrument ? 12 : 2, 0);
     // PERMANENT from the first public release: what a host's automation has for an amp and a cabinet.
     for (const auto& [id, value, name] : { std::tuple { "amp_model", 1 / 15.0f, "Crunch" }, std::tuple { "amp_model", 3 / 15.0f, "Industrial" },
                                           std::tuple { "cab_model", 4 / 15.0f, "Fifteens" }, std::tuple { "cab_model", 5 / 15.0f, "Own" }, std::tuple { "cab_model", 1.0f, "Spare 16" } })

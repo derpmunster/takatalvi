@@ -8,7 +8,7 @@ template <typename Kind> static constexpr float numberOf (Kind k) noexcept { ret
 
 InstrumentChoice::InstrumentChoice (juce::AudioProcessor& p)
 {
-    static constexpr std::array<const char*, Count> ids { "keys_play", "guitar_pickup", "machine_level", "bass_hand", "bass_amp" };
+    static constexpr std::array<const char*, Count> ids { "keys_play", "guitar_pickup", "machine_level", "bass_hand", "bass_amp", "guitar_model" };
     for (auto* each : p.getParameters())
         if (auto* own = dynamic_cast<juce::RangedAudioParameter*> (each))
             for (std::size_t i = 0; i < ids.size(); ++i)
@@ -26,6 +26,7 @@ InstrumentKind InstrumentChoice::shown() const
 {
     if (showsBass())
         return static_cast<tkt::BassHand> (juce::roundToInt (value (Hand))) == tkt::BassHand::Pick ? InstrumentKind::DriveBass : InstrumentKind::FingerBass; // slapping needs no pick either
+    if (sixStrings()) return InstrumentKind::SixString; // whichever of its pickups is on
     switch (static_cast<tkt::PickupKind> (juce::roundToInt (value (Pickup))))
     {
         case tkt::PickupKind::ThickHumbucker: return InstrumentKind::Heavy;
@@ -47,6 +48,7 @@ void InstrumentChoice::choose (InstrumentKind kind)
     }
     else
     {
+        wanted[Model] = numberOf (kind == K::SixString ? tkt::GuitarModel::SixString : tkt::GuitarModel::NineString);
         wanted[Pickup] = numberOf (kind == K::Heavy ? tkt::PickupKind::ThickHumbucker : kind == K::Clean ? tkt::PickupKind::Clear : tkt::PickupKind::TightHumbucker);
         const bool hasMachine = value (Machine) >= machineHeard;
         if (kind != K::Industrial) wanted[Machine] = 0.0f;

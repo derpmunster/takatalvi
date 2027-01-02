@@ -148,7 +148,7 @@ juce::Path Instrument::silhouette() const
     return p;
 }
 
-//============================================================================== the six
+//============================================================================== the instruments
 /** The upper half, from the neck on, and the same below. */
 static Outline mirrored (std::vector<Corner> upper)
 {
@@ -249,6 +249,14 @@ static Instrument make (InstrumentKind kind)
         i.lowGauge = 4.2f;
         i.highGauge = 2.2f;
     }
+    if (kind == K::SixString)
+    {
+        i.strings = 6;
+        i.scale = 629;
+        i.nut = 8.6f;
+        i.bridge = 11.4f;
+        i.lowGauge = 2.4f;
+    }
     switch (kind)
     {
         case K::Rhythm:
@@ -295,6 +303,17 @@ static Instrument make (InstrumentKind kind)
             i.pickups = { { Pick::Bar, 662 } };
             i.dials = { { { 806, 112 }, 9 }, { { 838, 112 }, 9 } };
             i.kill = { { 738, 112 }, 14 };
+            break;
+        case K::SixString: // a raven that comes at you: two wings, and the tail between their tips
+            i.name = "Six-string guitar";
+            i.body = cornered ({ { 486, -32, 4 }, { 470, -74, 14 }, { 398, -140, 2.5f }, { 530, -134, 60 }, { 612, -104, 50 }, { 704, -150, 40 }, { 852, -206, 2.5f },
+                                 { 786, -112, 30 }, { 806, -52, 8 }, { 776, -30, 12 }, { 826, 4, 3 }, { 776, 34, 12 }, { 800, 58, 8 },
+                                 { 774, 106, 30 }, { 822, 184, 2.5f }, { 690, 142, 40 }, { 606, 102, 50 }, { 536, 124, 50 }, { 436, 116, 2.5f }, { 476, 66, 12 }, { 486, 32, 4 } });
+            i.head = cornered ({ { 2, -27, 0 }, { -24, -38, 10 }, { -150, -50, 30 }, { -214, -84, 2.5f }, { -192, -30, 16 }, { -150, 14, 20 }, { -30, 32, 10 }, { 2, 27, 0 } });
+            i.tuners = onBothSides (i, 3, 34, 40, 0.10f);
+            i.pickups = { { Pick::Pole, 498, 36, false }, { Pick::Pole, 589, 36 } };
+            i.dials = { { { 690, 96 }, 10 }, { { 726, 112 }, 10 } };
+            i.kill = { { 650, 84 }, 10 };
             break;
         case K::FingerBass:
             i.name = "Finger bass";

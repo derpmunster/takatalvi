@@ -1,0 +1,30 @@
+# For the six-string. Shaped by measurement only so far: nobody has listened to it.
+format: 1
+name: Hopea
+group: clean
+use: One coil of the six-string, dry and close: picked chords with a hard, bright edge before the storm.
+board: paine.1 |
+guitar_model: 1
+guitar_pickup: 2
+amp_model: 0
+cab_model: 1
+amp_drive: 0.5
+amp_low: 0.55
+amp_mid: 0.35
+amp_high: 0.55
+amp_tight: 0.3
+cab_position: 0.3
+cab_distance: 0.45
+pick_position: 0.25
+gate_threshold: 0.1
+ped_paine_1_squeeze: 0.45
+ped_paine_1_blend: 0.8
+guitar_level: 0.2
+macro 1: Grit 0.5 | amp_drive 0.9
+macro 2: Warmth 0.55 | amp_low 0.8
+macro 3: Silver 0.55 | amp_high 0.8
+macro 4: Middle 0.35 | amp_mid 0.9
+macro 5: Even 0.45 | ped_paine_1_squeeze 0.9 | ped_paine_1_blend 0.35 | ped_paine_1_attack 0.4
+macro 6: Room 0.45 | cab_distance 0.9
+macro 7: Mic 0.3 | cab_position 0.9
+macro 8: Place 0.25 | pick_position 0.9

@@ -72,7 +72,7 @@ public:
 
     /** Strikes every string that has a held note, or a power chord on the last root if there is none: the lowest
         note that was held last, at first the lowest string. It is root, fifth and octave, and on a bass, which has six
-        strings at most, root and fifth. `speed` 0 is slow and 1 is fast. `palm` below 0
+        strings at most and lies lower than a six-string guitar, root and fifth. `speed` 0 is slow and 1 is fast. `palm` below 0
         leaves the mute to the mod wheel. */
     void strum (int offset, bool up, float speed, float velocity, float position, PerformanceSink&, float palm = -1.0f) noexcept;
     /** Lets go of a power chord that a strum struck by itself. Before that it rings until another note comes. */
@@ -108,6 +108,7 @@ private:
     int heldNear (int note) const noexcept; ///< the held string that has it, with the finger nearest to it, or -1
     bool nextUp (std::int64_t now) noexcept;
     void fingerPowerChord() noexcept;
+    void foldRoot() noexcept;
     bool ringsAlone() const noexcept;
     void makeReach (int offset, int string, int fret, PerformanceSink&) noexcept;
     void let (int offset, int string, PerformanceSink&) noexcept;

@@ -4,7 +4,7 @@
 #include <array>
 #include <vector>
 
-/** The six instruments as plain geometry, in millimetres: where the strings and frets are, and the outlines of the
+/** The instruments as plain geometry, in millimetres: where the strings and frets are, and the outlines of the
     parts. Nothing here says how it looks; that is InstrumentPicture's. The mouse and the picture ask the same places,
     so a click always lands on what is seen. */
 namespace ui {

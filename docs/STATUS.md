@@ -1,18 +1,18 @@
 # Status
 
-As of 2027-01-01.
+As of 2027-01-02.
 
-The owner has the brief; a copy may lie at `docs/PROMPT.md`, which git ignores.
+The owner has the brief; `docs/PROMPT.md` may be a copy, ignored by git.
 
 | Item | State |
 | --- | --- |
 | Release | none, no tag. Version: `project(takatalvi VERSION ...)` in `CMakeLists.txt`. Only test builds are out, to the owner |
 | Branches | new work starts from `main`; others: [below](#outside-main) |
 | Sound | built, measured, heard by the owner |
-| Playing | built. Kill switch (D65): in no test build yet. In FL Studio on Windows (owner, 2026-12-30) riffs over tabs, the piano roll button, bends for each note and note colors work |
-| Presets | 80 are planned; those that exist are in `content/presets/instrument`, all heard by the owner |
+| Playing | built. Kill switch (D65), six-string (D67): in no test build yet. In FL Studio on Windows (owner, 2026-12-30) riffs over tabs, the piano roll button, bends for each note and note colors work |
+| Presets | 80 are planned; those that exist are in `content/presets/instrument`. Not heard: Korppi, Liito, Hopea |
 | Riffs, licks, solos, patterns | in the Riffs view (D54). Round four of the owner's private listening page (2026-12-31): all good |
-| Library | planned: 60 riffs, 20 bass lines, 20 solos (D62). Five batches good, but for five pieces. Those, retuned, and the sixth: **not heard yet** |
+| Library | planned: 60 riffs, 20 bass lines, 20 solos (D62). Six batches good, but Utu, retuned: **not heard yet** |
 | Takatalvi FX | frozen, replaced by Poljin (D52, D53, D57) |
 | Windows installer | tested with real installs on every push. Not signed. Without Takatalvi FX since test build 7 |
 | Mac | a zip without installer or guide. Not known to have been tried |
@@ -25,11 +25,11 @@ The owner has the brief; a copy may lie at `docs/PROMPT.md`, which git ignores.
 | Q1 | Spare places for the other lists too (pickups, bass hands, bass amps, takes, pedal modes)? Without them a new entry shifts automation | Yes, but not for takes, before the release | Growing those lists later |
 | Q2 | What does 0.1.0 need: all 80 presets, a Mac installer, a reel, a web page, the tag's name? | Follow the family's releases | The release |
 | Q3 | A public version of the decisions D1 to D11 that still hold | Yes, a line for each | Only a full decision log |
-| Q4 | Which of round eleven stay, and Nuoska? | | The next batch |
+| Q4 | Which of round twelve stay, and Nuoska? Six-string in C# or E? | C# | The last batch |
 
 ## Outside main
 
-`phase3` is the library session's: leave it alone. It joins `main` when the library is done (owner, 2027-01-02). What holds now:
+`phase3` is the library session's: leave it alone. It joins `main` when the library is done (owner, 2027-01-02):
 
 ```sh
 git fetch && git branch -r --no-merged origin/main       # all others are merged

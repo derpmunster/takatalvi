@@ -2,6 +2,7 @@
 #include "KindSwitch.h"
 #include <tkt/DenormalGuard.h>
 #include <tkt/Engine.h>
+#include <tkt/SixStrings.h>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -187,7 +188,8 @@ void Engine::setOwnCabinet (const Impulse& impulse)
 void Engine::setRiff (const Riff* guitar, const Riff* bass, const Tuning& tuning, const Tuning& ofBass)
 {
     RiffSet set;
-    if (guitar != nullptr) set = { RiffPlayer::compile (*guitar, bass, tuning, ofBass), guitar->root, bass != nullptr };
+    if (guitar != nullptr)
+        set = { RiffPlayer::compile (*guitar, bass, tuning, ofBass), RiffPlayer::compile (onSixStrings (*guitar), bass, Tuning::guitarSix(), ofBass), guitar->root, bass != nullptr };
     riffs_.give (std::move (set));
 }
 
@@ -215,7 +217,7 @@ void Engine::takeNews() noexcept
         if (auto* set = riffs_.take())
         {
             riffBefore_ = std::exchange (riffNow_, set);
-            riff_.use (set->program.get());
+            riff_.use (programOf (*set));
             if (set->program == nullptr)
             {
                 riff_.allKeysUp (0);
@@ -290,7 +292,7 @@ void Engine::reset (std::uint64_t seed) noexcept
 
     takeNews();
     riff_.reset();
-    if (riffNow_ != nullptr) riff_.use (riffNow_->program.get());
+    if (riffNow_ != nullptr) riff_.use (programOf (*riffNow_));
     riffRuns_ = riffNow_ != nullptr; // for one block, in which it lets go of the riff before
     riffTo_ = 0;
 
@@ -341,13 +343,40 @@ void Engine::silence (PartState& p, std::uint64_t seed) noexcept
 
 void Engine::setTuning (const Tuning& t) noexcept
 {
-    tuning_ = t;
+    nineTuning_ = t;
+    tuneGuitars();
+}
+
+void Engine::tuneGuitars() noexcept
+{
+    const auto t = tuning_ = sixStrings_ ? Tuning::guitarSix() : nineTuning_;
     hand_.setTuning (t);
     everyGuitar ([&] (PartState& p, std::size_t)
     {
         p.strings->setTuning (t);
         if (auto* machine = p.chain.models.machine.get()) machine->setTuning (t);
     });
+}
+
+/** The guitar and its pickup. What the hand holds on the one guitar cannot be held on the other, so it is let go. */
+void Engine::chooseGuitar() noexcept
+{
+    const auto model = choice (ParamId::GuitarModel) == 1 ? GuitarModel::SixString : GuitarModel::NineString;
+    const bool six = model == GuitarModel::SixString;
+    if (six != sixStrings_)
+    {
+        letBassGo (0);
+        for (int s = 0; s < tuning_.strings; ++s)
+            if (hand_.fretOn (s) >= 0) hand_.perform (Release { 0, static_cast<std::uint8_t> (s) }, guitars_);
+        sixStrings_ = six;
+        tuneGuitars();
+        if (riffNow_ != nullptr)
+        {
+            riff_.use (programOf (*riffNow_)); // a key that is held plays it from the start on the other guitar
+            riffRuns_ = true;
+        }
+    }
+    everyGuitar ([&] (PartState& g, std::size_t) { g.strings->setKind (guitarKind (model, choice (ParamId::GuitarPickup))); });
 }
 
 void Engine::setBassTuning (const Tuning& t) noexcept
@@ -429,7 +458,8 @@ void Engine::applyParam (ParamId p) noexcept
         case ParamId::GuitarLevel:
         case ParamId::GuitarWidth:
         case ParamId::BassLevel:     applyLevels(); break;
-        case ParamId::GuitarPickup:  everyGuitar ([&] (PartState& g, std::size_t) { g.strings->setKind (choice (p)); }); break;
+        case ParamId::GuitarPickup:
+        case ParamId::GuitarModel:   if (mode_ == Mode::Instrument) chooseGuitar(); break;
         case ParamId::BassHand:      if (mode_ == Mode::Instrument) part (Part::Bass).strings->setKind (choice (p)); break;
         case ParamId::AmpModel:
         case ParamId::CabModel:

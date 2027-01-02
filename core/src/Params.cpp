@@ -63,6 +63,7 @@ static constexpr std::array<ParamInfo, kNumParams> table { {
     { ParamId::Macro8,       "macro_8",       "Macro 8",       "",     0.0f,  1.0f, 0.5f, true,  true, 0, {}, 4 },
     { ParamId::GuitarTouch,  "guitar_touch",  "Touch",         "",     0.0f,  1.0f, 0.0f, true,  false, 0, {}, 5 },
     { ParamId::GuitarKill,   "guitar_kill",   "Kill switch",   "",     0.0f,  1.0f, 0.0f, true,  false, 2, { "Off", "On" }, 6 },
+    { ParamId::GuitarModel,  "guitar_model",  "Guitar",        "",     0.0f, kChoicePlaces - 1, 0.0f, true, false, 2, { "Nine-string", "Six-string" }, 7, kChoicePlaces },
 } };
 
 const std::array<ParamInfo, kNumParams>& paramTable() noexcept { return table; }

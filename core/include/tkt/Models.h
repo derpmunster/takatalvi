@@ -10,6 +10,12 @@ namespace tkt {
 
 // core/src/strings/ (string engineer)
 enum class PickupKind { TightHumbucker, ThickHumbucker, Clear };
+/** Which guitar the pickups are in. The numbers are saved (`guitar_model`): add new ones at the end. On the six-string
+    the pickups are its own: the humbucker at the bridge, the one at the neck, and the bridge's with one coil switched off. */
+enum class GuitarModel { NineString = 0, SixString = 1 };
+inline constexpr int kPickups = 3;
+/** The number for setKind(). */
+inline constexpr int guitarKind (GuitarModel g, int pickup) noexcept { return static_cast<int> (g) * kPickups + pickup; }
 enum class BassHand { Pick, Finger, Slap };
 /** StringInstrument::setKind() changes the pickup, or the hand, later. */
 std::unique_ptr<StringInstrument> makeGuitar (PickupKind);

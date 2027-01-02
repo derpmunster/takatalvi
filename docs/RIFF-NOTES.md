@@ -126,7 +126,7 @@ A whole riff stays at fret 13 or below, or it has no room in the highest keys: K
 | Uurre ("groove") | 104 bpm, strut, F# | The dead strokes are the riff, and the notes only say where they are |
 | Hile ("hoarfrost") | 3/4, 96 bpm, clean, B | One string more opens in every bar, and the top one answers a step higher |
 
-Solos: Utu and Kynsi again, Katko ("cut") over Virta, Särö ("crack") over Romu. All four used the kill switch at first. The owner wants it rare (D66): now it is in Utu, and twice in Katko.
+Solos: Utu and Kynsi again, Katko ("cut") over Virta, Särö ("crack") over Romu. All four used the kill switch at first. The owner wants it rare (D66): now it ends six phrases of Utu, and comes twice in Katko.
 Under a burst of cuts the notes are long and few, and the preset is dry, because an echo fills the gaps.
 
 ## The sixth batch (2027-01-02)
@@ -143,6 +143,7 @@ Under a burst of cuts the notes are long and few, and the preset is dry, because
 | Korpi ("the deep wood") | 3/4, 182 bpm, E, sixteen bars | A small tune runs between the trees, then the trees begin to move |
 
 Solos: Säde ("ray"), bright and slow, over Jotos; and Hurme ("blood"), fast, over Hukka played twice.
+The owner marked all of this batch good. On the switch: rarely, as a flourish that nobody expects.
 
 ## Drum files
 

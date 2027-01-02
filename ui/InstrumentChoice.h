@@ -4,9 +4,9 @@
 
 namespace ui {
 
-/** The six instruments, in the order in which the window shows them. */
-enum class InstrumentKind { Rhythm, Heavy, Clean, Industrial, FingerBass, DriveBass };
-inline constexpr int kNumInstruments = 6;
+/** The seven instruments, in the order in which the window shows them. */
+enum class InstrumentKind { Rhythm, Heavy, Clean, Industrial, SixString, FingerBass, DriveBass };
+inline constexpr int kNumInstruments = 7;
 inline constexpr bool isBass (InstrumentKind k) noexcept { return k == InstrumentKind::FingerBass || k == InstrumentKind::DriveBass; }
 
 /** Which instrument is on screen: the guitar or the bass, as `keys_play` says, so that the picture, the mouse and the keys
@@ -22,12 +22,14 @@ public:
     void choose (InstrumentKind);
 
     bool showsBass() const { return value (Keys) > 0.5f; }
+    /** Any thread. The guitars have six strings, whoever is on screen. */
+    bool sixStrings() const { return juce::roundToInt (value (Model)) == 1; }
 
     static constexpr float machineOfIndustrial = 0.35f; ///< `machine_level`
     static constexpr float machineHeard = 0.05f;        ///< from here on the tight pickup is the industrial guitar's
 
 private:
-    enum Which { Keys, Pickup, Machine, Hand, Amp, Count };
+    enum Which { Keys, Pickup, Machine, Hand, Amp, Model, Count };
     float value (Which) const;
 
     std::array<juce::RangedAudioParameter*, Count> parameters_ {}; ///< nullptr for what a plugin has not

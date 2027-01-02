@@ -102,6 +102,7 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 | `guitar_kill` | off, on | 0 |
 | `amp_model` | clean 0, crunch 1, modern 2, industrial 3; 4 to 15 spare | 3 |
 | `cab_model` | closed four 0, open two 1, boxy 2, old four 3, fifteens 4, own 5; 6 to 15 spare | 0 |
+| `guitar_model` | nine-string 0, six-string 1; 2 to 15 spare; not in the effect | 0 |
 | `strum_mode` | off, on | 0 |
 | `bass_hand` | pick, finger, slap | 0 |
 | `bass_amp` | clean, driven | 1 |
@@ -112,11 +113,17 @@ Everything below keeps today's sound at its defaults, bit for bit: `takatalvi-re
 
 `amp_model` and `cab_model` are in the effect too. `ParamInfo` gets `steps` (0 for a knob) and the names of the choices.
 
-**Spare places** (D55). `amp_model` and `cab_model` have 16 places in a host (`ParamInfo::places`), so that a new amp or cabinet moves no automation. `steps` is how many there are now.
+**Spare places** (D55, D67). `amp_model`, `cab_model` and `guitar_model` have 16 places in a host (`ParamInfo::places`), so that a new amp, cabinet or guitar moves no automation. `steps` is how many there are now.
 - A new one takes the first spare place, after "Own" too: "Own" stays 5. `steps` goes up by one, `places` and the range never change. For a cabinet that is not enough, because the code counts the modelled ones up to "Own": see [playbooks/amps-and-cabinets.md](playbooks/amps-and-cabinets.md).
 - No other list has spare places (OPEN (Q1)).
 - A spare place sounds like the parameter's default (`settled()`). The window does not offer it and lights the default instead. A controller's way ends at the last real choice, and a preset that names a spare place is an error.
 - Only the host's own lists show them, as "Spare 5" and so on.
+
+**The six-string** (`guitar_model` 1, D67). A short neck (24.75 inches), strings .056 to .012, tuned C#2 F#2 B2 E3 G#3 C#4 (`Tuning::guitarSix`): the nine-string's six lowest strings an octave up, with the same fingers.
+- `guitar_pickup` means its own pickups: tight is the humbucker at the bridge, thick the one at the neck, clear one coil at the bridge. `guitarKind()` in `Models.h` joins both parameters into one kind of string. The model changes from the next stroke, as a pickup does.
+- `Engine::setRiff` keeps two versions of a riff, the written one and `onSixStrings()` (`SixStrings.h`), so that the change needs no work on the audio thread. What a six-string has at its pitch stays there; lower notes go up an octave, and notes past the end of its neck come down one. Notes that are held or slurred together move together. The bass line stays as written.
+- The Riffs view, "To piano roll" and riffs as MIDI give the version of the guitar that is chosen. The renderer does the same with a preset or `--set 0 guitar_model 1`.
+- The chord keys keep the chosen root; a chord with no room below goes up an octave (`Hand`).
 
 **One take.** A single player in the middle, as loud as two. The second take plays on unheard.
 

@@ -5,6 +5,8 @@ namespace tkt {
 static const StringSpec guitar[] = { { 25, 26.8e-5, true, 0 }, { 30, 16.3e-5, true, 0.3 }, { 35, 10.5e-5, true, 0.5 },
                                      { 40, 7.5e-5, true, 2 }, { 45, 5.0e-5, true, 1.3 }, { 50, 3.4e-5, true, 0.8 },
                                      { 55, 6.6e-5, false, 3 }, { 59, 2.4e-5, false, 2.6 }, { 64, 0.7e-5, false, 2.2 } };
+static const StringSpec six[] = { { 37, 13.6e-5, true, 0.5 }, { 42, 9.8e-5, true, 1.2 }, { 47, 6.5e-5, true, 1.9 },
+                                   { 52, 24.1e-5, false, 3.1 }, { 56, 9.7e-5, false, 2.7 }, { 61, 3.1e-5, false, 1.2 } };
 static const StringSpec bass[] = { { 23, 13.9e-5, true, 0 }, { 28, 7.7e-5, true, 0.4 }, { 33, 4.6e-5, true, 0.8 }, { 38, 2.8e-5, true, 1.3 }, { 43, 2.1e-5, true, 1.8 } };
 
 const InstrumentSpec kTightHumbucker {
@@ -38,6 +40,20 @@ static InstrumentSpec with (InstrumentSpec s, double place, double coils, double
 const InstrumentSpec kThickHumbucker = with (kTightHumbucker, 0.074, 0.034, 1900, 1.15, 1450);
 // One narrow coil half way to the neck, with little wire: it rings high up and the cable takes little.
 const InstrumentSpec kClearPickup = with (kTightHumbucker, 0.135, 0.004, 4200, 1.6, 5000);
+
+// A six-string with a short neck and two humbuckers of the old kind: less wire than the nine-string's, so they are open at
+// the top, and a little nearer to the strings' middle because the neck is shorter. From its measures only, no recording.
+static InstrumentSpec sixString (double place, double coils, double coilHz, double coilQ, double cableHz)
+{
+    auto s = with (kTightHumbucker, place, coils, coilHz, coilQ, cableHz);
+    s.tuning = Tuning::guitarSix();
+    s.strings = six;
+    s.count = 6;
+    return s;
+}
+const InstrumentSpec kSixBridge = sixString (0.062, 0.0286, 3000, 1.25, 2300);
+const InstrumentSpec kSixNeck = sixString (0.245, 0.0286, 2700, 1.1, 2100);
+const InstrumentSpec kSixSplit = sixString (0.048, 0.004, 4600, 1.7, 4600); // one coil, and half the wire
 
 // The same bass under another hand. Fingers: fitted to a recorded one, docs/LICENSES.md. Slap: no recording, only physics.
 static InstrumentSpec fingers()

@@ -779,6 +779,53 @@ void snow (Graver& g, const Shape& shape, bool body)
     g.grains (blown);
 }
 
+/** The same outline, smaller by this much all round. */
+Outline inside (const Outline& o, float by)
+{
+    Outline out;
+    const auto shape = pathOf (o);
+    for (std::size_t i = 0; i < o.size(); ++i)
+    {
+        const P along = o[(i + 1) % o.size()] - o[(i + o.size() - 1) % o.size()];
+        const float length = juce::jmax (0.001f, along.getDistanceFromOrigin());
+        const P aside (-along.y / length, along.x / length);
+        const P a = o[i] + aside * by;
+        out.push_back (shape.contains (o[i] + aside * juce::jmin (by, 0.5f)) ? a : o[i] - aside * by);
+    }
+    return out;
+}
+
+/** Black lacquer, as deep as the night: a white edge, a line within it, and the light of a lamp that runs over it. On the
+    wings of the body, feathers. */
+void lacquer (Graver& g, const Outline& o, bool body)
+{
+    const auto ink = InstrumentPicture::ink;
+    g.fill (pathOf (o), InstrumentPicture::night);
+    g.outline (pathOf (o), body ? 3.2f : 2.4f);
+    juce::Random r (9);
+    juce::Path shine;
+    if (body)
+    {
+        struct Wing { P root, tip; float side; int rows, many; float long_; };
+        for (const auto& w : { Wing { { 600, -92 }, { 850, -204 }, 1.0f, 3, 13, 1.0f }, Wing { { 594, 90 }, { 820, 182 }, -1.0f, 3, 12, 0.9f },
+                               Wing { { 540, -122 }, { 400, -139 }, -1.0f, 2, 8, 0.6f }, Wing { { 536, 112 }, { 438, 115 }, 1.0f, 2, 6, 0.5f } })
+            for (int row = 0; row < w.rows; ++row) // from the edge of the wing inwards, longer towards its root
+                for (int i = 0; i < w.many - row; ++i)
+                {
+                    const float t = (static_cast<float> (i) + 0.5f * static_cast<float> (row % 2)) / static_cast<float> (w.many), left = 1.0f - t;
+                    const P at = w.root + (w.tip - w.root) * t, way = (w.tip - w.root) / w.root.getDistanceFrom (w.tip), aside (-way.y * w.side, way.x * w.side);
+                    const float length = w.long_ * (24.0f + 30.0f * left + between (r, -3, 3)), in = 8.0f + w.long_ * 27.0f * static_cast<float> (row) * (0.35f + 0.65f * left);
+                    stroke (shine, at + aside * in + way * (0.9f * length), at + aside * (in + 0.55f * length), (7.6f - 1.8f * static_cast<float> (row)) * (0.4f + 0.6f * left), -0.2f * w.side);
+                }
+        strokesBetween (shine, r, { 742, -34 }, { 742, 36 }, { 812, -2 }, { 812, 8 }, 7, 3.0f); // the tail
+    }
+    else strokesBetween (shine, r, { -196, -66 }, { -170, -30 }, { -130, -44 }, { -120, -22 }, 6, 2.6f);
+    g.only (pathOf (inside (o, body ? 6.5f : 4.5f)));
+    g.fill (shine, ink);
+    g.only();
+    g.line (pathOf (inside (o, body ? 8.0f : 5.5f)), 0.9f, ink);
+}
+
 /** Dark wood in planks, as a boat is built. The seams follow each plank to the stern. */
 void hull (Graver& g, const Shape& shape)
 {
@@ -918,6 +965,12 @@ std::vector<Outline> inlays (const Instrument& inst, int n)
             std::vector<Outline> out { boxed (x - s, h - 13, x + s, h - 10.4f), boxed (x - s, h - 8.4f, x + s * 0.2f, h - 5.8f) };
             if (twice) { out.push_back (boxed (x - s, -h + 5.8f, x + s, -h + 8.4f)); out.push_back (boxed (x - s * 0.2f, -h + 10.4f, x + s, -h + 13)); }
             return out;
+        }
+        case InstrumentKind::SixString: // a feather, two at the octave
+        {
+            const float s = juce::jmin (w * 0.34f, 9.0f);
+            const auto one = [&] (float y) { return Outline { { x - s, y + 3 }, { x - s * 0.2f, y - 3.5f }, { x + s, y - 4 }, { x + s * 0.3f, y + 2.5f } }; };
+            return twice ? std::vector<Outline> { one (-9), one (9) } : std::vector<Outline> { one (0) };
         }
         case InstrumentKind::FingerBass: // boat nails
         {
@@ -1091,7 +1144,7 @@ void keys (Graver& g, const Instrument& inst)
 
 void posts (Graver& g, const Instrument& inst)
 {
-    const float r = inst.strings == 9 ? 4.0f : 6.3f;
+    const float r = inst.strings > 5 ? 4.0f : 6.3f;
     juce::Path around, round, middle;
     for (const auto& t : inst.tuners)
         for (const auto& [path, size] : { std::pair { &around, r + 1.4f }, { &round, r }, { &middle, r * 0.5f } })
@@ -1120,6 +1173,7 @@ InstrumentPicture::InstrumentPicture (const Instrument& inst)
             circuit (g, inst);
             for (const auto& p : { P (612, -128), P (846, -146), P (578, 152), P (846, 150), P (450, 92), P (556, 128), P (874, -40), P (874, 80), P (668, 130) }) bolt (g, p, 4.2f, p.x);
             break;
+        case InstrumentKind::SixString:  lacquer (g, inst.head, false); lacquer (g, inst.body, true); break;
         case InstrumentKind::FingerBass: timber (g, head, false); hull (g, body); break;
         case InstrumentKind::DriveBass:
             steel (g, head, 6.0f, { { -150, 9 }, { -130, 3 }, { -70, 5 } }, 0, 1);

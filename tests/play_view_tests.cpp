@@ -818,7 +818,7 @@ TEST ("playview", "the keys strum, choose the chord and the instrument, mute and
         for (int k = 0; k < ui::kNumInstruments; ++k) CHECK (r.view->instrumentButton (static_cast<InstrumentKind> (k)).getToggleState() == (k == i));
     }
     r.struck();
-    for (const int key : { KeyPress::spaceKey, static_cast<int> ('z'), static_cast<int> ('q'), static_cast<int> ('7'), static_cast<int> ('0'), KeyPress::tabKey, KeyPress::F1Key }) CHECK (! r.key (key));
+    for (const int key : { KeyPress::spaceKey, static_cast<int> ('z'), static_cast<int> ('q'), static_cast<int> ('8'), static_cast<int> ('0'), KeyPress::tabKey, KeyPress::F1Key }) CHECK (! r.key (key));
     CHECK (! r.stage().keyPressed (KeyPress (KeyPress::downKey, juce::ModifierKeys::ctrlModifier, 0)));
     CHECK (! r.view->keyPressed (KeyPress (KeyPress::downKey))); // only what has the focus
     r.run (0.1);
@@ -868,9 +868,9 @@ TEST ("playview", "an instrument is its parameters, set as one step, followed wh
 {
     Room r;
     struct Sound { float pickup, hand, amp; };
-    static constexpr std::array<Sound, ui::kNumInstruments> wanted { { { 0, 0, 1 }, { 1, 0, 1 }, { 2, 0, 1 }, { 0, 0, 1 }, { 0, 1, 0 }, { 0, 0, 1 } } };
+    static constexpr std::array<Sound, ui::kNumInstruments> wanted { { { 0, 0, 1 }, { 1, 0, 1 }, { 2, 0, 1 }, { 0, 0, 1 }, { 0, 0, 1 }, { 0, 1, 0 }, { 0, 0, 1 } } };
     CHECK (r.stage().shown() == InstrumentKind::Rhythm);
-    for (const int i : { 3, 1, 2, 0, 4, 5, 3, 4, 0 })
+    for (const int i : { 3, 1, 4, 2, 0, 5, 6, 3, 4, 5, 0 })
     {
         const auto kind = static_cast<InstrumentKind> (i);
         const bool bass = ui::isBass (kind);
@@ -879,7 +879,8 @@ TEST ("playview", "an instrument is its parameters, set as one step, followed wh
         r.view->instrumentButton (kind).onClick();
         r.run (0.02);
         const auto& w = wanted[static_cast<std::size_t> (i)];
-        CHECK (r.stage().shown() == kind && r.stage().instrument().strings == (bass ? 5 : 9));
+        CHECK (r.stage().shown() == kind && r.stage().instrument().strings == (bass ? 5 : i == 4 ? 6 : 9));
+        if (! bass) CHECK (juce::roundToInt (r.valueOf ("guitar_model")) == (i == 4 ? 1 : 0) && r.p.playing().tuning (Part::GuitarLeft).strings == (i == 4 ? 6 : 9));
         if (bass) CHECK (r.valueOf ("bass_hand") == w.hand && r.valueOf ("bass_amp") == w.amp && r.valueOf ("guitar_pickup") == pickup && r.valueOf ("machine_level") == machine);
         else      CHECK (r.valueOf ("guitar_pickup") == w.pickup && r.valueOf ("bass_hand") == hand && r.valueOf ("bass_amp") == amp && std::abs (r.valueOf ("machine_level") - (i == 3 ? 0.35f : 0.0f)) < 1e-4f);
         CHECK (h.open == 0 && h.outside == 0 && h.gestures <= 1 && h.gestures == (h.moved.empty() ? 0 : 1));
@@ -920,6 +921,38 @@ TEST ("playview", "an instrument is its parameters, set as one step, followed wh
     other.p.setStateInformation (before.getData(), static_cast<int> (before.getSize()));
     other.run (0.02);
     CHECK (other.stage().shown() == InstrumentKind::Rhythm);
+}
+
+TEST ("playview", "the six-string: strums, the chosen chord and the riffs follow the guitar, and nothing hangs at the change")
+{
+    Room r;
+    const auto rings = [&] { int n = 0; for (int s = 0; s < 9; ++s) n += r.p.playing().sounding (Part::GuitarLeft, s).rings; return n; };
+    r.p.playing().setRoot (30); // F#1
+    r.run (0.05);
+    r.key (KeyPress::downKey);
+    r.run (0.05);
+    CHECK (rings() == 3);
+    r.view->instrumentButton (InstrumentKind::SixString).onClick();
+    r.run (0.1);
+    CHECK (rings() == 0);
+    CHECK (r.p.playing().root() == 30 && r.view->rootButton (5).getToggleState()); // as it was chosen: the hand plays it an octave up
+    r.key (KeyPress::downKey);
+    r.run (0.05);
+    CHECK (rings() == 3); // a power chord has three strings here too
+    CHECK (r.p.playing().sounding (Part::GuitarLeft, 1).fret == 0 && r.p.playing().sounding (Part::GuitarLeft, 1).rings);
+
+    auto& riffs = r.p.riffs();
+    riffs.choose (0);
+    CHECK (riffs.guitar (0).tuning.strings == 6 && riffs.guitar (0).events.size() == Riffs::all()[0].guitar.events.size());
+    riffs.hold (true);
+    r.run (1.0);
+    CHECK (riffs.position() > 0 && rings() > 0);
+    r.view->instrumentButton (InstrumentKind::Rhythm).onClick(); // while the riff runs
+    r.run (1.0);
+    CHECK (riffs.position() > 0 && riffs.guitar (0).tuning.strings == 9);
+    riffs.hold (false);
+    r.run (0.5);
+    CHECK (rings() == 0 && r.p.playing().root() == 30);
 }
 
 TEST ("playview", "on a bass the mouse plays the bass and the guitar rests, and the other way round")
@@ -1497,7 +1530,7 @@ TEST ("playview", "the skull alone, for the icon and the installer")
     CHECK (juce::PNGImageFormat().writeImageToStream (image, out));
 }
 
-TEST ("playview", "pictures of all six instruments, still and sounding")
+TEST ("playview", "pictures of all seven instruments, still and sounding")
 {
     if (folder() == juce::File()) return;
     Room r;

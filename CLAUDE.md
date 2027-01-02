@@ -1,6 +1,6 @@
 # Takatalvi
 
-A modeled nine-string metal guitar with basses, pedals, amps, cabinets, a machine layer and a riff player. VST3, standalone app and native FL Studio plugin for Windows and Mac, Audio Unit on Mac. C++20, JUCE 9.0.7, CMake 3.24. Every sound is computed: no recordings ship. Freeware, **in development, never released**.
+Modeled nine-string and six-string metal guitars with basses, pedals, amps, cabinets, a machine layer and a riff player. VST3, standalone app and native FL Studio plugin for Windows and Mac, Audio Unit on Mac. C++20, JUCE 9.0.7, CMake 3.24. Every sound is computed: no recordings ship. Freeware, **in development, never released**.
 
 **Takatalvi FX**, the same pedals and amps as an effect, is built from the same class (`plugins/PluginProcessor.h`). It is frozen: built and tested, never extended, not handed out ([D52, D53, D57](docs/DECISIONS.md)). Poljin replaces it.
 
@@ -35,7 +35,7 @@ Until the first public release, the IDs, numbers and order in rules 1 to 3 may s
 
 1. **Text IDs of parameters, knobs and pedals are never changed or reused.** Projects, presets and controller files name them, also with old spelling (`ped_revontuli_1_colour`). Guards: `text` test "parameter IDs are unique", `plugin` test "every parameter has its permanent number".
 2. **FL Studio knows a parameter by its place in `plugins/fl/ParameterOrder.h`.** New ones go into a new list, joined at the very end, never into an existing list. Guard: the same `plugin` test finds a missing or renamed one, but checks the place of 13 only: a swap elsewhere passes.
-3. **Lists of choices: never insert or reorder.** Presets store the number. Hosts store a fraction of the list, so growing a list moves automation, unless it has spare places. Only `amp_model` and `cab_model` have them (16, D55). "Own" stays cabinet 5. Guard for these two: `text` test "amps and cabinets have 16 places". No test for other lists.
+3. **Lists of choices: never insert or reorder.** Presets store the number. Hosts store a fraction of the list, so growing a list moves automation, unless it has spare places. Only `amp_model`, `cab_model` and `guitar_model` have them (16, D55, D67). "Own" stays cabinet 5. Guard for these three: `text` test "amps, cabinets and guitars have 16 places". No test for other lists.
 4. **Defaults are part of the sound.** Presets, the users' own too, leave out what is at its default. Each parameter's default freezes at the release.
 5. **A new feature leaves the default sound the same, sample for sample.** The owner approved it as the base. No test holds a reference: [prove it by hand](docs/playbooks/sounds.md#prove-that-the-default-sound-is-unchanged).
 6. **Audio thread: no allocation, lock, exception or file.** `setBoard`, `setRiff`, `setOwnCabinet`, `prepare` and `collect` of the engine allocate and go through `plugins/EngineKeeper.h`. Guards: the groups `allocation`, `board`, `machine`, both pedal groups, and the stand-in FL Studio.

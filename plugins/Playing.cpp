@@ -83,7 +83,7 @@ constexpr int noRoot = 0xff;
 Playing::Playing (juce::AudioProcessor& p, WindowHands& h) : processor_ (p), hands_ (h), instrument_ (p)
 {
     wantedRoot_ = seenRoot_ = noRoot;
-    root_ = guitarTuning_.midi[0];
+    root_ = nineTuning_.midi[0];
 }
 
 //============================================================================== the window
@@ -164,7 +164,7 @@ ui::PlayModel::Sounding Playing::sounding (Part p, int string) const
     return s;
 }
 
-tkt::Tuning Playing::tuning (Part p) const { return p == Part::Bass ? bassTuning_ : guitarTuning_; }
+tkt::Tuning Playing::tuning (Part p) const { return p == Part::Bass ? bassTuning_ : instrument_.sixStrings() ? sixTuning_ : nineTuning_; }
 
 //============================================================================== the project
 void Playing::save (juce::ValueTree& state) const
@@ -193,6 +193,7 @@ void Playing::startOver (tkt::Engine& engine) noexcept
 {
     nothingSounds();
     bass_ = engine.playsBass();
+    six_ = instrument_.sixStrings();
     projectSeen_ = projects_.load();
     seenRoot_ = -1;
     takeRoot (engine);
@@ -232,16 +233,18 @@ int Playing::rootNow (tkt::Engine& engine) const noexcept
     return chosenRoot_ >= 0 && played == engineRoot_ ? chosenRoot_ : played;
 }
 
-/** The player has the other instrument now. The engine has let go of what the keys held, but not of single strings while a
+/** The player has the other instrument now, or another guitar. The engine has let go of what the keys held, but not of single strings while a
     riff runs, because it cannot tell them from the riff's. */
 void Playing::takeUp (tkt::Engine& engine) noexcept
 {
-    if (engine.playsBass() == bass_)
+    const bool six = instrument_.sixStrings();
+    if (engine.playsBass() == bass_ && six == six_)
         return;
     for (std::size_t s = 0; s < strings_.mine.size(); ++s)
         if (strings_.mine[s].how != Mine::How::Nothing) damp (engine, static_cast<int> (s));
     strings_ = {};
     bass_ = engine.playsBass();
+    six_ = six;
     if (chosenRoot_ >= 0 && root_ == chosenRoot_) chooseRoot (engine); // no key has come since
 }
 

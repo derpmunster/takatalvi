@@ -3,6 +3,7 @@
 #include <tkt/BoardText.h>
 #include <tkt/ControllerText.h>
 #include <tkt/Models.h>
+#include <tkt/SixStrings.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -225,7 +226,8 @@ static void writeStems (const Rendered& a, const Session& session, const std::st
 
 static int runRender (Options o, Preset preset)
 {
-    const auto riff = load (o.riff, parseRiff);
+    auto riff = load (o.riff, parseRiff);
+    if (preset.values[static_cast<std::size_t> (ParamId::GuitarModel)] == 1) riff = onSixStrings (riff); // as the riff player does
     const auto bass = o.bass.empty() ? std::optional<Riff>() : std::optional (load (o.bass, parseRiff));
     if (! o.cabinet.empty()) o.settings.cabinet = loadCabinet (o.cabinet);
     if (bass || o.solo == "guitar") preset.values[static_cast<std::size_t> (ParamId::BassLock)] = 0; // also where the bass is left out

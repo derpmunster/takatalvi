@@ -146,6 +146,7 @@ public:
     /** Silence, and the start of the random sequence. */
     void reset (std::uint64_t seed) noexcept;
 
+    /** The nine-string's. The six-string has its own. */
     void setTuning (const Tuning&) noexcept;
     void setBassTuning (const Tuning&) noexcept;
     /** In the parameter's own unit, as in Params.cpp. Clamped to its range, and a choice to a whole number. */
@@ -315,7 +316,7 @@ private:
     static Action simple (What, int key, float amount, bool on = false) noexcept;
     static Action striking (What, const Stroke&) noexcept;
 
-    struct RiffSet { RiffPlayer::ProgramPtr program; int root = 0; bool hasBass = false; };
+    struct RiffSet { RiffPlayer::ProgramPtr program, six; int root = 0; bool hasBass = false; };
     struct RiffKey { int key = 0, id = 0; float velocity = 0; };
     struct OwnCabinets { std::vector<std::unique_ptr<Processor>> takes; };
     /** The kill switch is down while anybody holds it: the knob, a key, or a riff. */
@@ -354,6 +355,9 @@ private:
     void does (Action, int offset) noexcept;
     void act (const Action&) noexcept;
     void takeUp (bool bass) noexcept;
+    void chooseGuitar() noexcept;
+    void tuneGuitars() noexcept;
+    const RiffPlayer::Program* programOf (const RiffSet& s) const noexcept { return sixStrings_ ? s.six.get() : s.program.get(); }
     Fan& played() noexcept { return playsBass_ ? bass_ : guitars_; }
     int lowestNote() const noexcept;
     int noteOf (const Stroke& s) const noexcept { return tuning_.midi[s.string] + s.fret; }
@@ -410,7 +414,8 @@ private:
     std::uint64_t seed_ = 1;
     int maxBlock_ = 0, partLatency_ = 0, latency_ = 0, dropped_ = 0, joins_ = 0, rampSteps_ = 960;
 
-    Tuning tuning_ = Tuning::guitarStandard(), bassTuning_ = Tuning::bassStandard();
+    bool sixStrings_ = false;
+    Tuning nineTuning_ = Tuning::guitarStandard(), tuning_ = nineTuning_, bassTuning_ = Tuning::bassStandard();
     Lock lock_;
     StrumWheel strumWheel_;
 

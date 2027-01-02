@@ -109,7 +109,7 @@ private:
     juce::AudioProcessor& processor_;
     WindowHands& hands_;
     ui::InstrumentChoice instrument_;
-    const tkt::Tuning guitarTuning_ = tkt::Tuning::guitarStandard(), bassTuning_ = tkt::Tuning::bassStandard();
+    const tkt::Tuning nineTuning_ = tkt::Tuning::guitarStandard(), sixTuning_ = tkt::Tuning::guitarSix(), bassTuning_ = tkt::Tuning::bassStandard();
 
     // Window thread: what is held there, on the guitar and on the bass.
     std::array<bool, 2> strumHeld_ {};
@@ -126,6 +126,7 @@ private:
 
     // Audio thread.
     Strings strings_;
+    bool six_ = false;                      ///< and on which guitar
     bool bass_ = false;                     ///< whose they are, as the engine said last
     double sampleRate_ = 48000;
     std::int64_t now_ = 0;
